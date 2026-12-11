@@ -28,39 +28,69 @@ interface Tone {
 
 const SILENCE = 0.001;
 
+/** A note in a rising run: a held pitch of `length` seconds starting at `at`. */
+const note = (wave: OscillatorType, hz: number, at: number, length: number, volume: number): Tone => ({
+  wave,
+  from: hz,
+  to: hz,
+  at,
+  length,
+  volume,
+});
+
+// Effects stay quieter than the music's peaks would suggest: they are short and sit on top of it.
 const SOUNDS: Record<SfxName, readonly Tone[]> = {
-  swing: [{ wave: "triangle", from: 520, to: 180, at: 0, length: 0.09, volume: 0.12 }],
-  hit: [{ wave: "square", from: 220, to: 60, at: 0, length: 0.08, volume: 0.14 }],
-  hurt: [{ wave: "sawtooth", from: 180, to: 55, at: 0, length: 0.22, volume: 0.16 }],
+  // Air over a blade.
+  swing: [
+    { wave: "triangle", from: 640, to: 200, at: 0, length: 0.09, volume: 0.1 },
+    { wave: "sine", from: 1400, to: 500, at: 0, length: 0.06, volume: 0.04 },
+  ],
+  // A crack on top of a thump.
+  hit: [
+    { wave: "square", from: 280, to: 90, at: 0, length: 0.06, volume: 0.09 },
+    { wave: "sine", from: 150, to: 50, at: 0, length: 0.1, volume: 0.17 },
+  ],
+  hurt: [
+    { wave: "sawtooth", from: 210, to: 70, at: 0, length: 0.2, volume: 0.11 },
+    { wave: "square", from: 120, to: 45, at: 0.02, length: 0.22, volume: 0.07 },
+  ],
   // A thunder crack over the thud of stone on earth.
   boom: [
-    { wave: "sawtooth", from: 1600, to: 90, at: 0, length: 0.12, volume: 0.1 },
-    { wave: "square", from: 90, to: 30, at: 0, length: 0.18, volume: 0.16 },
-    { wave: "sine", from: 140, to: 35, at: 0, length: 0.45, volume: 0.32 },
+    { wave: "sawtooth", from: 1500, to: 90, at: 0, length: 0.12, volume: 0.08 },
+    { wave: "square", from: 90, to: 30, at: 0, length: 0.18, volume: 0.12 },
+    { wave: "sine", from: 140, to: 35, at: 0, length: 0.45, volume: 0.3 },
   ],
   win: [
-    { wave: "square", from: 523, to: 523, at: 0, length: 0.1, volume: 0.1 },
-    { wave: "square", from: 659, to: 659, at: 0.1, length: 0.1, volume: 0.1 },
-    { wave: "square", from: 784, to: 784, at: 0.2, length: 0.1, volume: 0.1 },
-    { wave: "square", from: 1047, to: 1047, at: 0.3, length: 0.3, volume: 0.1 },
+    note("triangle", 523, 0, 0.12, 0.12),
+    note("triangle", 659, 0.12, 0.12, 0.12),
+    note("triangle", 784, 0.24, 0.12, 0.12),
+    note("triangle", 1047, 0.36, 0.45, 0.14),
+    note("sine", 523, 0.36, 0.45, 0.08),
   ],
-  // shortcut: placeholder tones below; the audio stream tunes them.
-  throw: [{ wave: "triangle", from: 300, to: 700, at: 0, length: 0.1, volume: 0.1 }],
-  slam: [{ wave: "sine", from: 120, to: 30, at: 0, length: 0.35, volume: 0.3 }],
-  roar: [{ wave: "sawtooth", from: 90, to: 60, at: 0, length: 0.6, volume: 0.18 }],
-  frost: [{ wave: "triangle", from: 1800, to: 600, at: 0, length: 0.3, volume: 0.08 }],
-  chest: [
-    { wave: "square", from: 660, to: 660, at: 0, length: 0.08, volume: 0.08 },
-    { wave: "square", from: 990, to: 990, at: 0.08, length: 0.12, volume: 0.08 },
+  // A stone whistling out of a sling.
+  throw: [{ wave: "sine", from: 420, to: 980, at: 0, length: 0.12, volume: 0.09 }],
+  slam: [
+    { wave: "sine", from: 150, to: 28, at: 0, length: 0.4, volume: 0.3 },
+    { wave: "sawtooth", from: 240, to: 60, at: 0, length: 0.12, volume: 0.07 },
   ],
-  gate: [{ wave: "square", from: 80, to: 50, at: 0, length: 0.25, volume: 0.14 }],
-  buy: [{ wave: "square", from: 880, to: 1320, at: 0, length: 0.1, volume: 0.08 }],
-  deny: [{ wave: "square", from: 160, to: 140, at: 0, length: 0.15, volume: 0.1 }],
-  click: [{ wave: "square", from: 1200, to: 1200, at: 0, length: 0.03, volume: 0.05 }],
-  goal: [
-    { wave: "triangle", from: 523, to: 523, at: 0, length: 0.12, volume: 0.1 },
-    { wave: "triangle", from: 784, to: 784, at: 0.12, length: 0.3, volume: 0.1 },
+  // Two growls a hair apart, so they beat against each other.
+  roar: [
+    { wave: "sawtooth", from: 112, to: 52, at: 0, length: 0.7, volume: 0.1 },
+    { wave: "square", from: 106, to: 49, at: 0.02, length: 0.7, volume: 0.07 },
   ],
+  frost: [
+    { wave: "triangle", from: 2000, to: 700, at: 0, length: 0.35, volume: 0.07 },
+    { wave: "sine", from: 1500, to: 900, at: 0.05, length: 0.3, volume: 0.05 },
+  ],
+  chest: [note("triangle", 784, 0, 0.09, 0.1), note("triangle", 988, 0.08, 0.09, 0.1), note("triangle", 1319, 0.16, 0.2, 0.1)],
+  gate: [
+    { wave: "square", from: 95, to: 45, at: 0, length: 0.3, volume: 0.1 },
+    { wave: "sine", from: 62, to: 30, at: 0, length: 0.35, volume: 0.18 },
+  ],
+  buy: [note("square", 988, 0, 0.06, 0.07), note("square", 1319, 0.06, 0.14, 0.07)],
+  deny: [note("square", 200, 0, 0.07, 0.08), note("square", 150, 0.09, 0.1, 0.08)],
+  click: [note("triangle", 900, 0, 0.03, 0.06)],
+  goal: [note("triangle", 523, 0, 0.1, 0.11), note("triangle", 659, 0.1, 0.1, 0.11), note("triangle", 784, 0.2, 0.3, 0.12)],
 };
 
 export class Sfx {
