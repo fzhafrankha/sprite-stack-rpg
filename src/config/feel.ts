@@ -32,6 +32,8 @@ export const FEEL = {
    * A killed enemy: a gravestone falls dropPx onto it in fallMs and crushes it, stays holdMs and
    * fades over fadeMs. The win screen waits seenMs after the impact. halfPx is half the width of
    * ground the stone needs clear of walls. The screen flash starts at flashAlpha, gone in flashMs.
+   * The lightning lasts boltMs with a dark gap between its two strokes; the thrown earth, dirtMs,
+   * starting dirtY below the stone's spot. shadow is the ground shadow at the moment of impact.
    */
   death: {
     fallMs: 280,
@@ -44,6 +46,11 @@ export const FEEL = {
     flashAlpha: 0.35,
     shakeMs: 160,
     shakeIntensity: 0.012,
+    boltMs: 340,
+    boltGapMs: [100, 140],
+    dirtMs: 900,
+    dirtY: 3,
+    shadow: { w: 22, h: 11, alpha: 0.5 },
   },
   /** Damage numbers: lifetime, distance risen and starting height above the feet. */
   numberMs: 600,

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sfx } from "../src/audio/sfx";
 import { FEEL } from "../src/config/feel";
 import { bolt, dirt } from "../src/fx/graveFx";
+import { DEATH_MS } from "../src/game/death";
 import { DamageNumbers } from "../src/fx/hitFeedback";
 import { FxManager, placeFx, type FxName } from "../src/fx/FxManager";
 import { admit, MAX_FX } from "../src/fx/pool";
@@ -54,6 +55,27 @@ describe("placeFx", () => {
       expect(drawn).toBeGreaterThan(0);
       expect(outside).toBe(0);
     }
+  });
+
+  it("keeps the forks of every lightning bolt inside its frame, whatever its shape", () => {
+    const p = placeFx("bolt", 0);
+    const big = createFrame(600, 600, -300, -300);
+    let outside = 0;
+    for (let n = 0; n < 200; n++) {
+      // The first frame is the full-strength stroke, with every fork drawn.
+      createFx(bolt, { x: p.tx, y: p.ty }).draw(clearFrame(big));
+      big.color.forEach((color, i) => {
+        const x = (i % big.w) + big.ox - p.left;
+        const y = Math.floor(i / big.w) + big.oy - p.top;
+        if (color !== 0 && (x < 0 || y < 0 || x >= p.w || y >= p.h)) outside++;
+      });
+    }
+    expect(outside).toBe(0);
+  });
+
+  it("ends the gravestone effects before the gravestone is gone", () => {
+    const { fallMs } = FEEL.death;
+    for (const mod of [bolt, dirt]) expect(fallMs + mod.meta.duration * 1000).toBeLessThanOrEqual(DEATH_MS);
   });
 
   it("uses the effect's own size and origin when unrotated", () => {

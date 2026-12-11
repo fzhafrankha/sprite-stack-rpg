@@ -245,7 +245,7 @@ export class LevelScene extends Phaser.Scene {
         corpse.landed = impact = true;
         const { x, y } = corpse.at;
         corpse.image.setVisible(false);
-        this.fx.play("dirt", x, y + 3);
+        this.fx.play("dirt", x, y + FEEL.death.dirtY);
         // The strike hits the top of the stone, so it sorts with the stone, not with that height.
         this.fx.play("bolt", x, y - MODELS.gravestone.slices + 1, 0, y + 1);
       }
@@ -289,7 +289,8 @@ export class LevelScene extends Phaser.Scene {
           view.body.destroy();
           // The death itself is not delayed: the enemy is already gone from the fight, only the picture stays.
           const at = clearSpot(this.level, enemy, FEEL.death.halfPx);
-          const shadow = this.add.ellipse(at.x, at.y, 22, 11, 0x000000, 0.5).setDepth(-0.5).setScale(0);
+          const { w, h, alpha } = FEEL.death.shadow;
+          const shadow = this.add.ellipse(at.x, at.y, w, h, 0x000000, alpha).setDepth(-0.5).setScale(0);
           const stone = this.addModel("gravestone", at.x, at.y).setFrame(GRAVE_STEP).setVisible(false);
           this.dying.push({ enemy, image, at, stone, shadow, landed: false });
         }
