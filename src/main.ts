@@ -10,6 +10,8 @@ new Phaser.Game({
   width: 480,
   height: 270,
   pixelArt: true,
+  // Plain <img> loading: some headless browsers cannot decode the default blob: URLs.
+  loader: { imageLoadType: "HTMLImageElement" },
   backgroundColor: "#1a1c2c",
   scene: [BootScene, PreviewScene],
   scale: {
