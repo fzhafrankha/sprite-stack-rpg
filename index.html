@@ -5,19 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Sprite Stack RPG</title>
     <link rel="icon" href="data:," />
-    <style>
-      html,
-      body,
-      #game {
-        margin: 0;
-        height: 100%;
-        overflow: hidden;
-        background: #000;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
     <div id="game"></div>
+    <div id="controls">
+      <button type="button" data-action="pause" aria-label="Pause">II</button>
+      <div class="stick" data-stick data-touch aria-hidden="true"><div class="knob"></div></div>
+      <div class="pad" data-touch>
+        <button type="button" data-action="potion">Potion</button>
+        <button type="button" data-action="skill">Skill</button>
+        <button type="button" data-action="dash">Dash</button>
+        <button type="button" data-action="attack">Attack</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
