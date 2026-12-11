@@ -156,6 +156,25 @@ describe("FxManager", () => {
     expect(depths).toEqual(drawsBehind ? [119.5, 120.5] : [120]);
   });
 
+  it("spreads the redraws of effects that start together over several updates", () => {
+    const { scene, counts } = fakeScene();
+    const fx = new FxManager(scene);
+    // Five gravestones landing at once.
+    for (let i = 0; i < 5; i++) {
+      fx.play("bolt", i * 20, 0);
+      fx.play("dirt", i * 20, 0);
+    }
+    const uploads = [counts.uploads];
+    for (let i = 0; i < 12; i++) {
+      const before = counts.uploads;
+      fx.update(1000 / 60);
+      uploads.push(counts.uploads - before);
+    }
+    expect(Math.max(...uploads)).toBeLessThanOrEqual(4);
+    // Every one of them is on screen within two updates of the impact.
+    expect(uploads[0]! + uploads[1]! + uploads[2]!).toBe(10);
+  });
+
   it("keeps a lightning strike alive through a crowd of newer effects", () => {
     const { scene, textures } = fakeScene();
     const fx = new FxManager(scene);

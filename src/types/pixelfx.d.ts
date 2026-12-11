@@ -18,11 +18,17 @@ declare module "pixelfx" {
     fps: number;
   }
 
+  /** What an effect module's create() returns. */
+  export interface FxImpl {
+    update(dt: number): void;
+    draw(p: Painter): void;
+  }
+
   /** The namespace of one effect module, as imported from "pixelfx/fx/...". */
   export interface FxModule {
     meta: FxMeta;
     /** Library modules have it too; declared for the effects written here. */
-    create?(options: FxOptions): { update(dt: number): void; draw(p: Painter): void };
+    create?(options: FxOptions): FxImpl;
   }
 
   export interface Painter {

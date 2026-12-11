@@ -47,7 +47,7 @@ export const FEEL = {
     shakeMs: 160,
     shakeIntensity: 0.012,
     boltMs: 340,
-    boltGapMs: [100, 140],
+    boltGapMs: [100, 150],
     dirtMs: 900,
     dirtY: 3,
     shadow: { w: 22, h: 11, alpha: 0.5 },

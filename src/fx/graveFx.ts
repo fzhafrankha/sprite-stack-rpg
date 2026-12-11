@@ -1,6 +1,6 @@
 // The two effects of a falling gravestone, built from pixelfx primitives. The library's own strike and
 // ground effects use frames up to 288x264 px, too slow when a whole crowd dies at once on a phone.
-import { hex, P, Particles, Rng, type FxModule, type Painter } from "pixelfx";
+import { hex, P, Particles, Rng, type FxImpl, type FxModule, type Painter } from "pixelfx";
 import { stroke, zigzag } from "pixelfx/fx/lightning/_lib";
 import { FEEL } from "../config/feel";
 
@@ -18,8 +18,8 @@ const { boltMs, boltGapMs, dirtMs } = FEEL.death;
 let seed = 0;
 
 export const bolt: FxModule = {
-  meta: { size: [112, 176], origin: [56, 160], duration: boltMs / 1000, loop: false, fps: 30 },
-  create() {
+  meta: { size: [112, 176], origin: [56, 160], duration: boltMs / 1000, loop: false, fps: 20 },
+  create(): FxImpl {
     const R = new Rng(++seed);
     const path = zigzag(R, R.range(8, 18) * (R.chance(0.5) ? 1 : -1), SKY, 0, 0, 0.16, 0.5);
     for (const { pts } of path.paths) {
@@ -46,8 +46,8 @@ export const bolt: FxModule = {
 };
 
 export const dirt: FxModule = {
-  meta: { size: [208, 96], origin: [104, 76], duration: dirtMs / 1000, loop: false, fps: 30 },
-  create() {
+  meta: { size: [208, 96], origin: [104, 76], duration: dirtMs / 1000, loop: false, fps: 20 },
+  create(): FxImpl {
     const R = new Rng(++seed);
     const grit = new Particles({ rng: R, ground: () => 0 });
     for (let i = 0; i < 56; i++) {

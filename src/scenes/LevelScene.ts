@@ -245,9 +245,9 @@ export class LevelScene extends Phaser.Scene {
         corpse.landed = impact = true;
         const { x, y } = corpse.at;
         corpse.image.setVisible(false);
-        this.fx.play("dirt", x, y + FEEL.death.dirtY);
         // The strike hits the top of the stone, so it sorts with the stone, not with that height.
         this.fx.play("bolt", x, y - MODELS.gravestone.slices + 1, 0, y + 1);
+        this.fx.play("dirt", x, y + FEEL.death.dirtY);
       }
       if (!done) return true;
       for (const object of [corpse.image, corpse.stone, corpse.shadow]) object.destroy();
@@ -366,7 +366,8 @@ export class LevelScene extends Phaser.Scene {
     }
     let glare = 0;
     for (const corpse of this.dying) glare = Math.max(glare, this.drawCorpse(corpse));
-    this.flash.setAlpha(flash ? glare * FEEL.death.flashAlpha : 0);
+    // A pause inside the flash must not leave the screen tinted behind the menu.
+    this.flash.setAlpha(flash && !this.paused ? glare * FEEL.death.flashAlpha : 0);
   }
 
   /** The doomed enemy and the stone coming down on it. Returns the strength of its screen flash. */
