@@ -2,9 +2,10 @@ import Phaser from "phaser";
 import { bakeStack } from "../stack/bake";
 import { IMAGES, MODELS } from "../stack/models";
 import { placeholderStrip } from "../stack/placeholder";
+import type { App } from "../types/app";
 
 export class BootScene extends Phaser.Scene {
-  constructor() {
+  constructor(private readonly app: App) {
     super("boot");
   }
 
@@ -26,7 +27,7 @@ export class BootScene extends Phaser.Scene {
       if (!this.fits(i.key, i.w, i.h)) placeholderStrip(this, i.key, i.frameW, i.frameH, frames);
     }
     if (new URLSearchParams(window.location.search).has("gallery")) this.scene.start("gallery");
-    else this.scene.start("level", { level: 0 });
+    else this.app.go({ kind: "title" });
   }
 
   private fits(key: string, w: number, h: number): boolean {

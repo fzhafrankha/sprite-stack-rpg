@@ -6,17 +6,28 @@ import { parseLevel } from "./game/levelMap";
 import { battleSelfTests } from "./game/selfTest";
 import { bindControls } from "./input/bindings";
 import { InputState } from "./input/InputState";
+import { createRouter } from "./flow/router";
 import { browserStorage, loadSave, writeSave } from "./save/save";
+import { applySettings } from "./save/settings";
 import { BootScene } from "./scenes/BootScene";
+import { CutsceneScene } from "./scenes/CutsceneScene";
 import { GalleryScene } from "./scenes/GalleryScene";
 import { LevelScene } from "./scenes/LevelScene";
+import { MenuScene } from "./scenes/MenuScene";
 import { MODELS } from "./stack/models";
 import type { App } from "./types/app";
+import type { Screen } from "./types/flow";
 import { Hud } from "./ui/hud";
+import { openSettings } from "./ui/settings";
 
 declare global {
   interface Window {
-    __omGame?: { getState(): object | null; runSelfTests(): Record<string, { pass: boolean }> };
+    __omGame?: {
+      getState(): object | null;
+      runSelfTests(): Record<string, { pass: boolean }>;
+      /** Development builds only. */
+      dev?: { go(s: Screen): void; win(): void; teleport(x: number, y: number): void };
+    };
   }
 }
 
@@ -30,7 +41,10 @@ const storage = browserStorage();
 const save = loadSave(storage);
 const controls = new InputState();
 const sfx = new Sfx();
+const music = new Music();
 sfx.muted = save.settings.muted;
+music.muted = !save.settings.music;
+applySettings(save.settings, document);
 // Every gesture: touch pointerdown is cancelled by the controls, and a resume can be refused.
 for (const type of ["pointerup", "touchend", "keydown"]) {
   window.addEventListener(type, () => sfx.unlock(), { capture: true, passive: true });
@@ -40,11 +54,11 @@ const app: App = {
   controls,
   save,
   sfx,
-  music: new Music(),
+  music,
   hud: new Hud(element("hud"), controls),
-  persist: () => writeSave(storage, save),
-  // shortcut: until the router exists every screen restarts the first level.
-  go: () => game.scene.start("level", { level: 0 }),
+  // app.save, not save: the shop may hand back a new save object.
+  persist: () => writeSave(storage, app.save),
+  go: (screen) => route(screen),
 };
 const level = new LevelScene(app);
 
@@ -61,7 +75,7 @@ const game = new Phaser.Game({
   physics: { default: "arcade" },
   // Sounds are synthesised in src/audio, so Phaser's own manager would only open a second AudioContext.
   audio: { noAudio: true },
-  scene: [BootScene, level, GalleryScene],
+  scene: [new BootScene(app), level, new MenuScene(app), new CutsceneScene(app), GalleryScene],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -72,8 +86,19 @@ window.__omGame = {
   getState: () => level.getState(),
   runSelfTests: () => ({
     texturesBaked: { pass: Object.values(MODELS).every((m) => game.textures.exists(`${m.key}-stack`)) },
-    ...battleSelfTests(parseLevel(LEVELS[0]!), save),
+    ...battleSelfTests(parseLevel(LEVELS[0]!), app.save),
   }),
 };
+const route = createRouter(game, app);
+if (import.meta.env.DEV) {
+  window.__omGame.dev = { go: app.go, win: () => level.devWin(), teleport: (x, y) => level.devTeleport(x, y) };
+}
 
-bindControls(element("controls"), controls, () => save.settings.controls);
+// Shown by the router once a level starts.
+app.hud.visible(false);
+const screenRoot = element("screen");
+app.hud.onSettings = () => {
+  const close = openSettings(screenRoot, app, () => close());
+};
+
+bindControls(element("controls"), controls, () => app.save.settings.controls);

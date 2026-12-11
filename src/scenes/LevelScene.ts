@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
 import { ECONOMY } from "../config/shop";
 import { LEVELS } from "../data/levels";
+import { next } from "../flow/flow";
 import { Battle, type BattleEvent, type Intent } from "../game/battle";
 import { END_DELAY_MS } from "../game/death";
 import { parseLevel, TILE_SIZE } from "../game/levelMap";
@@ -92,11 +93,8 @@ export class LevelScene extends Phaser.Scene {
     const battle = this.battle;
     if (!battle) return null;
     // This shape (selfId, players, ground y reported as z) is the external playtest contract.
-    return {
-      phase: this.paused ? "paused" : battle.phase,
-      selfId: "p1",
-      players: { p1: { x: battle.hero.x, z: battle.hero.y, connected: true } },
-    };
+    const p1 = { x: battle.hero.x, z: battle.hero.y, connected: true };
+    return { phase: this.paused ? "paused" : battle.phase, selfId: "p1", players: { p1 } };
   }
 
   /** Development only: win as if the shrine was reached, or move the hero to a pixel position. */
@@ -183,12 +181,12 @@ export class LevelScene extends Phaser.Scene {
   private end(): void {
     const { progress } = this.app.save;
     const won = this.battle!.phase === "won";
-    const id = this.map.def.id;
-    const firstClear = won && !progress.cleared.includes(id);
-    if (firstClear) progress.cleared.push(id);
+    const firstClear = won && !progress.cleared.includes(this.map.def.id);
+    if (firstClear) progress.cleared.push(this.map.def.id);
     if (won) progress.unlocked = Math.min(LEVELS.length, Math.max(progress.unlocked, this.index + 2));
     this.app.persist();
-    this.leave({ kind: won ? "results" : "dead", level: this.index, result: { ...this.run.result, firstClear } });
+    const result = { ...this.run.result, firstClear };
+    this.leave(next({ kind: "level", level: this.index }, won ? { type: "won", result } : { type: "died", result }, this.app.save));
   }
 
   private leave(screen: Screen): void {
