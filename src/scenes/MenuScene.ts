@@ -3,14 +3,31 @@ import { BIOME_ART } from "../art/environment";
 import { DEPTH } from "../render/depth";
 import type { App } from "../types/app";
 import type { Screen } from "../types/flow";
+import type { BiomeId } from "../types/level";
 
 /** Pixels per second the nearest backdrop layer drifts; the others follow their factor. */
 const DRIFT = 12;
 
-/** The picture behind every HTML screen: the forest backdrop drifting, or the level map. */
+export interface ParallaxLayer {
+  sprite: Phaser.GameObjects.TileSprite;
+  factor: number;
+}
+
+/** The biome's backdrop, back to front, with its fog colour behind it. */
+export function addBackdrop(scene: Phaser.Scene, biome: BiomeId): ParallaxLayer[] {
+  const { width, height } = scene.scale;
+  const art = BIOME_ART[biome];
+  scene.cameras.main.setBackgroundColor(art.fog);
+  return art.parallax.map(({ key, factor, y }) => ({
+    sprite: scene.add.tileSprite(0, y, width, height - y, key, 0).setOrigin(0, 0).setDepth(DEPTH.BACKDROP),
+    factor,
+  }));
+}
+
+/** The picture behind every HTML screen: a backdrop drifting (the castle's for the ending), or the level map. */
 export class MenuScene extends Phaser.Scene {
   private screen: Screen = { kind: "title" };
-  private layers: { sprite: Phaser.GameObjects.TileSprite; factor: number }[] = [];
+  private layers: ParallaxLayer[] = [];
 
   constructor(private readonly app: App) {
     super("menu");
@@ -21,13 +38,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
-    const art = BIOME_ART.cursedForest;
-    this.cameras.main.setBackgroundColor(art.fog);
-    this.layers = art.parallax.map(({ key, factor, y }) => ({
-      sprite: this.add.tileSprite(0, y, width, height - y, key, 0).setOrigin(0, 0).setDepth(DEPTH.BACKDROP),
-      factor,
-    }));
+    this.layers = addBackdrop(this, this.screen.kind === "ending" ? "castle" : "cursedForest");
     if (this.screen.kind === "map") this.add.image(0, 0, "mapForest", 0).setOrigin(0, 0);
   }
 

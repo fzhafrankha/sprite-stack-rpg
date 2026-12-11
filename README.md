@@ -3,9 +3,24 @@
 A small action RPG for the browser, drawn with sprite stacking: each character is a pile of flat
 slices, so it can turn to face any direction. Built with Phaser, TypeScript and Vite.
 
-This is the first playable level. You are a knight in a walled arena, fighting three waves of
-goblins with a sword, a Spin Slash, a dash and a potion. A goblin turns red before it strikes, so
-move away or dash. Coins from kills and your settings are saved in the browser.
+## The story
+
+A knight's beloved is taken by monsters. He fights through the Cursed Forest to bring her back,
+one level after another. Near the end of each level the monsters carry her off again, and a short
+scene shows it. The Goblin King guards the last forest level. Beyond it stands the castle, where the
+Monster Lord waits for a duel, one on one.
+
+## How to play
+
+- Pick a level on the map. Each cleared level opens the next one.
+- A level is a winding route through the forest. An arrow at the screen edge points to the next goal.
+  Side trails lead to chests.
+- When you step into an arena its gates close, and monsters arrive in waves. Beat every wave and
+  the gates open again.
+- Reach the shrine at the end of the route to clear the level. Kills and chests pay coins.
+- Spend coins in the shop on potions, swords, armor, skill upgrades and a second hero.
+- A monster turns red before it strikes, so move away or dash. Bosses show a warning before every attack.
+- Your progress, coins, purchases and settings are saved in the browser.
 
 ## Run
 
@@ -47,26 +62,52 @@ npm run build && npx vite preview --host
 The game is played in landscape. In portrait it asks you to rotate the device. Rotating, or
 leaving the tab, pauses the game until you press Resume or Escape.
 
-The pause menu can restart the level and switch sound, screen shake and flashes. It also sets the
-touch buttons to Auto (shown for touch input, hidden once you use the keyboard), Always or Never.
+The pause menu can resume, restart the level, open the settings or return to the map.
+
+Settings (from the title, the map or the pause menu) cover sound effects, music, screen shake,
+flashes, reduced motion, text size (100%, 125% or 150%) and an assist mode that makes hits weaker.
+The touch buttons can be Auto (shown for touch input, hidden once you use the keyboard), Always or
+Never.
+
+## The flow of the game
+
+```
+Title -> (new game: opening scene) -> Map -> Level -> scene -> Results -> next Level or Map
+                                                \-> You fell -> Retry, Shop or Map
+Level 15 (Goblin King) -> walk to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
+```
+
+- A scene after a level plays the first time it is cleared; replays go straight to the results.
+- Scenes can be skipped with the Skip button or Escape, Enter or Space.
+- The shop opens from the map, the results and the death screen.
+- Each part of the game has its own music: title and map, the forest, the Goblin King, the castle
+  and the ending.
 
 ## How it is put together
 
-| Path          | Contents                                                                       |
-| ------------- | ------------------------------------------------------------------------------ |
-| `src/main.ts` | Wires input, sound, save and HUD to the Phaser game                            |
-| `src/game/`   | Game rules with no Phaser or DOM: combat, enemy behaviour, pathing, pause      |
-| `src/scenes/` | Loading, and the level scene that draws the rules and runs physics             |
-| `src/stack/`  | Turns slice images into pre-rotated sprite frames                              |
-| `src/fx/`     | Pixel effects                                                                  |
-| `src/input/`  | Keyboard and touch, merged into one input state                                |
-| `src/ui/`     | HTML status bar and menus over the canvas                                      |
-| `src/audio/`  | Sound effects synthesised with Web Audio                                       |
-| `src/save/`   | Versioned save in `localStorage`                                               |
-| `src/config/` | Balance numbers (checked on load) and presentation tuning                      |
-| `src/data/`   | Level layouts and waves                                                        |
-| `public/art/` | Slice images and the floor tile                                                |
-| `test/`       | Unit tests                                                                     |
+| Path          | Contents                                                                              |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `src/main.ts` | Wires input, sound, save and HUD to the Phaser game                                   |
+| `src/flow/`   | The screens of the game and how one leads to the next (`next`), and the router        |
+| `src/game/`   | Game rules with no Phaser or DOM: combat, bosses, level run, shop, loadout, pathing   |
+| `src/scenes/` | Loading, the level scene, the menu backdrop and the cutscene player                   |
+| `src/render/` | Level layers, unit drawing, the objective arrow and the camera                        |
+| `src/stack/`  | Turns slice images into pre-rotated sprite frames, and the model registry             |
+| `src/art/`    | Registries of every picture, model and map node, with its size                        |
+| `src/fx/`     | Pixel effects                                                                         |
+| `src/input/`  | Keyboard and touch, merged into one input state                                       |
+| `src/ui/`     | HTML status bar, pause menu and screens (title, map, shop, settings, results)         |
+| `src/audio/`  | Sound effects and the music sequencer, both synthesised with Web Audio                |
+| `src/save/`   | Versioned save in `localStorage`                                                      |
+| `src/config/` | Balance numbers (checked on load) and presentation tuning                             |
+| `src/data/`   | The 16 level maps and the cutscenes, as data                                          |
+| `public/art/` | Slice images, backdrops and the world map                                             |
+| `test/`       | Unit tests                                                                            |
+
+Levels are text maps, one character per 16 px tile, parsed and checked by the code in `src/game/`.
+A cutscene is a list of actors with timed positions and a list of captions. A song is a list of
+voices, each a string of notes, and the sequencer repeats it. All of it is plain data, so a level,
+a scene or a tune can be changed without touching the rules.
 
 The page also exposes `window.__omGame` (`getState()` and `runSelfTests()`) for automated smoke
 tests.
@@ -76,6 +117,9 @@ tests.
 - [Phaser](https://github.com/phaserjs/phaser), MIT License
 - [eventemitter3](https://github.com/primus/eventemitter3), included in Phaser, MIT License
 - [pixelfx](https://github.com/patch-gg/pixelfx), MIT License, used for the pixel effects
+
+The pictures, the music and the sound effects were made for this game. The music and the sound
+effects are synthesised in the browser, so they bring no third-party files.
 
 The full license texts and notices, including those for code bundled in Phaser's build, are in
 [`public/THIRD_PARTY_LICENSES.txt`](public/THIRD_PARTY_LICENSES.txt). The build copies the file to

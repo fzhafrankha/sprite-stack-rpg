@@ -1,20 +1,39 @@
-import type { FlowEvent, Screen } from "../types/flow";
+import type { CutsceneId, FlowEvent, Screen, TrackId } from "../types/flow";
 import type { SaveData } from "../types/shared";
 
 /** Index of the castle, the last level. */
-const LAST_LEVEL = 15;
+export const LAST_LEVEL = 15;
+/** Index of the Goblin King's level: it ends in the walk to the castle. */
+const KING_LEVEL = 14;
+const KIDNAPS: readonly CutsceneId[] = ["kidnap1", "kidnap2", "kidnap3"];
+
+/** True until the first level has been cleared: the story starts with its opening scene. */
+export function isNewGame(save: SaveData): boolean {
+  const { progress } = save;
+  return progress.cleared.length === 0 && progress.unlocked <= 1 && !progress.finished;
+}
+
+/** The scene shown after winning level `n` (0-based), before its results. Level 1 shows kidnap2: kidnap1 opens the game. */
+export function kidnapAfter(n: number): CutsceneId {
+  return n === KING_LEVEL ? "toCastle" : KIDNAPS[(n + 1) % KIDNAPS.length]!;
+}
 
 /** The screen after `e` happens on `s`. Pure; a level that is still locked is never entered. */
-// shortcut: no cutscenes or ending yet; the flow stream adds the story between levels.
 export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
   const open = (level: number): boolean => level >= 0 && level <= LAST_LEVEL && level < save.progress.unlocked;
   switch (e.type) {
     case "play":
-      return { kind: "map" };
+      return isNewGame(save) ? { kind: "cutscene", id: "kidnap1", then: { kind: "map" } } : { kind: "map" };
     case "pick":
       return open(e.level) ? { kind: "level", level: e.level } : s;
-    case "won":
-      return s.kind === "level" ? { kind: "results", level: s.level, result: e.result } : s;
+    case "won": {
+      if (s.kind !== "level") return s;
+      const results: Screen = { kind: "results", level: s.level, result: e.result };
+      // The story plays once, on the first clear; replays go straight to the results.
+      if (!e.result.firstClear) return results;
+      if (s.level === LAST_LEVEL) return { kind: "cutscene", id: "ending", then: { kind: "ending" } };
+      return { kind: "cutscene", id: kidnapAfter(s.level), then: results };
+    }
     case "died":
       return s.kind === "level" ? { kind: "dead", level: s.level, result: e.result } : s;
     case "next":
@@ -27,9 +46,26 @@ export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
       return { kind: "settings", back: s };
     case "back":
       if (s.kind === "shop" || s.kind === "settings") return s.back;
-      return s.kind === "map" ? { kind: "title" } : { kind: "map" };
+      return s.kind === "title" ? s : s.kind === "map" ? { kind: "title" } : { kind: "map" };
     case "done":
       if (s.kind === "cutscene") return s.then;
       return s.kind === "ending" ? { kind: "title" } : s;
+  }
+}
+
+/** The music for a screen; null keeps whatever is playing. */
+export function trackFor(s: Screen): TrackId | null {
+  switch (s.kind) {
+    case "level":
+      return s.level === LAST_LEVEL ? "castle" : s.level === KING_LEVEL ? "boss" : "forest";
+    case "cutscene":
+      return s.id === "ending" ? "ending" : s.id === "toCastle" ? "castle" : null;
+    case "ending":
+      return "ending";
+    case "shop":
+    case "settings":
+      return trackFor(s.back) ?? "title";
+    default:
+      return "title";
   }
 }

@@ -1,72 +1,92 @@
-import { next } from "../flow/flow";
+import { isNewGame, next } from "../flow/flow";
 import type { App } from "../types/app";
 import type { FlowEvent, Screen } from "../types/flow";
+import { button, el } from "./dom";
+import { levelName, renderMap } from "./mapScreen";
 import { openSettings } from "./settings";
 import { openShop } from "./shop";
 
-const LEVEL_NAMES = [...Array.from({ length: 15 }, (_, i) => `Level ${i + 1}`), "Castle"];
+const TITLE = "Sprite Stack RPG";
+const BLURB = "A lone knight fights through the monsters of the Cursed Forest to bring back the one they took from him.";
+const CREDITS = [
+  "Built with Phaser and pixelfx, both under the MIT License.",
+  "Pictures are stacks of flat slices, drawn as pixel art for this game.",
+  "Music and sound effects are synthesised in your browser.",
+  "Thank you for playing.",
+];
 
-/** One button: its label and what pressing it means. */
-type Choice = [label: string, event: FlowEvent];
+/** Number of levels: forest 1..15, then the castle. */
+const LEVELS_TOTAL = 16;
 
-function content(screen: Screen, app: App): { title: string; text: string; choices: Choice[] } | null {
-  const { progress } = app.save;
-  switch (screen.kind) {
-    case "title":
-      return { title: "Sprite Stack RPG", text: "", choices: [["Play", { type: "play" }], ["Settings", { type: "settings" }]] };
-    case "map":
-      return {
-        title: "Choose a level",
-        text: "",
-        choices: [
-          ...LEVEL_NAMES.map((name, level): Choice => [level < progress.unlocked ? name : `${name}: Locked`, { type: "pick", level }]),
-          ["Shop", { type: "shop" }],
-          ["Settings", { type: "settings" }],
-          ["Back", { type: "back" }],
-        ],
-      };
-    case "results":
-    case "dead": {
-      const { coins, chests, chestsTotal, timeMs } = screen.result;
-      const text = `Coins ${coins} · Chests ${chests}/${chestsTotal} · Time ${Math.round(timeMs / 1000)} s`;
-      const first: Choice = screen.kind === "results" ? ["Next", { type: "next" }] : ["Retry", { type: "retry" }];
-      const title = screen.kind === "results" ? "Level cleared!" : "You fell";
-      return { title, text, choices: [first, ["Shop", { type: "shop" }], ["Map", { type: "back" }]] };
-    }
-    case "ending":
-      return { title: "The end", text: "", choices: [["Title", { type: "done" }]] };
-    default:
-      return null;
-  }
+const seconds = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+/** A centred panel with a heading, optional lines of text and a column of buttons. */
+function panelOf(root: HTMLElement, title: string, lines: readonly string[]): { panel: HTMLElement; menu: HTMLElement } {
+  const panel = el(root, "div", "screen");
+  el(panel, "h1", "", title);
+  for (const line of lines) el(panel, "p", "", line);
+  return { panel, menu: el(panel, "div", "menu") };
 }
 
-/** Shows the HTML part of a screen in root (plain buttons); returns what removes it again. */
-// shortcut: plain buttons; the flow stream draws the title, map, results and ending screens.
-export function renderScreen(root: HTMLElement, screen: Screen, app: App): () => void {
-  const back = (): void => app.go(next(screen, { type: "back" }, app.save));
-  if (screen.kind === "shop") return openShop(root, app, back);
-  if (screen.kind === "settings") return openSettings(root, app, back);
-  const shown = content(screen, app);
-  if (!shown) return () => {};
+function title(root: HTMLElement, app: App, send: (e: FlowEvent) => void): () => void {
+  const main = panelOf(root, TITLE, [BLURB]);
+  const play = button(main.menu, app, isNewGame(app.save) ? "Play" : "Continue", () => send({ type: "play" }));
+  button(main.menu, app, "Settings", () => send({ type: "settings" }));
+  const credits = panelOf(root, "Credits", CREDITS);
+  credits.panel.hidden = true;
+  const showCredits = (on: boolean): void => {
+    main.panel.hidden = on;
+    credits.panel.hidden = !on;
+    (on ? credits.menu.querySelector("button") : play)?.focus();
+  };
+  button(main.menu, app, "Credits", () => showCredits(true));
+  button(credits.menu, app, "Back", () => showCredits(false));
+  play.focus();
+  return () => {
+    main.panel.remove();
+    credits.panel.remove();
+  };
+}
 
-  const panel = root.ownerDocument.createElement("div");
-  panel.className = "screen";
-  const title = panel.appendChild(root.ownerDocument.createElement("h1"));
-  title.textContent = shown.title;
-  if (shown.text) panel.appendChild(root.ownerDocument.createElement("p")).textContent = shown.text;
-  const menu = panel.appendChild(root.ownerDocument.createElement("div"));
-  menu.className = "menu";
-  for (const [label, event] of shown.choices) {
-    const button = menu.appendChild(root.ownerDocument.createElement("button"));
-    button.type = "button";
-    button.textContent = label;
-    button.disabled = event.type === "pick" && event.level >= app.save.progress.unlocked;
-    button.addEventListener("click", () => {
-      app.sfx.play("click");
-      app.go(next(screen, event, app.save));
-    });
-  }
-  root.appendChild(panel);
-  menu.querySelector("button")?.focus();
+/** The closing screen: the story's last words and the credits. */
+function ending(root: HTMLElement, app: App, send: (e: FlowEvent) => void): () => void {
+  const { panel, menu } = panelOf(root, "The End", ["The monsters are beaten and the two are together again.", ...CREDITS]);
+  button(menu, app, "Title", () => send({ type: "done" })).focus();
   return () => panel.remove();
+}
+
+function summary(root: HTMLElement, app: App, screen: Screen & { kind: "results" | "dead" }, send: (e: FlowEvent) => void): () => void {
+  const { coins, chests, chestsTotal, timeMs } = screen.result;
+  const won = screen.kind === "results";
+  const lines = [`Coins +${coins}`, `Chests ${chests}/${chestsTotal}`, `Time ${seconds(timeMs)}`];
+  const { panel, menu } = panelOf(root, won ? `${levelName(screen.level)} cleared!` : "You fell", lines);
+  const hasNext = won && screen.level + 1 < LEVELS_TOTAL && screen.level + 1 < app.save.progress.unlocked;
+  const first = won ? (hasNext ? button(menu, app, "Next", () => send({ type: "next" })) : null) : button(menu, app, "Retry", () => send({ type: "retry" }));
+  const shop = button(menu, app, "Shop", () => send({ type: "shop" }));
+  button(menu, app, "Map", () => send({ type: "back" }));
+  (first ?? shop).focus();
+  return () => panel.remove();
+}
+
+/** Shows the HTML part of a screen in root; returns what removes it again. */
+export function renderScreen(root: HTMLElement, screen: Screen, app: App): () => void {
+  const send = (e: FlowEvent): void => app.go(next(screen, e, app.save));
+  switch (screen.kind) {
+    case "shop":
+      return openShop(root, app, () => send({ type: "back" }));
+    case "settings":
+      return openSettings(root, app, () => send({ type: "back" }));
+    case "title":
+      return title(root, app, send);
+    case "map":
+      return renderMap(root, app);
+    case "results":
+    case "dead":
+      return summary(root, app, screen, send);
+    case "ending":
+      return ending(root, app, send);
+    // A level has its own HUD, and a cutscene builds its own caption and Skip button.
+    default:
+      return () => {};
+  }
 }

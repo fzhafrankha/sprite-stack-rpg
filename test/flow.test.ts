@@ -1,30 +1,137 @@
 import { describe, expect, it } from "vitest";
-import { next } from "../src/flow/flow";
-import { DEFAULT_SAVE } from "../src/save/save";
+import { isNewGame, kidnapAfter, next, trackFor } from "../src/flow/flow";
 import type { LevelResult, Screen } from "../src/types/flow";
+import type { SaveData } from "../src/types/shared";
 
 const result: LevelResult = { coins: 5, chests: 1, chestsTotal: 1, timeMs: 60_000, firstClear: true };
-const save = { ...DEFAULT_SAVE, progress: { ...DEFAULT_SAVE.progress, unlocked: 2 } };
+const replay: LevelResult = { ...result, firstClear: false };
 
-describe("next", () => {
-  it("goes title, map, level, results, next level", () => {
-    const map = next({ kind: "title" }, { type: "play" }, save);
-    const level = next(map, { type: "pick", level: 0 }, save);
-    const results = next(level, { type: "won", result }, save);
-    expect([map, level, results]).toEqual([{ kind: "map" }, { kind: "level", level: 0 }, { kind: "results", level: 0, result }]);
-    expect(next(results, { type: "next" }, save)).toEqual({ kind: "level", level: 1 });
+/** Inline fixture: only what the flow reads. */
+function saveWith(unlocked: number, cleared = 0, finished = false): SaveData {
+  return {
+    progress: { unlocked, cleared: Array.from({ length: cleared }, () => "forest-01"), chests: {}, finished },
+  } as SaveData;
+}
+const fresh = saveWith(1);
+const midgame = saveWith(2, 1);
+const done = saveWith(16, 15, true);
+
+describe("next: play and map", () => {
+  it("starts a new game with the opening scene, then the map", () => {
+    expect(next({ kind: "title" }, { type: "play" }, fresh)).toEqual({
+      kind: "cutscene",
+      id: "kidnap1",
+      then: { kind: "map" },
+    });
+    expect(isNewGame(midgame)).toBe(false);
+    expect(isNewGame(saveWith(1, 0, true))).toBe(false);
+  });
+
+  it("continues on the map", () => {
+    expect(next({ kind: "title" }, { type: "play" }, midgame)).toEqual({ kind: "map" });
+    expect(next({ kind: "map" }, { type: "pick", level: 0 }, midgame)).toEqual({ kind: "level", level: 0 });
   });
 
   it("never enters a locked level", () => {
-    expect(next({ kind: "map" }, { type: "pick", level: 2 }, save)).toEqual({ kind: "map" });
-    expect(next({ kind: "results", level: 1, result }, { type: "next" }, save)).toEqual({ kind: "map" });
+    expect(next({ kind: "map" }, { type: "pick", level: 2 }, midgame)).toEqual({ kind: "map" });
+    expect(next({ kind: "map" }, { type: "pick", level: 16 }, done)).toEqual({ kind: "map" });
+    expect(next({ kind: "map" }, { type: "pick", level: -1 }, done)).toEqual({ kind: "map" });
+  });
+});
+
+describe("next: winning", () => {
+  const won = (n: number, r: LevelResult = result): Screen => next({ kind: "level", level: n }, { type: "won", result: r }, done);
+
+  it("plays kidnap2 after level 1, then rotates 3, 1, 2, ...", () => {
+    expect([0, 1, 2, 3, 4, 5, 12, 13].map(kidnapAfter)).toEqual([
+      "kidnap2", "kidnap3", "kidnap1", "kidnap2", "kidnap3", "kidnap1", "kidnap2", "kidnap3",
+    ]);
   });
 
-  it("retries after a death and comes back from shop and settings", () => {
-    const dead = next({ kind: "level", level: 1 }, { type: "died", result }, save);
-    expect(next(dead, { type: "retry" }, save)).toEqual({ kind: "level", level: 1 });
-    const shop: Screen = next(dead, { type: "shop" }, save);
-    expect(next(shop, { type: "back" }, save)).toBe(dead);
-    expect(next(next({ kind: "map" }, { type: "settings" }, save), { type: "back" }, save)).toEqual({ kind: "map" });
+  it("shows the scene, then the results", () => {
+    for (let n = 0; n < 14; n++) {
+      expect(won(n)).toEqual({
+        kind: "cutscene",
+        id: kidnapAfter(n),
+        then: { kind: "results", level: n, result },
+      });
+    }
+  });
+
+  it("level 15 walks to the castle, then shows the results", () => {
+    expect(won(14)).toEqual({ kind: "cutscene", id: "toCastle", then: { kind: "results", level: 14, result } });
+  });
+
+  it("the castle ends the story, then the ending screen", () => {
+    expect(won(15)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
+  });
+
+  it("a replay skips the story and shows the results", () => {
+    expect(won(3, replay)).toEqual({ kind: "results", level: 3, result: replay });
+    expect(won(15, replay)).toEqual({ kind: "results", level: 15, result: replay });
+  });
+
+  it("the scene hands over to its next screen, and the ending returns to the title", () => {
+    const scene = won(0);
+    const results = next(scene, { type: "done" }, done);
+    expect(results.kind).toBe("results");
+    expect(next({ kind: "ending" }, { type: "done" }, done)).toEqual({ kind: "title" });
+  });
+});
+
+describe("next: results, dead, shop, settings", () => {
+  it("goes on to the next level only when it is open", () => {
+    const results: Screen = { kind: "results", level: 0, result };
+    expect(next(results, { type: "next" }, midgame)).toEqual({ kind: "level", level: 1 });
+    expect(next({ kind: "results", level: 1, result }, { type: "next" }, midgame)).toEqual({ kind: "map" });
+    expect(next({ kind: "results", level: 15, result }, { type: "next" }, done)).toEqual({ kind: "map" });
+  });
+
+  it("unlocks the level after a first clear: the castle follows level 15", () => {
+    const afterKing = saveWith(16, 15);
+    expect(next({ kind: "results", level: 14, result }, { type: "next" }, afterKing)).toEqual({ kind: "level", level: 15 });
+  });
+
+  it("a death offers retry, shop and map", () => {
+    const dead = next({ kind: "level", level: 1 }, { type: "died", result }, midgame);
+    expect(dead).toEqual({ kind: "dead", level: 1, result });
+    expect(next(dead, { type: "retry" }, midgame)).toEqual({ kind: "level", level: 1 });
+    expect(next(dead, { type: "back" }, midgame)).toEqual({ kind: "map" });
+    const shop = next(dead, { type: "shop" }, midgame);
+    expect(shop).toEqual({ kind: "shop", back: dead });
+    expect(next(shop, { type: "back" }, midgame)).toBe(dead);
+  });
+
+  it("settings return to where they were opened; back leaves the map for the title", () => {
+    expect(next(next({ kind: "map" }, { type: "settings" }, midgame), { type: "back" }, midgame)).toEqual({ kind: "map" });
+    expect(next({ kind: "map" }, { type: "back" }, midgame)).toEqual({ kind: "title" });
+    expect(next({ kind: "title" }, { type: "back" }, midgame)).toEqual({ kind: "title" });
+  });
+
+  it("ignores events that do not fit the screen", () => {
+    const title: Screen = { kind: "title" };
+    expect(next(title, { type: "won", result }, done)).toBe(title);
+    expect(next(title, { type: "died", result }, done)).toBe(title);
+    expect(next(title, { type: "retry" }, done)).toBe(title);
+    expect(next(title, { type: "done" }, done)).toBe(title);
+  });
+});
+
+describe("trackFor", () => {
+  it("picks a song per place", () => {
+    expect(trackFor({ kind: "title" })).toBe("title");
+    expect(trackFor({ kind: "map" })).toBe("title");
+    expect(trackFor({ kind: "level", level: 0 })).toBe("forest");
+    expect(trackFor({ kind: "level", level: 13 })).toBe("forest");
+    expect(trackFor({ kind: "level", level: 14 })).toBe("boss");
+    expect(trackFor({ kind: "level", level: 15 })).toBe("castle");
+    expect(trackFor({ kind: "ending" })).toBe("ending");
+    expect(trackFor({ kind: "cutscene", id: "ending", then: { kind: "ending" } })).toBe("ending");
+  });
+
+  it("keeps the music through a kidnap scene, and settings follow the screen under them", () => {
+    expect(trackFor({ kind: "cutscene", id: "kidnap2", then: { kind: "map" } })).toBeNull();
+    expect(trackFor({ kind: "settings", back: { kind: "map" } })).toBe("title");
+    expect(trackFor({ kind: "shop", back: { kind: "dead", level: 14, result } })).toBe("title");
   });
 });

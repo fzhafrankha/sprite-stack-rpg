@@ -109,9 +109,11 @@ export class Hud {
     this.find(".panel").focus();
   }
 
-  /** Hides the in-level readouts, for screens outside a level. */
+  /** Hides the in-level readouts and the touch controls (pause button included), for screens outside a level. */
   visible(on: boolean): void {
     this.root.hidden = !on;
+    const controls = this.root.ownerDocument.getElementById("controls");
+    if (controls) controls.hidden = !on;
   }
 
   private find(selector: string): HTMLElement {

@@ -1,0 +1,249 @@
+import type { ModelName } from "../stack/models";
+import type { CutsceneId } from "../types/flow";
+import type { BiomeId } from "../types/level";
+
+/** A point on an actor's path. Between two keys everything moves in a straight line. */
+export interface CutKey {
+  /** Milliseconds from the start. */
+  t: number;
+  x: number;
+  y: number;
+  /** Radians, 0 faces east and PI / 2 faces the viewer. Not wrapped, so a spin is several turns. */
+  facing: number;
+  /** Height above the ground; negative sinks. 0 when left out. */
+  z?: number;
+  /** Opacity 0..1; 1 when left out. */
+  a?: number;
+}
+
+/** Hidden before its first key, and holds its last key once the path ends. */
+export interface CutActor {
+  model: ModelName;
+  /** Multiplies the model's colours, so a dark value makes a silhouette. */
+  tint?: number;
+  keys: CutKey[];
+}
+
+export interface CutsceneDef {
+  id: CutsceneId;
+  biome: BiomeId;
+  durationMs: number;
+  /** How far the backdrop drifts over the whole scene, in pixels (the camera follows the action). */
+  pan: number;
+  actors: CutActor[];
+  /** The caption shown from `t` until the next one. */
+  captions: { t: number; text: string }[];
+}
+
+/** Presentation values of every scene. */
+export const CUTSCENE = {
+  /** Skip is ignored this long after a scene starts, so a button mashed in the fight does not skip it. */
+  skipGraceMs: 400,
+  fadeInMs: 400,
+  /** Top of the ground strip, in screen pixels. */
+  groundY: 176,
+  /** A walker is standing still when it moves less than this many pixels in `moveWindowMs`. */
+  moveWindowMs: 80,
+  moveEpsilonPx: 0.2,
+  /** Distance covered by one walking pose. */
+  posePx: 4,
+} as const;
+
+const E = 0;
+const W = Math.PI;
+const S = Math.PI / 2;
+const TURN = Math.PI * 2;
+
+/** `[t, x, y, facing, z?, a?]` rows, as a key list. */
+type Row = [t: number, x: number, y: number, facing: number, z?: number, a?: number];
+const keys = (...rows: Row[]): CutKey[] => rows.map(([t, x, y, facing, z, a]) => ({ t, x, y, facing, z, a }));
+/** An actor that stays put. */
+const prop = (model: ModelName, x: number, y: number, facing = S): CutActor => ({ model, keys: keys([0, x, y, facing]) });
+/** Trees along the bottom of the scene sort in front of anything walking behind them. */
+const treeLine = (xs: number[], y: number): CutActor[] =>
+  xs.map((x, i) => prop(i % 2 ? "treePine" : "treeOak", x, y));
+
+/** Every scene, authored in screen pixels (480 x 270). Walkers stand on y 196..206. */
+export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
+  kidnap1: {
+    id: "kidnap1",
+    biome: "cursedForest",
+    durationMs: 5000,
+    pan: 40,
+    actors: [
+      ...treeLine([350, 380, 410, 440], 218),
+      { model: "runner", keys: keys([0, 190, 196, E], [3400, 400, 196, E], [3800, 420, 196, E, 0, 0]) },
+      { model: "runner", keys: keys([0, 190, 208, E], [3400, 400, 208, E], [3800, 420, 208, E, 0, 0]) },
+      // Dragged backwards, reaching for the knight.
+      { model: "beloved", keys: keys([0, 214, 202, W], [3400, 424, 202, W], [3800, 444, 202, W, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "Two runners drag her into the deep forest." },
+      { t: 2000, text: "She reaches back for him." },
+      { t: 3600, text: "The knight follows, sword in hand." },
+    ],
+  },
+  kidnap2: {
+    id: "kidnap2",
+    biome: "cursedForest",
+    durationMs: 5200,
+    pan: 50,
+    actors: [
+      prop("treePine", 60, 222),
+      prop("totem", 420, 214),
+      { model: "brute", keys: keys([0, 150, 202, E], [4000, 440, 202, E], [4600, 470, 202, E, 0, 0]) },
+      { model: "cage", keys: keys([0, 112, 202, E], [4000, 402, 202, E], [4600, 432, 202, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 112, 201, E], [4000, 402, 201, E], [4600, 432, 201, E, 0, 0]) },
+      { model: "knight", keys: keys([2800, -20, 206, E], [5000, 200, 206, E]) },
+    ],
+    captions: [
+      { t: 0, text: "A brute hauls a cage on wheels through the trees." },
+      { t: 2200, text: "Inside, she calls his name." },
+      { t: 3800, text: "The knight runs after the dust." },
+    ],
+  },
+  kidnap3: {
+    id: "kidnap3",
+    biome: "cursedForest",
+    durationMs: 5600,
+    pan: 20,
+    actors: [
+      ...[250, 266, 282, 298, 314].map(
+        (x, i): CutActor => ({
+          model: "wall",
+          keys: keys([0, x, 204, E, 0, 1], [2900 + i * 250, x, 204, E, 0, 1], [3500 + i * 250, x, 204, E, -14, 0]),
+        }),
+      ),
+      { model: "slinger", keys: keys([0, 110, 196, E], [2800, 430, 196, E], [3300, 450, 196, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 90, 198, E], [2800, 410, 198, E], [3300, 430, 198, E, 0, 0]) },
+      { model: "knight", keys: keys([3400, -20, 200, E], [4600, 120, 200, E]) },
+    ],
+    captions: [
+      { t: 0, text: "A slinger marches her over a rickety bridge." },
+      { t: 2600, text: "Behind them, the planks crash into the gorge." },
+      { t: 4200, text: "The knight must find another way." },
+    ],
+  },
+  toCastle: {
+    id: "toCastle",
+    biome: "cursedForest",
+    durationMs: 6000,
+    pan: 0,
+    actors: [
+      ...treeLine([40, 440], 222),
+      { model: "knight", keys: keys([0, 150, 202, E], [4200, 150, 202, E], [5400, 250, 202, E]) },
+      { model: "goblinKing", keys: keys([0, 240, 200, W], [1000, 240, 200, W], [1700, 240, 200, W + TURN * 2, 8], [2500, 240, 200, W + TURN * 3, 0, 0]) },
+      { model: "beloved", keys: keys([1800, 330, 202, W], [3900, 330, 202, W], [4100, 330, 202, E], [5500, 560, 202, E]) },
+      // The Lord is only a shadow: a dark silhouette striding in from the right.
+      {
+        model: "monsterLord",
+        tint: 0x1a1c2c,
+        keys: keys([2400, 540, 198, W, 0, 0], [2800, 520, 198, W], [3900, 350, 198, W], [4100, 350, 198, E], [5500, 575, 198, E]),
+      },
+    ],
+    captions: [
+      { t: 0, text: "The Goblin King falls." },
+      { t: 2600, text: "But a greater shadow stands over the forest." },
+      { t: 4100, text: "The Monster Lord carries her off to his castle." },
+    ],
+  },
+  ending: {
+    id: "ending",
+    biome: "castle",
+    durationMs: 11_000,
+    pan: 0,
+    actors: [
+      prop("pillar", 60, 196),
+      prop("pillar", 430, 196),
+      prop("torch", 120, 214),
+      prop("torch", 370, 214),
+      { model: "monsterLord", keys: keys([0, 300, 200, W], [1500, 300, 200, W], [2300, 300, 200, W + TURN * 2, 10], [3200, 300, 200, W + TURN * 3, 0, 0]) },
+      { model: "knight", keys: keys([0, -20, 202, E], [1500, 160, 202, E], [5200, 160, 202, E], [6300, 280, 202, E], [7200, 280, 202, E], [10_200, 540, 202, E]) },
+      { model: "cage", keys: keys([0, 390, 202, S, 0, 1], [3600, 390, 202, S, 0, 1], [4400, 390, 202, S, 6, 0]) },
+      { model: "beloved", keys: keys([0, 390, 202, W], [4400, 390, 202, W], [6000, 310, 202, W], [6300, 310, 202, E], [7200, 310, 202, E], [10_200, 560, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "The Monster Lord falls." },
+      { t: 3400, text: "The cage swings open." },
+      { t: 5400, text: "She is free." },
+      { t: 7400, text: "Together, they leave the dark castle behind." },
+      { t: 10_000, text: "The end" },
+    ],
+  },
+};
+
+const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+
+/** Where an actor is at time `t`; null while it has not appeared yet. */
+export function actorAt(actor: CutActor, t: number): { x: number; y: number; facing: number; z: number; a: number } | null {
+  const { keys: ks } = actor;
+  const first = ks[0]!;
+  if (t < first.t) return null;
+  const last = ks[ks.length - 1]!;
+  const after = ks.findIndex((k) => k.t > t);
+  const [from, to] = after < 0 ? [last, last] : [ks[after - 1]!, ks[after]!];
+  const k = to.t > from.t ? (t - from.t) / (to.t - from.t) : 1;
+  return {
+    x: lerp(from.x, to.x, k),
+    y: lerp(from.y, to.y, k),
+    facing: lerp(from.facing, to.facing, k),
+    z: lerp(from.z ?? 0, to.z ?? 0, k),
+    a: lerp(from.a ?? 1, to.a ?? 1, k),
+  };
+}
+
+/** Pixels the actor has walked along its path by time `t`. */
+export function walkedAt(actor: CutActor, t: number): number {
+  let sum = 0;
+  for (let i = 1; i < actor.keys.length; i++) {
+    const [from, to] = [actor.keys[i - 1]!, actor.keys[i]!];
+    if (t <= from.t) break;
+    const k = to.t > from.t ? Math.min(1, (t - from.t) / (to.t - from.t)) : 1;
+    sum += Math.hypot(to.x - from.x, to.y - from.y) * k;
+  }
+  return sum;
+}
+
+/** The caption for time `t`; empty before the first one. */
+export function captionAt(def: CutsceneDef, t: number): string {
+  let text = "";
+  for (const caption of def.captions) if (caption.t <= t) text = caption.text;
+  return text;
+}
+
+/** Runs a scene's clock. `done` fires exactly once: at the end, or at the first skip, whichever comes first. */
+export class CutscenePlayer {
+  private elapsed = 0;
+  private over = false;
+
+  constructor(
+    readonly def: CutsceneDef,
+    private readonly done: () => void,
+  ) {}
+
+  get timeMs(): number {
+    return this.elapsed;
+  }
+
+  get finished(): boolean {
+    return this.over;
+  }
+
+  update(dtMs: number): void {
+    if (this.over) return;
+    this.elapsed = Math.min(this.def.durationMs, this.elapsed + dtMs);
+    if (this.elapsed >= this.def.durationMs) this.finish();
+  }
+
+  /** Ignored during the first moments of the scene. */
+  skip(): void {
+    if (this.elapsed >= CUTSCENE.skipGraceMs) this.finish();
+  }
+
+  private finish(): void {
+    if (this.over) return;
+    this.over = true;
+    this.done();
+  }
+}
