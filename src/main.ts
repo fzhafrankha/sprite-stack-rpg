@@ -44,7 +44,8 @@ new Phaser.Game({
   height: 270,
   pixelArt: true,
   // Plain <img> loading: some headless browsers cannot decode the default blob: URLs.
-  loader: { imageLoadType: "HTMLImageElement" },
+  // CORS mode: a sandboxed iframe has an opaque origin, and WebGL rejects images fetched without it.
+  loader: { imageLoadType: "HTMLImageElement", crossOrigin: "anonymous" },
   backgroundColor: "#1a1c2c",
   physics: { default: "arcade" },
   scene: [BootScene, level],
