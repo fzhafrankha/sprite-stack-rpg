@@ -12,8 +12,11 @@ export const FEEL = {
   handHeight: 7,
   /** Distance from the grip to the centre of the sword model. */
   gripOffset: 4.5,
+  /** Walking: ground covered per pose, and the rise of the passing (standing) pose. */
+  walkPosePx: 6,
   bobPx: 1,
-  bobMs: 90,
+  /** A walker stays walking this long without ground gained: physics may skip a display frame. */
+  walkHoldMs: 100,
   /** Half period of the windup blink. Kept near 3 Hz on purpose. */
   blinkMs: 170,
   windupTint: 0xff5a4f,

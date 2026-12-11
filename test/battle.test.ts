@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
+import { FEEL } from "../src/config/feel";
+import { HIT } from "../src/config/hit";
 import { level01 } from "../src/data/levels/level01";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
 import { parseLevel, type LevelDef } from "../src/game/level";
@@ -147,5 +149,60 @@ describe("Battle waves", () => {
     expect(types(kill())).toEqual(["spin", "hit", "kill", "hit", "kill", "won"]);
     expect(b.phase).toBe("won");
     expect(b.step(16, act({ attack: true }))).toEqual([]);
+  });
+});
+
+describe("Battle walking", () => {
+  /** Moves the body by its velocity, as the physics world does, then steps. */
+  function walk(b: Battle, frames: number, intent: Intent): void {
+    for (let i = 0; i < frames; i++) {
+      b.hero.x += (b.hero.vx * 20) / 1000;
+      b.hero.y += (b.hero.vy * 20) / 1000;
+      b.step(20, intent);
+    }
+  }
+  const east = act({ move: { x: 1, y: 0 } });
+
+  it("counts the ground covered by the unit itself", () => {
+    const b = start();
+    place(b, 200);
+    expect(b.walking(b.hero)).toBe(false);
+    walk(b, 11, east); // the first step only sets the velocity
+    expect(b.hero.walked).toBeCloseTo((knight.speed * 200) / 1000);
+    expect(b.walking(b.hero)).toBe(true);
+  });
+
+  it("stands the moment the unit stops asking to move", () => {
+    const b = start();
+    place(b, 200);
+    walk(b, 5, east);
+    walk(b, 1, idle);
+    expect(b.walking(b.hero)).toBe(false);
+  });
+
+  it("rides over a frame without physics movement but not over a wall", () => {
+    const b = start();
+    place(b, 200);
+    walk(b, 5, east);
+    const walked = b.hero.walked;
+    b.step(8, east); // a display faster than the physics rate
+    expect(b.walking(b.hero)).toBe(true);
+    run(b, FEEL.walkHoldMs, east); // the body no longer moves
+    expect(b.walking(b.hero)).toBe(false);
+    expect(b.hero.walked).toBe(walked);
+  });
+
+  it("ignores knockback and hit stop", () => {
+    const b = start();
+    place(b, 20);
+    b.step(16, act({ attack: true }));
+    const enemy = b.enemies[0]!;
+    const walked = enemy.walked;
+    while (b.sinceHit(enemy) < HIT.knockbackMs) {
+      expect(b.walking(enemy)).toBe(false);
+      if (!b.hitStopped) enemy.x += (enemy.vx * 20) / 1000; // bodies hold during the stop
+      b.step(20, idle);
+    }
+    expect(enemy.walked).toBe(walked);
   });
 });

@@ -1,4 +1,4 @@
-import { BODY_SIZE } from "../config/feel";
+import { BODY_SIZE, FEEL } from "../config/feel";
 import { HIT } from "../config/hit";
 import type { Balance, EnemyDef, EnemyId, HeroDef, Vec } from "../types/shared";
 import { applyDamage, Cooldown, nearestTarget, usePotion } from "./combat";
@@ -29,6 +29,12 @@ export interface Unit extends Vec {
   knock: Vec;
   /** Health at the top of the white chunk; only meaningful for chunkMs after hitAt. */
   chunkHp: number;
+  /** Ground covered by the unit's own movement; drives the walk animation. */
+  walked: number;
+  /** Battle time of the latest such movement. */
+  movedAt: number;
+  /** Position at the previous step. */
+  from: Vec;
 }
 
 export interface Hero extends Unit {
@@ -52,7 +58,10 @@ export type BattleEvent =
   | { type: "won" }
   | { type: "dead" };
 
-const unhit = (): Pick<Unit, "hitAt" | "knock" | "chunkHp"> => ({
+const fresh = ({ x, y }: Vec): Pick<Unit, "hitAt" | "knock" | "chunkHp" | "walked" | "movedAt" | "from"> => ({
+  walked: 0,
+  movedAt: -Infinity,
+  from: { x, y },
   hitAt: -Infinity,
   knock: { x: 0, y: 0 },
   chunkHp: 0,
@@ -83,7 +92,7 @@ export class Battle {
     potions: number,
   ) {
     this.def = balance.heroes.knight;
-    this.hero = { ...level.start, hp: this.def.maxHp, potions, vx: 0, vy: 0, facing: 0, ...unhit() };
+    this.hero = { ...level.start, hp: this.def.maxHp, potions, vx: 0, vy: 0, facing: 0, ...fresh(level.start) };
     this.runner = new WaveRunner(waves);
     this.attackCooldown = new Cooldown(this.def.attackCooldownMs);
     this.skillCooldown = new Cooldown(this.def.skillCooldownMs);
@@ -113,6 +122,15 @@ export class Battle {
     return this.now - unit.hitAt;
   }
 
+  /** Moving by its own will and actually getting somewhere: not shoved, not stuck on a wall. */
+  walking(unit: Unit): boolean {
+    return (
+      (unit.vx !== 0 || unit.vy !== 0) &&
+      this.sinceHit(unit) >= HIT.knockbackMs &&
+      this.now - unit.movedAt < FEEL.walkHoldMs
+    );
+  }
+
   /** Where the health bar ends: above unit.hp it is the white chunk, shrinking to zero over chunkMs. */
   chunk(unit: Unit): number {
     const left = Math.max(0, 1 - this.sinceHit(unit) / HIT.chunkMs);
@@ -127,9 +145,11 @@ export class Battle {
       return [];
     }
     // The clock runs on after the end so the last white chunk still goes away.
+    const before = this.now;
     this.now += dtMs;
     if (this.phase !== "playing") return [];
     const events: BattleEvent[] = [];
+    for (const unit of [this.hero, ...this.enemies]) this.trackWalk(unit, before);
     this.stepHero(intent, events);
     this.stepEnemies(dtMs, events);
     // Last, so a hit taken this step replaces the velocity chosen above.
@@ -140,6 +160,15 @@ export class Battle {
     }
     this.stepWaves(events);
     return events;
+  }
+
+  /** Counts the ground gained since the last step, unless knockback set the velocity then. */
+  private trackWalk(unit: Unit, before: number): void {
+    const gained = Math.hypot(unit.x - unit.from.x, unit.y - unit.from.y);
+    unit.from = { x: unit.x, y: unit.y };
+    if (gained === 0 || before - unit.hitAt < HIT.knockbackMs) return;
+    unit.walked += gained;
+    unit.movedAt = this.now;
   }
 
   private stepHero(intent: Intent, events: BattleEvent[]): void {
@@ -238,8 +267,9 @@ export class Battle {
   private stepWaves(events: BattleEvent[]): void {
     const wave = this.runner.next(this.enemies.length);
     wave?.forEach((kind, i) => {
+      const spawn = this.level.spawns[i % this.level.spawns.length]!;
       const enemy: Enemy = {
-        ...this.level.spawns[i % this.level.spawns.length]!,
+        ...spawn,
         id: this.nextId++,
         kind,
         hp: this.balance.enemies[kind].maxHp,
@@ -247,7 +277,7 @@ export class Battle {
         vx: 0,
         vy: 0,
         facing: Math.PI,
-        ...unhit(),
+        ...fresh(spawn),
       };
       this.enemies.push(enemy);
       events.push({ type: "spawn", enemy });

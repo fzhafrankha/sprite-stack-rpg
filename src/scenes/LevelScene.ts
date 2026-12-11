@@ -13,7 +13,7 @@ import { isPaused, nextMenu, screenFor } from "../game/pause";
 import { clampDelta } from "../game/time";
 import type { InputState } from "../input/InputState";
 import { nextSetting } from "../save/save";
-import { angleToStep, bakedSize } from "../stack/math";
+import { ANGLE_STEPS, angleToStep, bakedSize, walkPose } from "../stack/math";
 import { MODELS, type ModelName } from "../stack/models";
 import type { SaveData } from "../types/shared";
 import type { Hud } from "../ui/hud";
@@ -56,7 +56,6 @@ export class LevelScene extends Phaser.Scene {
   private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
   private menuOpen = false;
   private paused = false;
-  private playedMs = 0;
 
   constructor(private readonly app: App) {
     super("level");
@@ -69,7 +68,6 @@ export class LevelScene extends Phaser.Scene {
     this.swing = null;
     this.menuOpen = false;
     this.paused = false;
-    this.playedMs = 0;
 
     const level = parseLevel(level01);
     const battle = new Battle(level, level01.waves, BALANCE, this.app.save.potions);
@@ -218,7 +216,6 @@ export class LevelScene extends Phaser.Scene {
       image.destroy();
       return false;
     });
-    if (battle.phase === "playing") this.playedMs += dt;
     this.fx.update(dt);
     this.numbers.update(dt);
   }
@@ -288,7 +285,7 @@ export class LevelScene extends Phaser.Scene {
     const facing = this.swing?.aim ?? hero.facing;
     this.hero.image
       .setPosition(x, y - lift)
-      .setFrame(angleToStep(facing))
+      .setFrame(this.frame(hero, facing))
       .setDepth(y)
       .setAlpha(battle.dashing ? FEEL.dashAlpha : 1)
       .setVisible(shown);
@@ -315,7 +312,7 @@ export class LevelScene extends Phaser.Scene {
       const at = (body.body as Phaser.Physics.Arcade.Body).center;
       image
         .setPosition(at.x, at.y - this.lift(enemy))
-        .setFrame(angleToStep(enemy.facing))
+        .setFrame(this.frame(enemy, enemy.facing))
         .setDepth(at.y);
       const { maxHp } = BALANCE.enemies[enemy.kind];
       if (enemy.hp < maxHp) drawBar(this.bars, at.x, at.y, enemy.hp, battle.chunk(enemy), maxHp);
@@ -339,12 +336,22 @@ export class LevelScene extends Phaser.Scene {
     else image.setTint(color).setTintMode(Phaser.TintModes.FILL);
   }
 
+  /** Standing is pose 0; a walker's pose follows the ground it has covered. */
+  private pose(unit: Unit): number {
+    return this.battle!.walking(unit) ? walkPose(unit.walked, FEEL.walkPosePx) : 0;
+  }
+
+  private frame(unit: Unit, facing: number): number {
+    return this.pose(unit) * ANGLE_STEPS + angleToStep(facing);
+  }
+
   /** How far above its feet a character is drawn: the hit hop, or the walking bob. */
   private lift(unit: Unit): number {
     const since = this.battle!.sinceHit(unit);
     // Whole pixels, and no bob on top of the hop.
     if (since < FEEL.hopMs) return Math.round(hopHeight(since, FEEL.hopPx, FEEL.hopMs));
-    return unit.vx || unit.vy ? Math.round(Math.abs(Math.sin(this.playedMs / FEEL.bobMs))) * FEEL.bobPx : 0;
+    // Up while the legs pass each other, down on each step.
+    return this.battle!.walking(unit) && this.pose(unit) === 0 ? FEEL.bobPx : 0;
   }
 
   private readBody(view: View, unit: Unit): void {

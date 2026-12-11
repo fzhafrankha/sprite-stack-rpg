@@ -4,9 +4,27 @@ export interface StackModel {
   frameW: number;
   frameH: number;
   slices: number;
+  /** Only for models that walk: the legs are the two y halves of the lowest slices. */
+  legs?: {
+    slices: number;
+    /** Columns behind this x (a cape) stay put. */
+    fromX: number;
+    /** How far a foot moves forward or back, in texels. */
+    stridePx: number;
+  };
 }
 
 export const ANGLE_STEPS = 32;
+
+/** Texture rows of a walking model: 0 stands, 1 and 2 are the two steps. */
+export const poseCount = (m: StackModel): number => (m.legs ? 3 : 1);
+
+const WALK_CYCLE = [1, 0, 2, 0] as const;
+
+/** Pose after walking `walkedPx`, holding each pose for `posePx`. */
+export function walkPose(walkedPx: number, posePx: number): number {
+  return WALK_CYCLE[Math.floor(walkedPx / posePx) % WALK_CYCLE.length]!;
+}
 
 const STEP_RAD = (Math.PI * 2) / ANGLE_STEPS;
 
