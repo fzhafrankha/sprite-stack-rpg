@@ -1,7 +1,7 @@
-/** Side of the square physics body at a character's feet, in pixels. */
+/** Side of the square physics body at a character's feet, in pixels. Changes collision and pathfinding. */
 export const BODY_SIZE = 10;
 
-/** Presentation tuning: nothing here changes who wins a fight. */
+/** Presentation tuning only: no value in FEEL changes who wins a fight. */
 export const FEEL = {
   swingMs: 180,
   swingArcRad: (Math.PI * 2) / 3,

@@ -32,9 +32,13 @@ export class Sfx {
   /** Call from a user gesture: browsers keep audio suspended until then. Safe to call again. */
   unlock(): void {
     if (typeof AudioContext === "undefined") return;
-    this.context ??= new AudioContext();
-    // A refused resume leaves the game silent; the next gesture tries again.
-    if (this.context.state !== "running") this.context.resume().catch(() => {});
+    try {
+      this.context ??= new AudioContext();
+      // A refused resume leaves the game silent; the next gesture tries again.
+      if (this.context.state !== "running") this.context.resume().catch(() => {});
+    } catch {
+      // No audio is better than a failed gesture handler.
+    }
   }
 
   play(name: SfxName): void {
@@ -43,19 +47,24 @@ export class Sfx {
     // Notes queued while suspended would all sound at once on resume.
     if (context.state !== "running") return;
 
-    for (const tone of SOUNDS[name]) {
-      const start = context.currentTime + tone.at;
-      const end = start + tone.length;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = tone.wave;
-      oscillator.frequency.setValueAtTime(tone.from, start);
-      oscillator.frequency.exponentialRampToValueAtTime(tone.to, end);
-      gain.gain.setValueAtTime(tone.volume, start);
-      gain.gain.exponentialRampToValueAtTime(SILENCE, end);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(end);
+    // play() runs inside the game loop, where a throw from a partial WebAudio would freeze the game.
+    try {
+      for (const tone of SOUNDS[name]) {
+        const start = context.currentTime + tone.at;
+        const end = start + tone.length;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = tone.wave;
+        oscillator.frequency.setValueAtTime(tone.from, start);
+        oscillator.frequency.exponentialRampToValueAtTime(tone.to, end);
+        gain.gain.setValueAtTime(tone.volume, start);
+        gain.gain.exponentialRampToValueAtTime(SILENCE, end);
+        oscillator.connect(gain).connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(end);
+      }
+    } catch {
+      // The sound is skipped.
     }
   }
 }

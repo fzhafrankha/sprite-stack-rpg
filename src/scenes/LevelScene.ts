@@ -6,7 +6,7 @@ import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
 import { parseLevel, TILE_SIZE } from "../game/level";
-import { isPaused } from "../game/pause";
+import { isPaused, nextMenu } from "../game/pause";
 import { clampDelta } from "../game/time";
 import type { InputState } from "../input/InputState";
 import { nextSetting } from "../save/save";
@@ -40,6 +40,7 @@ const HURT_COLOR = [150, 30, 30] as const;
 export class LevelScene extends Phaser.Scene {
   private battle: Battle | null = null;
   private fx!: FxManager;
+  private portrait!: MediaQueryList;
   private hero!: View;
   private sword!: Phaser.GameObjects.Image;
   private enemies = new Map<number, EnemyView>();
@@ -103,19 +104,18 @@ export class LevelScene extends Phaser.Scene {
 
     // The loop stops in a hidden tab, so pausing cannot wait for the next update().
     const sync = (): void => this.syncPause();
-    const portrait = window.matchMedia("(orientation: portrait)");
+    this.portrait = window.matchMedia("(orientation: portrait)");
     document.addEventListener("visibilitychange", sync);
-    portrait.addEventListener("change", sync);
+    this.portrait.addEventListener("change", sync);
     this.events.once("shutdown", () => {
       document.removeEventListener("visibilitychange", sync);
-      portrait.removeEventListener("change", sync);
+      this.portrait.removeEventListener("change", sync);
     });
   }
 
   override update(_time: number, delta: number): void {
     const battle = this.battle!;
-    if (this.app.controls.consume("pause") && battle.phase === "playing") this.menuOpen = !this.menuOpen;
-    this.syncPause();
+    this.syncPause(this.app.controls.consume("pause"));
     if (!this.paused) this.advance(clampDelta(delta));
     this.draw();
     this.app.hud.set({
@@ -159,16 +159,18 @@ export class LevelScene extends Phaser.Scene {
     };
   }
 
-  private syncPause(): void {
-    const portrait = window.matchMedia("(orientation: portrait)").matches;
-    const paused = isPaused({ user: this.menuOpen, hidden: document.visibilityState === "hidden", portrait });
+  private syncPause(pressed = false): void {
+    const portrait = this.portrait.matches;
+    const hidden = document.visibilityState === "hidden";
+    const phase = this.battle!.phase;
+    this.menuOpen = nextMenu(this.menuOpen, { pressed, hidden, portrait, phase });
+    const paused = isPaused({ user: this.menuOpen, hidden, portrait });
     if (paused !== this.paused) {
       this.paused = paused;
       this.app.controls.reset();
       if (paused) this.physics.world.pause();
       else this.physics.world.resume();
     }
-    const phase = this.battle!.phase;
     this.app.hud.show(
       portrait ? "rotate" : this.menuOpen ? "pause" : phase === "won" ? "win" : phase === "dead" ? "dead" : "none",
     );
@@ -285,7 +287,7 @@ export class LevelScene extends Phaser.Scene {
         .setPosition(at.x, at.y - this.bob(enemy))
         .setFrame(angleToStep(enemy.facing))
         .setDepth(at.y);
-      const winding = enemy.ai.phase === "windup";
+      const winding = battle.phase === "playing" && enemy.ai.phase === "windup";
       const since = BALANCE.enemies[enemy.kind].windupMs - enemy.ai.timerMs;
       // With flashes off the warning stays lit instead of blinking.
       const warn = winding && (!flash || Math.floor(since / FEEL.blinkMs) % 2 === 0);

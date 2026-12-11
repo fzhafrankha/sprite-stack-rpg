@@ -221,6 +221,32 @@ describe("Sfx", () => {
     expect(calls).toMatchObject({ contexts: 1, resumes: 1 });
   });
 
+  it.each(["context", "resume", "oscillator", "ramp"])("never throws when WebAudio fails at the %s", (broken) => {
+    const fail = (): never => {
+      throw new Error(broken);
+    };
+    const param = { setValueAtTime: () => {}, exponentialRampToValueAtTime: broken === "ramp" ? fail : () => {} };
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = broken === "resume" ? "suspended" : "running";
+        currentTime = 0;
+        destination = {};
+        constructor() {
+          if (broken === "context") fail();
+        }
+        resume = fail;
+        createOscillator = (): unknown => (broken === "oscillator" ? fail() : { frequency: param });
+        createGain = (): unknown => ({ gain: param });
+      },
+    );
+    const sfx = new Sfx();
+    expect(() => {
+      sfx.unlock();
+      sfx.play("hit");
+    }).not.toThrow();
+  });
+
   it("does nothing where WebAudio is missing", () => {
     vi.stubGlobal("AudioContext", undefined);
     const sfx = new Sfx();

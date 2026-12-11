@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Cooldown, applyDamage, clampDelta, nearestTarget, usePotion } from "../src/game/combat";
 import { stepEnemy } from "../src/game/enemyAi";
-import { isPaused } from "../src/game/pause";
+import { isPaused, nextMenu } from "../src/game/pause";
 import type { EnemyDef } from "../src/types/shared";
 
 const def: EnemyDef = { maxHp: 40, speed: 45, damage: 10, attackRange: 18, windupMs: 500, cooldownMs: 1200, coins: 5 };
@@ -57,5 +57,27 @@ describe("pause", () => {
   );
   it("runs when no reason to pause", () => {
     expect(isPaused({ user: false, hidden: false, portrait: false })).toBe(false);
+  });
+});
+
+describe("pause menu", () => {
+  const calm = { pressed: false, hidden: false, portrait: false, phase: "playing" } as const;
+
+  it("toggles on a press", () => {
+    expect(nextMenu(false, { ...calm, pressed: true })).toBe(true);
+    expect(nextMenu(true, { ...calm, pressed: true })).toBe(false);
+  });
+
+  it.each(["hidden", "portrait"] as const)("opens when %s mid-fight and stays open afterwards", (reason) => {
+    const open = nextMenu(false, { ...calm, [reason]: true });
+    expect([open, nextMenu(open, calm)]).toEqual([true, true]);
+  });
+
+  it.each(["hidden", "portrait"] as const)("ignores a press while %s", (reason) => {
+    expect(nextMenu(true, { ...calm, pressed: true, [reason]: true })).toBe(true);
+  });
+
+  it.each(["won", "dead"] as const)("leaves the %s screen alone", (phase) => {
+    expect(nextMenu(false, { pressed: true, hidden: true, portrait: true, phase })).toBe(false);
   });
 });
