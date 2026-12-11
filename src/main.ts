@@ -1,8 +1,41 @@
 import Phaser from "phaser";
+import { Sfx } from "./audio/sfx";
 import { bindControls } from "./input/bindings";
 import { InputState } from "./input/InputState";
+import { browserStorage, loadSave, writeSave } from "./save/save";
 import { BootScene } from "./scenes/BootScene";
-import { PreviewScene } from "./scenes/PreviewScene";
+import { LevelScene } from "./scenes/LevelScene";
+import { Hud } from "./ui/hud";
+
+declare global {
+  interface Window {
+    __omGame?: { getState(): object | null; runSelfTests(): Record<string, { pass: boolean }> };
+  }
+}
+
+function element(id: string): HTMLElement {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`Missing #${id} element`);
+  return found;
+}
+
+const storage = browserStorage();
+const save = loadSave(storage);
+const controls = new InputState();
+const sfx = new Sfx();
+sfx.muted = save.settings.muted;
+// Every gesture: touch pointerdown is cancelled by the controls, and a resume can be refused.
+for (const type of ["pointerup", "touchend", "keydown"]) {
+  window.addEventListener(type, () => sfx.unlock(), { capture: true, passive: true });
+}
+
+const level = new LevelScene({
+  controls,
+  save,
+  sfx,
+  hud: new Hud(element("hud"), controls),
+  persist: () => writeSave(storage, save),
+});
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -13,13 +46,17 @@ new Phaser.Game({
   // Plain <img> loading: some headless browsers cannot decode the default blob: URLs.
   loader: { imageLoadType: "HTMLImageElement" },
   backgroundColor: "#1a1c2c",
-  scene: [BootScene, PreviewScene],
+  physics: { default: "arcade" },
+  scene: [BootScene, level],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
 });
 
-const controls = document.getElementById("controls");
-if (!controls) throw new Error("Missing #controls element");
-bindControls(controls, new InputState(), () => "auto");
+window.__omGame = {
+  getState: () => level.getState(),
+  runSelfTests: () => level.runSelfTests(),
+};
+
+bindControls(element("controls"), controls, () => save.settings.controls);

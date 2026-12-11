@@ -95,3 +95,99 @@ body {
 #controls [data-touch][hidden] {
   display: none;
 }
+
+/* Above the touch controls, so an open menu covers them. */
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  font: 600 14px system-ui, sans-serif;
+  color: #f4f4f4;
+  text-shadow: 0 1px 2px #000;
+}
+
+#hud .stats {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#hud .hp {
+  position: relative;
+  width: min(160px, 30vw);
+  height: 18px;
+  border: 2px solid rgb(255 255 255 / 55%);
+  background: rgb(26 28 44 / 80%);
+}
+
+#hud .fill {
+  height: 100%;
+  background: #b13e53;
+}
+
+#hud .hp span {
+  position: absolute;
+  inset: 0;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+#hud .overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  overflow-y: auto;
+  /* The body blocks panning; a short screen still has to scroll the menu. */
+  touch-action: pan-y;
+  pointer-events: auto;
+  background: rgb(10 10 18 / 80%);
+}
+
+#hud .overlay[hidden],
+#hud .menu button[hidden] {
+  display: none;
+}
+
+#hud .panel {
+  box-sizing: border-box;
+  width: min(380px, 100%);
+  margin: auto;
+  padding: 12px;
+  text-align: center;
+  outline: none;
+}
+
+#hud h2 {
+  margin: 0 0 8px;
+}
+
+#hud p {
+  margin: 0 0 8px;
+}
+
+#hud .menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+#hud .menu button {
+  min-height: 48px;
+  border: 2px solid rgb(255 255 255 / 55%);
+  border-radius: 8px;
+  background: #29366f;
+  color: inherit;
+  font: inherit;
+}
+
+#hud .menu button:focus-visible {
+  outline: 3px solid #ffcd75;
+}

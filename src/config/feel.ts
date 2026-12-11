@@ -1,0 +1,25 @@
+/** Side of the square physics body at a character's feet, in pixels. */
+export const BODY_SIZE = 10;
+
+/** Presentation tuning: nothing here changes who wins a fight. */
+export const FEEL = {
+  swingMs: 180,
+  swingArcRad: (Math.PI * 2) / 3,
+  /** Angle between the facing direction and the sword at rest. */
+  swordRestRad: 0.6,
+  /** Hand position: sideways from the feet and above the ground. */
+  handSide: 5,
+  handHeight: 7,
+  /** Distance from the grip to the centre of the sword model. */
+  gripOffset: 4.5,
+  bobPx: 1,
+  bobMs: 90,
+  /** Half period of the windup blink. Kept near 3 Hz on purpose. */
+  blinkMs: 170,
+  windupTint: 0xff5a4f,
+  dashAlpha: 0.55,
+  shakeMs: 120,
+  shakeIntensity: 0.008,
+  flashMs: 120,
+  hitFlashMs: 90,
+} as const;

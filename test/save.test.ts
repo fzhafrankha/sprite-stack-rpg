@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SAVE, loadSave, writeSave } from "../src/save/save";
+import { DEFAULT_SAVE, loadSave, writeSave, nextSetting } from "../src/save/save";
 import type { SaveData } from "../src/types/shared";
 
 const stored = (v: string | null): Pick<Storage, "getItem"> => ({ getItem: () => v });
@@ -42,5 +42,16 @@ describe("save", () => {
   it("never hands out the shared defaults", () => {
     loadSave(stored(null)).settings.muted = true;
     expect(DEFAULT_SAVE.settings.muted).toBe(false);
+  });
+});
+
+describe("nextSetting", () => {
+  it("flips switches and cycles the touch controls mode", () => {
+    const s = DEFAULT_SAVE.settings;
+    expect(nextSetting(s, "muted")).toEqual({ ...s, muted: true });
+    expect(nextSetting(s, "shake")).toEqual({ ...s, shake: false });
+    const modes = [s, nextSetting(s, "controls")];
+    modes.push(nextSetting(modes[1]!, "controls"), nextSetting(nextSetting(modes[1]!, "controls"), "controls"));
+    expect(modes.map((m) => m.controls)).toEqual(["auto", "always", "never", "auto"]);
   });
 });

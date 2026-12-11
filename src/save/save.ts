@@ -55,3 +55,18 @@ export function writeSave(s: Pick<Storage, "setItem">, d: SaveData): void {
     // Storage full or blocked: the game keeps running without persistence.
   }
 }
+
+/** The next value when a menu button for this setting is pressed. */
+export function nextSetting(s: SaveData["settings"], key: keyof SaveData["settings"]): SaveData["settings"] {
+  if (key !== "controls") return { ...s, [key]: !s[key] };
+  return { ...s, controls: CONTROLS[(CONTROLS.indexOf(s.controls) + 1) % CONTROLS.length]! };
+}
+
+/** Never throws: reading `window.localStorage` itself is refused when storage is blocked. */
+export function browserStorage(): Pick<Storage, "getItem" | "setItem"> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}

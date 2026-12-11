@@ -92,7 +92,8 @@ export function bindControls(root: HTMLElement, input: InputState, getMode: () =
   stick?.addEventListener(
     "pointerdown",
     (e) => {
-      if (stickPointer !== null) return;
+      // A finger whose lift never arrived must not block the stick.
+      if (stickPointer !== null) lift(stickPointer);
       grab(stick, e);
       stickPointer = e.pointerId;
       steer(e);
@@ -111,7 +112,7 @@ export function bindControls(root: HTMLElement, input: InputState, getMode: () =
     );
   }
 
-  root.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
+  window.addEventListener("contextmenu", (e) => e.preventDefault(), { signal });
 
   window.addEventListener("pointermove", steer, { signal });
   window.addEventListener("pointerup", (e) => lift(e.pointerId), { signal });
@@ -129,13 +130,16 @@ export function bindControls(root: HTMLElement, input: InputState, getMode: () =
     "keydown",
     (e) => {
       // Leave browser shortcuts alone.
-      if (e.metaKey || e.ctrlKey) return;
+      if (e.metaKey || e.ctrlKey || !isGameKey(e.code)) return;
+      const target = e.target instanceof Element ? e.target : null;
+      // Typing into a form field is not playing.
+      if (target?.closest("input, select, textarea")) return;
+      // Menu buttons keep their native Space behaviour.
+      if (!target?.closest("button")) e.preventDefault();
+      if (e.repeat) return;
       lastInput = "key";
       refresh();
-      if (!isGameKey(e.code)) return;
-      // Menu buttons and fields keep their native Space and arrow behaviour.
-      if (!(e.target instanceof Element && e.target.closest("button, input, select, textarea"))) e.preventDefault();
-      if (!e.repeat) input.setKey(e.code, true);
+      input.setKey(e.code, true);
     },
     { signal },
   );

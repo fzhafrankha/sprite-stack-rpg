@@ -14,6 +14,6 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     for (const m of Object.values(MODELS)) bakeStack(this, m);
-    this.scene.start("preview");
+    this.scene.start("level");
   }
 }

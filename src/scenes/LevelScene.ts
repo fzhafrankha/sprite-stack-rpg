@@ -1,0 +1,320 @@
+import Phaser from "phaser";
+import type { Sfx } from "../audio/sfx";
+import { BALANCE } from "../config/balance";
+import { BODY_SIZE, FEEL } from "../config/feel";
+import { level01 } from "../data/levels/level01";
+import { FxManager } from "../fx/FxManager";
+import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
+import { parseLevel, TILE_SIZE } from "../game/level";
+import { isPaused } from "../game/pause";
+import { clampDelta } from "../game/time";
+import type { InputState } from "../input/InputState";
+import { nextSetting } from "../save/save";
+import { angleToStep, bakedSize } from "../stack/math";
+import { MODELS, type ModelName } from "../stack/models";
+import type { SaveData } from "../types/shared";
+import type { Hud } from "../ui/hud";
+
+/** Everything that outlives one attempt at the level. */
+export interface App {
+  controls: InputState;
+  save: SaveData;
+  persist(): void;
+  sfx: Sfx;
+  hud: Hud;
+}
+
+interface View {
+  body: Phaser.GameObjects.Zone;
+  image: Phaser.GameObjects.Image;
+}
+
+interface EnemyView extends View {
+  enemy: Enemy;
+  flashMs: number;
+}
+
+const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
+const HURT_COLOR = [150, 30, 30] as const;
+
+export class LevelScene extends Phaser.Scene {
+  private battle: Battle | null = null;
+  private fx!: FxManager;
+  private hero!: View;
+  private sword!: Phaser.GameObjects.Image;
+  private enemies = new Map<number, EnemyView>();
+  private enemyBodies!: Phaser.Physics.Arcade.Group;
+  private walls!: Phaser.Physics.Arcade.StaticGroup;
+  private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
+  private menuOpen = false;
+  private paused = false;
+  private playedMs = 0;
+
+  constructor(private readonly app: App) {
+    super("level");
+  }
+
+  create(): void {
+    // The same instance is reused on restart, so every field starts over here.
+    this.enemies = new Map();
+    this.swing = null;
+    this.menuOpen = false;
+    this.paused = false;
+    this.playedMs = 0;
+
+    const level = parseLevel(level01);
+    const battle = new Battle(level, level01.waves, BALANCE, this.app.save.potions);
+    this.battle = battle;
+    this.fx = new FxManager(this);
+
+    const width = level.width * TILE_SIZE;
+    const height = level.height * TILE_SIZE;
+    this.add.tileSprite(0, 0, width, height, "floor").setOrigin(0, 0).setDepth(-1);
+    this.walls = this.physics.add.staticGroup();
+    for (let ty = 0; ty < level.height; ty++) {
+      for (let tx = 0; tx < level.width; tx++) {
+        if (!level.solid(tx, ty)) continue;
+        const x = (tx + 0.5) * TILE_SIZE;
+        const y = (ty + 0.5) * TILE_SIZE;
+        this.addModel("wall", x, y);
+        this.walls.add(this.add.zone(x, y, TILE_SIZE, TILE_SIZE));
+      }
+    }
+
+    const body = this.add.zone(battle.hero.x, battle.hero.y, BODY_SIZE, BODY_SIZE);
+    this.physics.add.existing(body);
+    this.physics.add.collider(body, this.walls);
+    this.hero = { body, image: this.addModel("knight", battle.hero.x, battle.hero.y) };
+    this.sword = this.addModel("sword", battle.hero.x, battle.hero.y);
+    this.enemyBodies = this.physics.add.group();
+    this.physics.add.collider(this.enemyBodies, this.walls);
+    this.cameras.main.setBounds(0, 0, width, height).startFollow(body, true);
+
+    this.app.controls.reset();
+    this.app.hud.onRestart = () => this.scene.restart();
+    this.app.hud.onSetting = (key) => {
+      const { save, sfx, hud } = this.app;
+      save.settings = nextSetting(save.settings, key);
+      sfx.muted = save.settings.muted;
+      this.app.persist();
+      hud.settings(save.settings);
+    };
+    this.app.hud.settings(this.app.save.settings);
+
+    // The loop stops in a hidden tab, so pausing cannot wait for the next update().
+    const sync = (): void => this.syncPause();
+    const portrait = window.matchMedia("(orientation: portrait)");
+    document.addEventListener("visibilitychange", sync);
+    portrait.addEventListener("change", sync);
+    this.events.once("shutdown", () => {
+      document.removeEventListener("visibilitychange", sync);
+      portrait.removeEventListener("change", sync);
+    });
+  }
+
+  override update(_time: number, delta: number): void {
+    const battle = this.battle!;
+    if (this.app.controls.consume("pause") && battle.phase === "playing") this.menuOpen = !this.menuOpen;
+    this.syncPause();
+    if (!this.paused) this.advance(clampDelta(delta));
+    this.draw();
+    this.app.hud.set({
+      hp: battle.hero.hp,
+      maxHp: BALANCE.heroes.knight.maxHp,
+      potions: battle.hero.potions,
+      coins: this.app.save.coins,
+      skillReadyIn: battle.skillReadyIn(),
+    });
+  }
+
+  /** Hook for automated playtests; null until the hero exists. */
+  getState(): object | null {
+    const battle = this.battle;
+    if (!battle) return null;
+    return {
+      phase: this.paused ? "paused" : battle.phase,
+      selfId: "p1",
+      players: { p1: { x: battle.hero.x, z: battle.hero.y, connected: true } },
+    };
+  }
+
+  runSelfTests(): Record<string, { pass: boolean }> {
+    const level = parseLevel(level01);
+    const battle = new Battle(level, level01.waves, BALANCE, 1);
+    battle.step(16, IDLE);
+    const spawned = battle.enemies.length;
+    const target = battle.enemies[0]!;
+    const fullHp = target.hp;
+    Object.assign(target, { x: battle.hero.x + 20, y: battle.hero.y });
+    battle.step(16, { ...IDLE, attack: true });
+    const wounded = target.hp < fullHp;
+    battle.hero.hp = 0;
+    battle.step(16, IDLE);
+    battle.step(16, { ...IDLE, potion: true });
+    return {
+      texturesBaked: { pass: Object.values(MODELS).every((m) => this.textures.exists(`${m.key}-stack`)) },
+      firstWaveSpawns: { pass: spawned > 0 },
+      attackDamagesEnemy: { pass: wounded },
+      potionCannotRevive: { pass: battle.phase === "dead" && battle.hero.hp === 0 },
+    };
+  }
+
+  private syncPause(): void {
+    const portrait = window.matchMedia("(orientation: portrait)").matches;
+    const paused = isPaused({ user: this.menuOpen, hidden: document.visibilityState === "hidden", portrait });
+    if (paused !== this.paused) {
+      this.paused = paused;
+      this.app.controls.reset();
+      if (paused) this.physics.world.pause();
+      else this.physics.world.resume();
+    }
+    const phase = this.battle!.phase;
+    this.app.hud.show(
+      portrait ? "rotate" : this.menuOpen ? "pause" : phase === "won" ? "win" : phase === "dead" ? "dead" : "none",
+    );
+  }
+
+  private advance(dt: number): void {
+    const battle = this.battle!;
+    const { controls } = this.app;
+    this.readBody(this.hero, battle.hero);
+    for (const view of this.enemies.values()) this.readBody(view, view.enemy);
+
+    const events = battle.step(dt, {
+      move: controls.move(),
+      // consume() first, so a tap shorter than a frame still counts and does not linger.
+      attack: controls.consume("attack") || controls.isHeld("attack"),
+      skill: controls.consume("skill"),
+      dash: controls.consume("dash"),
+      potion: controls.consume("potion"),
+    });
+    if (this.swing && (this.swing.leftMs -= dt) <= 0) this.swing = null;
+    for (const event of events) this.apply(event);
+
+    this.writeBody(this.hero, battle.hero);
+    for (const view of this.enemies.values()) {
+      view.flashMs -= dt;
+      this.writeBody(view, view.enemy);
+    }
+    if (battle.phase === "playing") this.playedMs += dt;
+    this.fx.update(dt);
+  }
+
+  private apply(event: BattleEvent): void {
+    const { hero } = this.battle!;
+    const { sfx, save } = this.app;
+    switch (event.type) {
+      case "spawn": {
+        const { enemy } = event;
+        const body = this.add.zone(enemy.x, enemy.y, BODY_SIZE, BODY_SIZE);
+        this.enemyBodies.add(body);
+        this.enemies.set(enemy.id, { enemy, body, image: this.addModel("goblin", enemy.x, enemy.y), flashMs: 0 });
+        this.fx.play("poof", enemy.x, enemy.y);
+        break;
+      }
+      case "swing":
+      case "spin":
+        this.swing = { aim: event.aim, spin: event.type === "spin", leftMs: FEEL.swingMs };
+        this.fx.play(event.type === "spin" ? "spin" : "slash", hero.x, hero.y, event.aim);
+        sfx.play("swing");
+        break;
+      case "hit": {
+        const view = this.enemies.get(event.enemy.id);
+        if (view && save.settings.flash) view.flashMs = FEEL.hitFlashMs;
+        this.fx.play("hit", event.enemy.x, event.enemy.y);
+        sfx.play("hit");
+        break;
+      }
+      case "kill": {
+        const view = this.enemies.get(event.enemy.id);
+        view?.image.destroy();
+        view?.body.destroy();
+        this.enemies.delete(event.enemy.id);
+        this.fx.play("poof", event.enemy.x, event.enemy.y);
+        // Saved at once, so coins survive a retry, a death or a reload.
+        // shortcut: potion use is not saved until a shop can restock it.
+        save.coins += event.coins;
+        this.app.persist();
+        break;
+      }
+      case "hurt":
+        if (save.settings.shake) this.cameras.main.shake(FEEL.shakeMs, FEEL.shakeIntensity);
+        if (save.settings.flash) this.cameras.main.flash(FEEL.flashMs, ...HURT_COLOR);
+        sfx.play("hurt");
+        break;
+      case "won":
+        sfx.play("win");
+        break;
+      case "dead":
+        this.fx.play("poof", hero.x, hero.y);
+        break;
+    }
+  }
+
+  private draw(): void {
+    const battle = this.battle!;
+    const { hero } = battle;
+    const { x, y } = (this.hero.body.body as Phaser.Physics.Arcade.Body).center;
+    const bob = this.bob(hero);
+    const facing = this.swing?.aim ?? hero.facing;
+    this.hero.image
+      .setPosition(x, y - bob)
+      .setFrame(angleToStep(facing))
+      .setDepth(y)
+      .setAlpha(battle.dashing ? FEEL.dashAlpha : 1)
+      .setVisible(battle.phase !== "dead");
+
+    let blade = facing + FEEL.swordRestRad;
+    if (this.swing) {
+      const done = 1 - this.swing.leftMs / FEEL.swingMs;
+      blade = this.swing.aim + (this.swing.spin ? done * Math.PI * 2 : (done - 0.5) * FEEL.swingArcRad);
+    }
+    const side = facing + Math.PI / 2;
+    const sx = x + Math.cos(side) * FEEL.handSide + Math.cos(blade) * FEEL.gripOffset;
+    const sy = y + Math.sin(side) * FEEL.handSide + Math.sin(blade) * FEEL.gripOffset;
+    this.sword
+      .setPosition(sx, sy - FEEL.handHeight - bob)
+      .setFrame(angleToStep(blade))
+      .setDepth(sy > y ? y + 0.1 : y - 0.1)
+      .setVisible(battle.phase !== "dead");
+
+    const { flash } = this.app.save.settings;
+    for (const { enemy, body, image, flashMs } of this.enemies.values()) {
+      const at = (body.body as Phaser.Physics.Arcade.Body).center;
+      image
+        .setPosition(at.x, at.y - this.bob(enemy))
+        .setFrame(angleToStep(enemy.facing))
+        .setDepth(at.y);
+      const winding = enemy.ai.phase === "windup";
+      const since = BALANCE.enemies[enemy.kind].windupMs - enemy.ai.timerMs;
+      // With flashes off the warning stays lit instead of blinking.
+      const warn = winding && (!flash || Math.floor(since / FEEL.blinkMs) % 2 === 0);
+      if (warn || flashMs > 0) {
+        image.setTint(warn ? FEEL.windupTint : 0xffffff).setTintMode(Phaser.TintModes.FILL);
+      } else {
+        image.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      }
+    }
+  }
+
+  private bob(unit: Unit): number {
+    return unit.vx || unit.vy ? Math.round(Math.abs(Math.sin(this.playedMs / FEEL.bobMs))) * FEEL.bobPx : 0;
+  }
+
+  private readBody(view: View, unit: Unit): void {
+    const { center } = view.body.body as Phaser.Physics.Arcade.Body;
+    unit.x = center.x;
+    unit.y = center.y;
+  }
+
+  private writeBody(view: View, unit: Unit): void {
+    (view.body.body as Phaser.Physics.Arcade.Body).setVelocity(unit.vx, unit.vy);
+  }
+
+  private addModel(name: ModelName, x: number, y: number): Phaser.GameObjects.Image {
+    return this.add
+      .image(x, y, `${name}-stack`, 0)
+      .setOrigin(0.5, bakedSize(MODELS[name]).originY)
+      .setDepth(y);
+  }
+}

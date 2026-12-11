@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { BALANCE } from "../src/config/balance";
+import { level01 } from "../src/data/levels/level01";
+import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
+import { parseLevel, type LevelDef } from "../src/game/level";
+
+const level = parseLevel(level01);
+const knight = BALANCE.heroes.knight;
+const grunt = BALANCE.enemies.grunt;
+const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
+const act = (over: Partial<Intent>): Intent => ({ ...idle, ...over });
+const one: LevelDef["waves"] = [[{ enemy: "grunt", count: 1 }]];
+
+function start(waves = one, potions = 1): Battle {
+  const battle = new Battle(level, waves, BALANCE, potions);
+  battle.step(16, idle); // spawns the first wave
+  return battle;
+}
+
+/** Puts every enemy at an offset from the hero. */
+function place(battle: Battle, dx: number, dy = 0): void {
+  for (const e of battle.enemies) Object.assign(e, { x: battle.hero.x + dx, y: battle.hero.y + dy });
+}
+
+function run(battle: Battle, ms: number, intent = idle): BattleEvent[] {
+  const events: BattleEvent[] = [];
+  for (let t = 0; t < ms; t += 20) events.push(...battle.step(20, intent));
+  return events;
+}
+
+const types = (events: BattleEvent[]): string[] => events.map((e) => e.type);
+
+describe("Battle aim", () => {
+  it("swings at the nearest enemy in reach", () => {
+    const b = start();
+    place(b, 0, -20);
+    const [swing] = b.step(16, act({ attack: true, move: { x: 1, y: 0 } }));
+    expect(swing).toEqual({ type: "swing", aim: -Math.PI / 2 });
+    expect(b.enemies[0]!.hp).toBe(grunt.maxHp - knight.attackDamage);
+  });
+
+  it("swings along the last move direction without a target", () => {
+    const b = start();
+    place(b, 200);
+    b.step(16, act({ move: { x: 0, y: 1 } }));
+    expect(b.step(16, act({ attack: true }))[0]).toEqual({ type: "swing", aim: Math.PI / 2 });
+  });
+
+  it("waits for the attack cooldown", () => {
+    const b = start();
+    place(b, 200);
+    expect(types(run(b, knight.attackCooldownMs, act({ attack: true })))).toEqual(["swing"]);
+    expect(types(b.step(20, act({ attack: true })))).toEqual(["swing"]);
+  });
+});
+
+describe("Battle skill", () => {
+  it("hits every enemy inside the radius and none outside", () => {
+    const b = start([[{ enemy: "grunt", count: 3 }]]);
+    const [a, c, d] = b.enemies;
+    Object.assign(a!, { x: b.hero.x + knight.skillRadius, y: b.hero.y });
+    Object.assign(c!, { x: b.hero.x, y: b.hero.y - 30 });
+    Object.assign(d!, { x: b.hero.x + knight.skillRadius + 5, y: b.hero.y });
+    b.step(16, act({ skill: true }));
+    const dealt = grunt.maxHp - knight.skillDamage;
+    expect([a!.hp, c!.hp, d!.hp]).toEqual([dealt, dealt, grunt.maxHp]);
+    expect(b.skillReadyIn()).toBe(knight.skillCooldownMs);
+  });
+
+  it("cooldown only runs while the battle is stepped", () => {
+    const b = start();
+    place(b, 200);
+    b.step(16, act({ skill: true }));
+    run(b, 1000);
+    expect(b.skillReadyIn()).toBe(knight.skillCooldownMs - 1000);
+  });
+});
+
+describe("Battle enemy strikes", () => {
+  it("hurts a hero still in reach when the windup ends", () => {
+    const b = start();
+    place(b, grunt.attackRange);
+    expect(types(run(b, grunt.windupMs + 40))).toEqual(["hurt"]);
+    expect(b.hero.hp).toBe(knight.maxHp - grunt.damage);
+  });
+
+  it("misses a hero who left reach", () => {
+    const b = start();
+    place(b, grunt.attackRange);
+    b.step(20, idle);
+    place(b, grunt.attackRange + 10);
+    run(b, grunt.windupMs + 40);
+    expect(b.hero.hp).toBe(knight.maxHp);
+  });
+
+  it("misses a dashing hero", () => {
+    const b = start();
+    place(b, grunt.attackRange);
+    run(b, grunt.windupMs - 40);
+    run(b, 80, act({ dash: true }));
+    expect(b.hero.hp).toBe(knight.maxHp);
+  });
+
+  it("dashes at dash speed along the facing for dashMs", () => {
+    const b = start();
+    place(b, 200);
+    b.step(20, act({ dash: true }));
+    expect([b.hero.vx, b.dashing]).toEqual([knight.dashSpeed, true]);
+    run(b, knight.dashMs);
+    expect([b.hero.vx, b.dashing]).toEqual([0, false]);
+  });
+});
+
+describe("Battle potion", () => {
+  it("heals and uses one up", () => {
+    const b = start();
+    b.hero.hp = 10;
+    b.step(16, act({ potion: true }));
+    expect([b.hero.hp, b.hero.potions]).toEqual([10 + BALANCE.potion.heal, 0]);
+  });
+
+  it("cannot revive a dead hero", () => {
+    const b = start();
+    place(b, grunt.attackRange);
+    b.hero.hp = grunt.damage;
+    expect(types(run(b, grunt.windupMs + 40))).toEqual(["hurt", "dead"]);
+    b.step(16, act({ potion: true }));
+    expect([b.phase, b.hero.hp, b.hero.potions]).toEqual(["dead", 0, 1]);
+  });
+});
+
+describe("Battle waves", () => {
+  it("pays coins per kill, spawns the next wave, then wins", () => {
+    const b = start([[{ enemy: "grunt", count: 1 }], [{ enemy: "grunt", count: 2 }]]);
+    const kill = (): BattleEvent[] => {
+      place(b, 20);
+      for (const e of b.enemies) e.hp = 1;
+      return b.step(16, act({ skill: true }));
+    };
+    const first = kill();
+    expect(types(first)).toEqual(["spin", "hit", "kill", "spawn", "spawn"]);
+    expect(first[2]).toMatchObject({ coins: grunt.coins });
+    run(b, knight.skillCooldownMs);
+    // Out of reach again so the strikes during the cooldown cannot matter.
+    b.hero.hp = knight.maxHp;
+    expect(types(kill())).toEqual(["spin", "hit", "kill", "hit", "kill", "won"]);
+    expect(b.phase).toBe("won");
+    expect(b.step(16, act({ attack: true }))).toEqual([]);
+  });
+});
