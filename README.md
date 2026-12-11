@@ -77,7 +77,7 @@ Title -> (new game: opening scene) -> Map -> Level -> scene -> Results -> next L
 Level 15 (Goblin King) -> walk to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
 ```
 
-- A scene plays after every cleared level, replays included.
+- A scene plays the first time a level is cleared; replays go straight to the results. The ending plays on the first clear of the castle.
 - Scenes can be skipped with the Skip button or Escape, Enter or Space.
 - The shop opens from the map, the results and the death screen.
 - Each part of the game has its own music: title and map, the forest, the Goblin King, the castle

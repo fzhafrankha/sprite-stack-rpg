@@ -1,4 +1,5 @@
 import { POTION } from "../config/shop";
+import { LEVELS } from "../data/levels";
 import type { LevelId } from "../types/level";
 import type { HeroId, SaveData, SwordId, Tier } from "../types/shared";
 import { DEFAULT_SETTINGS, readSettings } from "./settings";
@@ -6,7 +7,8 @@ import { DEFAULT_SETTINGS, readSettings } from "./settings";
 const SAVE_KEY = "spritestack-rpg-save";
 /** Where a save this version cannot read is copied before it gets overwritten. */
 const BACKUP_KEY = `${SAVE_KEY}.bak`;
-const LEVEL_COUNT = 16;
+/** One source for how many levels there are. */
+const LEVEL_COUNT = LEVELS.length;
 
 export const DEFAULT_SAVE: SaveData = {
   version: 2,
@@ -43,10 +45,7 @@ export function migrate(v1: unknown): SaveData {
 
 const HERO_IDS: readonly HeroId[] = ["knight", "warden"];
 const SWORD_IDS: readonly SwordId[] = ["iron", "thorn", "kingsbane"];
-const LEVEL_IDS: readonly LevelId[] = [
-  ...Array.from({ length: LEVEL_COUNT - 1 }, (_, i) => `forest-${String(i + 1).padStart(2, "0")}` as LevelId),
-  "castle",
-];
+const LEVEL_IDS: readonly LevelId[] = LEVELS.map((level) => level.id);
 
 function tier(value: unknown): Tier {
   return value === 1 || value === 2 || value === 3 ? value : 0;

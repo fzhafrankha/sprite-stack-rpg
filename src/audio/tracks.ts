@@ -116,7 +116,9 @@ export const TRACKS: Record<TrackId, Track> = {
 
   // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
   boss: track(144, 32, [
-    ["sine", 0.9, 0.001, times(32, "E2:0.5 .:0.5")],
+    // Triangle, not sine, so a phone speaker gets harmonics; a short high click on the beat carries the attack.
+    ["triangle", 0.9, 0.001, times(32, "E2:0.5 .:0.5")],
+    ["square", 0.12, 0.001, times(32, "E5:0.0625 .:0.9375")],
     [
       "sawtooth", 0.3, 0.005,
       [
@@ -163,7 +165,7 @@ export const TRACKS: Record<TrackId, Track> = {
         times(2, seq(0.5, "C4", "E4", "G4", "E4")),
       ].join(" "),
     ],
-    ["sine", 0.7, 0.03, seq(4, "C2", "G2", "A2", "F2", "C2", "G2", "F2", "C2")],
+    ["triangle", 0.7, 0.03, seq(4, "C2", "G2", "A2", "F2", "C2", "G2", "F2", "C2")],
     [
       "sine", 0.55, 0.04,
       "E5:2 G5:1 E5:1  D5:2 B4:2  C5:2 E5:1 A4:1  A4:2 C5:2  E5:2 G5:1 C6:1  B5:2 G5:2  A5:2 F5:1 A5:1  G5:4",

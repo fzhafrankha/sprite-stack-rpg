@@ -1,3 +1,4 @@
+import { LEVELS } from "../data/levels";
 import { isNewGame, next } from "../flow/flow";
 import type { App } from "../types/app";
 import type { FlowEvent, Screen } from "../types/flow";
@@ -14,9 +15,6 @@ const CREDITS = [
   "Music and sound effects are synthesised in your browser.",
   "Thank you for playing.",
 ];
-
-/** Number of levels: forest 1..15, then the castle. */
-const LEVELS_TOTAL = 16;
 
 const seconds = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
@@ -60,7 +58,7 @@ function summary(root: HTMLElement, app: App, screen: Screen & { kind: "results"
   const won = screen.kind === "results";
   const lines = [`Coins +${coins}`, `Chests ${chests}/${chestsTotal}`, `Time ${seconds(timeMs)}`];
   const { panel, menu } = panelOf(root, won ? `${levelName(screen.level)} cleared!` : "You fell", lines);
-  const hasNext = won && screen.level + 1 < LEVELS_TOTAL && screen.level + 1 < app.save.progress.unlocked;
+  const hasNext = won && screen.level + 1 < LEVELS.length && screen.level + 1 < app.save.progress.unlocked;
   const first = won ? (hasNext ? button(menu, app, "Next", () => send({ type: "next" })) : null) : button(menu, app, "Retry", () => send({ type: "retry" }));
   const shop = button(menu, app, "Shop", () => send({ type: "shop" }));
   button(menu, app, "Map", () => send({ type: "back" }));

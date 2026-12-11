@@ -38,7 +38,7 @@ export interface CutsceneDef {
 /** Presentation values of every scene. */
 export const CUTSCENE = {
   /** Skip is ignored this long after a scene starts, so a button mashed in the fight does not skip it. */
-  skipGraceMs: 400,
+  skipGraceMs: 250,
   fadeInMs: 400,
   /** Top of the ground strip, in screen pixels. */
   groundY: 176,

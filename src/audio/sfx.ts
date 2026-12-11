@@ -1,3 +1,5 @@
+import { currentMaster, openMaster } from "./master";
+
 export type SfxName =
   | "swing"
   | "hit"
@@ -49,6 +51,8 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
   hit: [
     { wave: "square", from: 280, to: 90, at: 0, length: 0.06, volume: 0.09 },
     { wave: "sine", from: 150, to: 50, at: 0, length: 0.1, volume: 0.17 },
+    // A phone speaker cannot play 50 Hz: an octave-plus-a-fifth up carries the thump.
+    { wave: "triangle", from: 300, to: 110, at: 0, length: 0.08, volume: 0.07 },
   ],
   hurt: [
     { wave: "sawtooth", from: 210, to: 70, at: 0, length: 0.2, volume: 0.11 },
@@ -59,6 +63,7 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
     { wave: "sawtooth", from: 1500, to: 90, at: 0, length: 0.12, volume: 0.08 },
     { wave: "square", from: 90, to: 30, at: 0, length: 0.18, volume: 0.12 },
     { wave: "sine", from: 140, to: 35, at: 0, length: 0.45, volume: 0.3 },
+    { wave: "triangle", from: 280, to: 75, at: 0, length: 0.35, volume: 0.1 },
   ],
   win: [
     note("triangle", 523, 0, 0.12, 0.12),
@@ -71,6 +76,7 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
   throw: [{ wave: "sine", from: 420, to: 980, at: 0, length: 0.12, volume: 0.09 }],
   slam: [
     { wave: "sine", from: 150, to: 28, at: 0, length: 0.4, volume: 0.3 },
+    { wave: "triangle", from: 300, to: 70, at: 0, length: 0.3, volume: 0.1 },
     { wave: "sawtooth", from: 240, to: 60, at: 0, length: 0.12, volume: 0.07 },
   ],
   // Two growls a hair apart, so they beat against each other.
@@ -86,6 +92,7 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
   gate: [
     { wave: "square", from: 95, to: 45, at: 0, length: 0.3, volume: 0.1 },
     { wave: "sine", from: 62, to: 30, at: 0, length: 0.35, volume: 0.18 },
+    { wave: "triangle", from: 125, to: 62, at: 0, length: 0.3, volume: 0.07 },
   ],
   buy: [note("square", 988, 0, 0.06, 0.07), note("square", 1319, 0.06, 0.14, 0.07)],
   deny: [note("square", 200, 0, 0.07, 0.08), note("square", 150, 0.09, 0.1, 0.08)],
@@ -95,23 +102,22 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
 
 export class Sfx {
   muted = false;
-  private context: AudioContext | null = null;
 
   /** Call from a user gesture: browsers keep audio suspended until then. Safe to call again. */
   unlock(): void {
-    if (typeof AudioContext === "undefined") return;
     try {
-      this.context ??= new AudioContext();
+      const context = openMaster()?.context;
       // A refused resume leaves the game silent; the next gesture tries again.
-      if (this.context.state !== "running") this.context.resume().catch(() => {});
+      if (context && context.state !== "running") context.resume().catch(() => {});
     } catch {
       // No audio is better than a failed gesture handler.
     }
   }
 
   play(name: SfxName): void {
-    const context = this.context;
-    if (this.muted || !context) return;
+    const master = currentMaster();
+    if (this.muted || !master) return;
+    const { context } = master;
     // Notes queued while suspended would all sound at once on resume.
     if (context.state !== "running") return;
 
@@ -127,7 +133,7 @@ export class Sfx {
         oscillator.frequency.exponentialRampToValueAtTime(tone.to, end);
         gain.gain.setValueAtTime(tone.volume, start);
         gain.gain.exponentialRampToValueAtTime(SILENCE, end);
-        oscillator.connect(gain).connect(context.destination);
+        oscillator.connect(gain).connect(master.input);
         oscillator.start(start);
         oscillator.stop(end);
       }

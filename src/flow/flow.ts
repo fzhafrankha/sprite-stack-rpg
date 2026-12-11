@@ -1,10 +1,11 @@
+import { LEVELS } from "../data/levels";
 import type { CutsceneId, FlowEvent, Screen, TrackId } from "../types/flow";
 import type { SaveData } from "../types/shared";
 
 /** Index of the castle, the last level. */
-export const LAST_LEVEL = 15;
+export const LAST_LEVEL = LEVELS.length - 1;
 /** Index of the Goblin King's level: it ends in the walk to the castle. */
-const KING_LEVEL = 14;
+const KING_LEVEL = LAST_LEVEL - 1;
 const KIDNAPS: readonly CutsceneId[] = ["kidnap1", "kidnap2", "kidnap3"];
 
 /** True until the first level has been cleared: the story starts with its opening scene. */
@@ -29,6 +30,8 @@ export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
     case "won": {
       if (s.kind !== "level") return s;
       const results: Screen = { kind: "results", level: s.level, result: e.result };
+      // The story plays once, on the first clear; replays go straight to the results.
+      if (!e.result.firstClear) return results;
       if (s.level === LAST_LEVEL) return { kind: "cutscene", id: "ending", then: { kind: "ending" } };
       return { kind: "cutscene", id: kidnapAfter(s.level), then: results };
     }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetMaster } from "../src/audio/master";
 import { Music } from "../src/audio/music";
 import { hzOf, midiOf, notesBetween, parseNotes, TRACKS, type Track } from "../src/audio/tracks";
 import type { TrackId } from "../src/types/flow";
@@ -94,6 +95,11 @@ describe("Music", () => {
   class FakeNode {
     gain = new FakeParam();
     frequency = new FakeParam();
+    threshold = new FakeParam();
+    knee = new FakeParam();
+    ratio = new FakeParam();
+    attack = new FakeParam();
+    release = new FakeParam();
     type = "";
     connect<T>(next: T): T {
       return next;
@@ -129,11 +135,13 @@ describe("Music", () => {
     }
     createGain = (): FakeNode => new FakeNode();
     createOscillator = (): FakeNode => new FakeNode();
+    createDynamicsCompressor = (): FakeNode => new FakeNode();
   }
   const listeners = new Map<string, () => void>();
 
   beforeEach(() => {
     vi.useFakeTimers();
+    resetMaster();
     started = 0;
     state = "suspended";
     hidden = false;
@@ -210,5 +218,17 @@ describe("Music", () => {
     hidden = false;
     listeners.get("visibilitychange")!();
     expect(suspended).toEqual(["resume", "suspend", "resume"]);
+  });
+});
+
+describe("tracks on a phone speaker", () => {
+  it("has no sine voice that stays below 80 Hz, and the boss kick is not a pure sine", () => {
+    for (const id of ids) {
+      for (const voice of TRACKS[id].voices) {
+        if (voice.wave !== "sine") continue;
+        expect(Math.min(...voice.notes.map((n) => hzOf(n.midi))), id).toBeGreaterThanOrEqual(80);
+      }
+    }
+    expect(TRACKS.boss.voices.some((v) => v.wave === "triangle" && v.notes[0]!.midi < 50)).toBe(true);
   });
 });

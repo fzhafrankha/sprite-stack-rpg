@@ -1,4 +1,5 @@
 import type { TrackId } from "../types/flow";
+import { currentMaster, openMaster } from "./master";
 import { hzOf, MUSIC_VOLUME, notesBetween, TRACKS, type ScheduledNote, type Track } from "./tracks";
 
 /** How far ahead of the clock notes are handed to the audio thread, and how often that is topped up. */
@@ -28,7 +29,6 @@ interface Playing {
  * follows `muted`. `play` before that gesture is remembered and starts at the gesture.
  */
 export class Music {
-  private context: AudioContext | null = null;
   private wanted: TrackId | null = null;
   private current: Playing | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -68,20 +68,20 @@ export class Music {
 
   /** Call from a user gesture: browsers keep audio suspended until then. Safe to call again. */
   private unlock(): void {
-    if (typeof AudioContext === "undefined" || document.hidden) return;
+    if (document.hidden) return;
     try {
-      const fresh = !this.context;
-      this.context ??= new AudioContext();
+      const context = openMaster()?.context;
+      if (!context) return;
       // A refused resume is tried again at the next gesture.
-      if (this.context.state !== "running") this.context.resume().catch(() => {});
-      if (fresh && this.wanted && !this.silent) this.begin(this.wanted);
+      if (context.state !== "running") context.resume().catch(() => {});
+      if (this.wanted && !this.silent && !this.current) this.begin(this.wanted);
     } catch {
       // No music is better than a failed gesture handler.
     }
   }
 
   private syncVisibility(): void {
-    const context = this.context;
+    const context = currentMaster()?.context;
     if (!context) return;
     // A suspended clock does not advance, so the song picks up where it left off.
     if (document.hidden) context.suspend().catch(() => {});
@@ -89,14 +89,15 @@ export class Music {
   }
 
   private begin(id: TrackId): void {
-    const context = this.context;
-    if (!context) return;
+    const master = currentMaster();
+    if (!master) return;
+    const { context } = master;
     try {
       this.fadeOut(this.current);
       const out = context.createGain();
       out.gain.setValueAtTime(SILENCE, context.currentTime);
       out.gain.linearRampToValueAtTime(MUSIC_VOLUME, context.currentTime + FADE_S);
-      out.connect(context.destination);
+      out.connect(master.input);
       this.current = { id, track: TRACKS[id], out, startS: context.currentTime + 0.05, nextBeat: 0 };
       this.timer ??= setInterval(() => this.tick(), TICK_MS);
       this.tick();
@@ -114,7 +115,7 @@ export class Music {
   }
 
   private fadeOut(song: Playing | null): void {
-    const context = this.context;
+    const context = currentMaster()?.context;
     if (!song || !context) return;
     const now = context.currentTime;
     // Notes already queued for the old song keep sounding into a gain that is closing.
@@ -125,7 +126,8 @@ export class Music {
   }
 
   private tick(): void {
-    const { context, current: song } = this;
+    const context = currentMaster()?.context;
+    const song = this.current;
     if (!song || !context || context.state !== "running") return;
     try {
       const secondsPerBeat = 60 / song.track.bpm;
@@ -141,7 +143,7 @@ export class Music {
   }
 
   private schedule(song: Playing, note: ScheduledNote, secondsPerBeat: number): void {
-    const context = this.context!;
+    const context = currentMaster()!.context;
     const voice = song.track.voices[note.voice]!;
     const start = song.startS + note.at * secondsPerBeat;
     const end = start + note.length * secondsPerBeat;

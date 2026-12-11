@@ -30,8 +30,8 @@ export function renderMap(root: HTMLElement, app: App): () => void {
     const locked = level >= unlocked;
     const tag = tagOf(app, level);
     const node = button(stage, app, level === LEVELS.length - 1 ? "C" : String(level + 1), () => go({ type: "pick", level }), "node");
-    node.style.left = `${(x / 480) * 100}%`;
-    node.style.top = `${(y / 270) * 100}%`;
+    node.style.setProperty("--x", `${(x / 480) * 100}%`);
+    node.style.setProperty("--y", `${(y / 270) * 100}%`);
     node.disabled = locked;
     node.setAttribute("aria-label", `${levelName(level)}${tag ? `, ${locked ? "locked" : `chests ${tag}`}` : ""}`);
     if (tag) el(node, "span", "tag", tag);

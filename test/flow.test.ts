@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isNewGame, kidnapAfter, next, trackFor } from "../src/flow/flow";
+import { KeyGuard } from "../src/flow/keyGuard";
 import type { LevelResult, Screen } from "../src/types/flow";
 import type { SaveData } from "../src/types/shared";
 
@@ -66,9 +67,9 @@ describe("next: winning", () => {
     expect(won(15)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
   });
 
-  it("plays the story on a replay too: the scene can be skipped", () => {
-    expect(won(3, replay)).toEqual({ kind: "cutscene", id: "kidnap2", then: { kind: "results", level: 3, result: replay } });
-    expect(won(15, replay)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
+  it("a replay skips the story and shows the results", () => {
+    expect(won(3, replay)).toEqual({ kind: "results", level: 3, result: replay });
+    expect(won(15, replay)).toEqual({ kind: "results", level: 15, result: replay });
   });
 
   it("the scene hands over to its next screen, and the ending returns to the title", () => {
@@ -133,5 +134,53 @@ describe("trackFor", () => {
     expect(trackFor({ kind: "cutscene", id: "kidnap2", then: { kind: "map" } })).toBeNull();
     expect(trackFor({ kind: "settings", back: { kind: "map" } })).toBe("title");
     expect(trackFor({ kind: "shop", back: { kind: "dead", level: 14, result } })).toBe("title");
+  });
+});
+
+describe("KeyGuard", () => {
+  it("lets script and pointer clicks through, always", () => {
+    const guard = new KeyGuard();
+    guard.keydown("Space");
+    guard.arm();
+    expect(guard.blocks(1)).toBe(false);
+    expect(guard.blocks(2)).toBe(false);
+  });
+
+  it("lets a keyboard click through when no key was held as the screen appeared", () => {
+    const guard = new KeyGuard();
+    guard.arm();
+    guard.keydown("Enter");
+    expect(guard.blocks(0)).toBe(false);
+  });
+
+  it("holds back keyboard clicks while a carried key is down, and the click right after its release", () => {
+    const guard = new KeyGuard();
+    guard.keydown("Space");
+    guard.arm();
+    expect(guard.blocks(0)).toBe(true);
+    guard.keyup("Space");
+    // Space clicks on keyup, in the same task.
+    expect(guard.blocks(0)).toBe(true);
+    guard.settle();
+    expect(guard.blocks(0)).toBe(false);
+  });
+
+  it("is rearmed by the next screen, and a key pressed after a screen appeared is not carried", () => {
+    const guard = new KeyGuard();
+    guard.arm();
+    guard.keydown("Enter");
+    guard.arm();
+    expect(guard.blocks(0)).toBe(true);
+    guard.keyup("Enter");
+    guard.settle();
+    expect(guard.blocks(0)).toBe(false);
+  });
+
+  it("forgets everything on clear", () => {
+    const guard = new KeyGuard();
+    guard.keydown("Space");
+    guard.arm();
+    guard.clear();
+    expect(guard.blocks(0)).toBe(false);
   });
 });

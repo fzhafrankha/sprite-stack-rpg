@@ -20,6 +20,7 @@ export class CutsceneScene extends Phaser.Scene {
   private layers: ParallaxLayer[] = [];
   private actors: Phaser.GameObjects.Image[] = [];
   private caption: HTMLElement | null = null;
+  private skipButton: HTMLButtonElement | null = null;
   private shownCaption = "";
   private reduced = false;
 
@@ -72,6 +73,7 @@ export class CutsceneScene extends Phaser.Scene {
     const drift = this.reduced ? 0 : (def.pan * t) / def.durationMs;
     for (const { sprite, factor } of this.layers) sprite.tilePositionX = drift * factor;
     def.actors.forEach((actor, i) => this.place(this.actors[i]!, actor, t));
+    if (this.skipButton && t >= CUTSCENE.skipGraceMs) this.skipButton.removeAttribute("aria-disabled");
     const text = captionAt(def, t);
     if (text !== this.shownCaption && this.caption) this.caption.textContent = this.shownCaption = text;
   }
@@ -104,7 +106,10 @@ export class CutsceneScene extends Phaser.Scene {
     skip.type = "button";
     skip.className = "skip";
     skip.textContent = "Skip";
+    // Shows as dimmed until Skip works; it stays focusable.
+    skip.setAttribute("aria-disabled", "true");
     skip.addEventListener("click", () => this.player?.skip());
+    this.skipButton = skip;
     root.appendChild(box);
     skip.focus({ preventScroll: true });
     this.caption = caption;
@@ -115,7 +120,9 @@ export class CutsceneScene extends Phaser.Scene {
   private readonly onKey = (e: KeyboardEvent): void => {
     if (!SKIP_KEYS.has(e.code === "Space" ? "Space" : e.key)) return;
     // A held key repeats: only a fresh press skips, so it cannot run on into the next screen.
+    // Nothing after this sees the key, so the controls cannot press it again after finish() reset them.
     e.preventDefault();
+    e.stopImmediatePropagation();
     if (!e.repeat) this.player?.skip();
   };
 
@@ -128,6 +135,7 @@ export class CutsceneScene extends Phaser.Scene {
   private teardown(): void {
     window.removeEventListener("keydown", this.onKey, { capture: true });
     this.caption = null;
+    this.skipButton = null;
     this.player = null;
   }
 }
