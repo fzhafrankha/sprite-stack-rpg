@@ -37,12 +37,16 @@ function blocked(level: Level, x: number, y: number, half: number): boolean {
   );
 }
 
-/** How far, up to maxPx, that body can be pushed from `from` along the unit vector `dir`. */
-export function clearDistance(level: Level, from: Vec, dir: Vec, maxPx: number, half: number): number {
-  for (let d = 1; d <= maxPx; d++) {
-    if (blocked(level, from.x + dir.x * d, from.y + dir.y * d, half)) return d - 1;
+/** The spot nearest `from`, at most `half` away on each axis, where a box of half-width `half` is clear of walls. */
+export function clearSpot(level: Level, from: Vec, half: number): Vec {
+  // Shortest shifts first: 0, -1, 1, -2, 2...
+  const shifts = Array.from({ length: 2 * half + 1 }, (_, i) => (i % 2 ? -(i + 1) / 2 : i / 2));
+  for (const dy of shifts) {
+    for (const dx of shifts) {
+      if (!blocked(level, from.x + dx, from.y + dy, half)) return { x: from.x + dx, y: from.y + dy };
+    }
   }
-  return maxPx;
+  return { x: from.x, y: from.y };
 }
 
 /** Centre of the neighbouring tile that is one step closer to the target (breadth-first from the target). */

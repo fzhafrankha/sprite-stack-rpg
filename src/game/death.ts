@@ -1,26 +1,38 @@
 import { FEEL } from "../config/feel";
 
+const { fallMs, holdMs, fadeMs, dropPx, seenMs, flashMs } = FEEL.death;
+
 /** Length of the death animation, on the battle clock, so hit stop and pause hold it. */
-export const DEATH_MS = FEEL.death.fallMs + FEEL.death.fadeMs;
+export const DEATH_MS = fallMs + holdMs + fadeMs;
 
-/** The end screen waits for the last body and the last damage number. */
-export const END_DELAY_MS = Math.max(FEEL.numberMs, DEATH_MS);
+/** The end screen waits for the last impact and the last damage number. */
+export const END_DELAY_MS = Math.max(FEEL.numberMs, fallMs + seenMs);
 
-/** With `roomPx` of floor behind the body: how far it is pushed, then how much of the tip still fits. */
-export function deathRoom(roomPx: number): { pushPx: number; tip: number } {
-  const { knockPx, reachPx } = FEEL.death;
-  const pushPx = Math.min(roomPx, knockPx);
-  return { pushPx, tip: Math.min(1, (roomPx - pushPx) / reachPx) };
+export interface GravePose {
+  /** Pixels between the stone and the ground. */
+  height: number;
+  /** Size of the shadow under it, 0..1. */
+  shadow: number;
+  /** The stone is down and the enemy crushed. */
+  landed: boolean;
+  alpha: number;
+  /** Strength of the screen flash, 0..1. */
+  flash: number;
+  done: boolean;
 }
 
-/** A dying body `sinceMs` after the killing hit: shares (0..1) of the push and the collapse, and opacity. */
-export function deathPose(sinceMs: number): { travel: number; fall: number; alpha: number; done: boolean } {
-  const { knockMs, fallMs, fadeMs } = FEEL.death;
+/** The gravestone `sinceMs` after the killing hit. */
+export function gravePose(sinceMs: number): GravePose {
   const share = (ms: number, of: number): number => Math.min(1, Math.max(0, ms / of));
+  // Squared: it gathers speed on the way down.
+  const drop = share(sinceMs, fallMs) ** 2;
+  const landed = sinceMs >= fallMs;
   return {
-    travel: 1 - (1 - share(sinceMs, knockMs)) ** 2,
-    fall: share(sinceMs, fallMs) ** 2,
-    alpha: 1 - share(sinceMs - fallMs, fadeMs),
+    height: dropPx * (1 - drop),
+    shadow: share(sinceMs, fallMs),
+    landed,
+    alpha: 1 - share(sinceMs - fallMs - holdMs, fadeMs),
+    flash: landed ? 1 - share(sinceMs - fallMs, flashMs) : 0,
     done: sinceMs >= DEATH_MS,
   };
 }

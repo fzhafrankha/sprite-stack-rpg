@@ -7,17 +7,17 @@ import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
-import { deathPose, deathRoom, END_DELAY_MS } from "../game/death";
+import { END_DELAY_MS, gravePose } from "../game/death";
 import { hopHeight } from "../game/hop";
 import { parseLevel, TILE_SIZE, type Level } from "../game/level";
-import { clearDistance } from "../game/path";
+import { clearSpot } from "../game/path";
 import { isPaused, nextMenu, screenFor } from "../game/pause";
 import { clampDelta } from "../game/time";
 import type { InputState } from "../input/InputState";
 import { nextSetting } from "../save/save";
 import { ANGLE_STEPS, angleToStep, bakedSize, walkPose } from "../stack/math";
 import { MODELS, type ModelName } from "../stack/models";
-import type { SaveData } from "../types/shared";
+import type { SaveData, Vec } from "../types/shared";
 import type { Hud } from "../ui/hud";
 
 /** Everything that outlives one attempt at the level. */
@@ -42,15 +42,19 @@ interface EnemyView extends View {
 interface Corpse {
   enemy: Enemy;
   image: Phaser.GameObjects.Image;
-  /** How far the death push goes before a wall stops it, and the share of the tip that fits there. */
-  pushPx: number;
-  tip: number;
-  poofed: boolean;
+  /** Where the gravestone lands. */
+  at: Vec;
+  stone: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
+  landed: boolean;
 }
 
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const DEALT_NUMBER = "#ffcd75";
 const TAKEN_NUMBER = "#ff5a4f";
+const FLASH_COLOR = 0xcfe8ff;
+/** The engraved cross faces the camera, which looks along -y. */
+const GRAVE_STEP = angleToStep(Math.PI / 2);
 
 export class LevelScene extends Phaser.Scene {
   private battle: Battle | null = null;
@@ -62,6 +66,7 @@ export class LevelScene extends Phaser.Scene {
   private sword!: Phaser.GameObjects.Image;
   private enemies = new Map<number, EnemyView>();
   private dying: Corpse[] = [];
+  private flash!: Phaser.GameObjects.Rectangle;
   private level!: Level;
   private enemyBodies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
@@ -88,6 +93,13 @@ export class LevelScene extends Phaser.Scene {
     this.fx = new FxManager(this);
     this.numbers = new DamageNumbers(this);
     this.bars = this.add.graphics().setDepth(OVERLAY_DEPTH);
+    // Wider than the screen, so a shaking camera shows no unlit edge.
+    const { width: viewW, height: viewH } = this.scale;
+    this.flash = this.add
+      .rectangle(viewW / 2, viewH / 2, viewW * 1.1, viewH * 1.1, FLASH_COLOR)
+      .setScrollFactor(0)
+      .setDepth(OVERLAY_DEPTH + 2)
+      .setAlpha(0);
 
     const width = level.width * TILE_SIZE;
     const height = level.height * TILE_SIZE;
@@ -224,18 +236,25 @@ export class LevelScene extends Phaser.Scene {
     for (const event of events) this.apply(event);
 
     this.writeBodies();
+    // The effects started by an impact below begin at their first frame.
+    this.fx.update(dt);
+    let impact = false;
     this.dying = this.dying.filter((corpse) => {
-      const since = battle.sinceHit(corpse.enemy);
-      // The puff goes up as the body starts to fade.
-      if (!corpse.poofed && since >= FEEL.death.fallMs) {
-        corpse.poofed = true;
-        this.fx.play("poof", corpse.image.x, corpse.image.y);
+      const { landed, done } = gravePose(battle.sinceHit(corpse.enemy));
+      if (landed && !corpse.landed) {
+        corpse.landed = impact = true;
+        const { x, y } = corpse.at;
+        corpse.image.setVisible(false);
+        this.fx.play("dirt", x, y + 3);
+        // The strike hits the top of the stone, so it sorts with the stone, not with that height.
+        this.fx.play("bolt", x, y - MODELS.gravestone.slices + 1, 0, y + 1);
       }
-      if (!deathPose(since).done) return true;
-      corpse.image.destroy();
+      if (!done) return true;
+      for (const object of [corpse.image, corpse.stone, corpse.shadow]) object.destroy();
       return false;
     });
-    this.fx.update(dt);
+    // Once however many land together: stacked booms would clip.
+    if (impact) this.boom();
     this.numbers.update(dt);
   }
 
@@ -269,9 +288,10 @@ export class LevelScene extends Phaser.Scene {
           const { enemy, image } = view;
           view.body.destroy();
           // The death itself is not delayed: the enemy is already gone from the fight, only the picture stays.
-          const { knockPx, reachPx } = FEEL.death;
-          const room = clearDistance(this.level, enemy, enemy.knock, knockPx + reachPx, BODY_SIZE / 2);
-          this.dying.push({ enemy, image, ...deathRoom(room), poofed: false });
+          const at = clearSpot(this.level, enemy, FEEL.death.halfPx);
+          const shadow = this.add.ellipse(at.x, at.y, 22, 11, 0x000000, 0.5).setDepth(-0.5).setScale(0);
+          const stone = this.addModel("gravestone", at.x, at.y).setFrame(GRAVE_STEP).setVisible(false);
+          this.dying.push({ enemy, image, at, stone, shadow, landed: false });
         }
         this.enemies.delete(event.enemy.id);
         // Saved at once, so coins survive a retry, a death or a reload.
@@ -343,24 +363,36 @@ export class LevelScene extends Phaser.Scene {
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.
       this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null);
     }
-    for (const corpse of this.dying) this.drawCorpse(corpse);
+    let glare = 0;
+    for (const corpse of this.dying) glare = Math.max(glare, this.drawCorpse(corpse));
+    this.flash.setAlpha(flash ? glare * FEEL.death.flashAlpha : 0);
   }
 
-  /** Pushed back, toppling about its feet away from the blow, then fading. */
-  private drawCorpse({ enemy, image, pushPx, tip }: Corpse): void {
+  /** The doomed enemy and the stone coming down on it. Returns the strength of its screen flash. */
+  private drawCorpse({ enemy, image, at, stone, shadow }: Corpse): number {
     const since = this.battle!.sinceHit(enemy);
-    const { travel, fall, alpha } = deathPose(since);
-    const { tipRad, squash, spread } = FEEL.death;
-    const x = enemy.x + enemy.knock.x * pushPx * travel;
-    const y = enemy.y + enemy.knock.y * pushPx * travel;
+    const pose = gravePose(since);
     image
-      .setPosition(x, y - Math.round(hopHeight(since, FEEL.hopPx, FEEL.hopMs)))
+      .setPosition(enemy.x, enemy.y - Math.round(hopHeight(since, FEEL.hopPx, FEEL.hopMs)))
       .setFrame(angleToStep(enemy.facing))
-      .setDepth(y)
-      .setRotation(enemy.knock.x * tipRad * tip * fall)
-      .setScale(1 + spread * fall, 1 - squash * fall)
-      .setAlpha(alpha);
+      .setDepth(enemy.y);
     this.paint(image, this.flashing(enemy));
+    // Nothing falls until the hit stop is over.
+    stone
+      .setPosition(at.x, at.y - pose.height)
+      .setDepth(at.y + 0.1)
+      .setAlpha(pose.alpha)
+      .setVisible(since > 0);
+    shadow.setScale(pose.shadow).setAlpha(pose.alpha);
+    return pose.flash;
+  }
+
+  private boom(): void {
+    const { sfx, save } = this.app;
+    const { shakeMs, shakeIntensity } = FEEL.death;
+    // Forced: it must not be swallowed by the weaker shake of a hit on the hero.
+    if (save.settings.shake) this.cameras.main.shake(shakeMs, shakeIntensity, true);
+    sfx.play("boom");
   }
 
   private flashing(unit: Unit): boolean {

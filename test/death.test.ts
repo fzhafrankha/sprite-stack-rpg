@@ -2,75 +2,69 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { FEEL } from "../src/config/feel";
 import { Battle, type Intent } from "../src/game/battle";
-import { DEATH_MS, deathPose, deathRoom, END_DELAY_MS } from "../src/game/death";
-import { parseLevel, TILE_SIZE } from "../src/game/level";
-import { clearDistance } from "../src/game/path";
+import { DEATH_MS, END_DELAY_MS, gravePose } from "../src/game/death";
+import { parseLevel } from "../src/game/level";
+import { clearSpot } from "../src/game/path";
 import { screenFor } from "../src/game/pause";
 
-const { knockMs, fallMs } = FEEL.death;
+const { fallMs, dropPx, flashMs, halfPx } = FEEL.death;
 
-describe("deathPose", () => {
-  it("starts as the living stance", () => {
-    expect(deathPose(0)).toEqual({ travel: 0, fall: 0, alpha: 1, done: false });
+describe("gravePose", () => {
+  it("starts high above with no shadow yet", () => {
+    expect(gravePose(0)).toEqual({ height: dropPx, shadow: 0, landed: false, alpha: 1, flash: 0, done: false });
   });
 
-  it("slides out fast, then topples, then fades", () => {
-    const early = deathPose(knockMs / 2);
-    expect(early.travel).toBeGreaterThan(0.5); // eased out: most of the push comes first
-    expect(early.fall).toBeLessThan(0.5);
-    expect(deathPose(knockMs).travel).toBe(1);
-    expect(deathPose(fallMs)).toMatchObject({ fall: 1, alpha: 1 });
-    expect(deathPose((fallMs + DEATH_MS) / 2).alpha).toBeCloseTo(0.5);
+  it("falls faster and faster while the shadow grows, and lands within an easy-to-read time", () => {
+    expect(fallMs).toBeGreaterThanOrEqual(250);
+    expect(fallMs).toBeLessThanOrEqual(300);
+    const half = gravePose(fallMs / 2);
+    expect(dropPx - half.height).toBeLessThan(dropPx / 2);
+    expect(half.shadow).toBeGreaterThan(0);
+    expect(half.shadow).toBeLessThan(1);
+    expect(gravePose(fallMs - 1).landed).toBe(false);
+    expect(gravePose(fallMs)).toMatchObject({ height: 0, shadow: 1, landed: true, flash: 1 });
   });
 
-  it("is over after about half a second", () => {
-    expect(DEATH_MS).toBeGreaterThanOrEqual(400);
-    expect(DEATH_MS).toBeLessThanOrEqual(600);
-    expect(deathPose(DEATH_MS - 1).done).toBe(false);
-    expect(deathPose(DEATH_MS)).toEqual({ travel: 1, fall: 1, alpha: 0, done: true });
+  it("flashes briefly at the impact", () => {
+    expect(gravePose(fallMs - 1).flash).toBe(0);
+    expect(gravePose(fallMs + flashMs / 2).flash).toBeCloseTo(0.5);
+    expect(gravePose(fallMs + flashMs).flash).toBe(0);
   });
 
-  it("keeps the win screen back until the body is gone and the number has been seen", () => {
-    expect(END_DELAY_MS).toBeGreaterThanOrEqual(Math.max(DEATH_MS, FEEL.numberMs));
+  it("stays planted, then fades, in about 1.2 s", () => {
+    expect(DEATH_MS).toBeGreaterThanOrEqual(1100);
+    expect(DEATH_MS).toBeLessThanOrEqual(1300);
+    expect(gravePose(fallMs + 400).alpha).toBe(1);
+    expect(gravePose(DEATH_MS - FEEL.death.fadeMs / 2).alpha).toBeCloseTo(0.5);
+    expect(gravePose(DEATH_MS - 1).done).toBe(false);
+    expect(gravePose(DEATH_MS)).toMatchObject({ height: 0, alpha: 0, done: true });
+  });
+
+  it("keeps the win screen back until the impact has been seen", () => {
+    expect(END_DELAY_MS).toBeGreaterThanOrEqual(Math.max(fallMs + 400, FEEL.numberMs));
+    expect(END_DELAY_MS).toBeLessThanOrEqual(DEATH_MS);
     const won = { portrait: false, menu: false, phase: "won", delayMs: END_DELAY_MS } as const;
-    expect(screenFor({ ...won, sinceEndMs: DEATH_MS - 1 })).toBe("none");
+    expect(screenFor({ ...won, sinceEndMs: fallMs + 200 })).toBe("none");
   });
 });
 
-describe("deathRoom", () => {
-  const { knockPx, reachPx } = FEEL.death;
-
-  it("pushes and tips fully with open floor", () => {
-    expect(deathRoom(knockPx + reachPx)).toEqual({ pushPx: knockPx, tip: 1 });
-  });
-
-  it("gives up the tip before the push, so the head stays out of the wall", () => {
-    expect(deathRoom(knockPx + reachPx / 2)).toEqual({ pushPx: knockPx, tip: 0.5 });
-    expect(deathRoom(0)).toEqual({ pushPx: 0, tip: 0 });
-  });
-});
-
-describe("clearDistance", () => {
-  // A one-tile wall with open floor behind it.
+describe("clearSpot", () => {
+  // Open floor 3 tiles wide and 2 high: x 16..64, y 16..48.
   const level = parseLevel({
     id: "t",
-    tiles: ["#######", "#P.#.E#", "#######"],
+    tiles: ["#####", "#P.E#", "#...#", "#####"],
     waves: [[{ enemy: "grunt", count: 1 }]],
   });
-  const at = (tx: number): { x: number; y: number } => ({ x: (tx + 0.5) * TILE_SIZE, y: 1.5 * TILE_SIZE });
-  const east = { x: 1, y: 0 };
 
-  it("allows the whole push on open floor", () => {
-    expect(clearDistance(level, at(1), east, 10, 5)).toBe(10);
+  it("leaves a spot on open floor alone", () => {
+    expect(clearSpot(level, { x: 40, y: 32 }, halfPx)).toEqual({ x: 40, y: 32 });
   });
 
-  it("stops the box at a wall and never crosses to the floor behind it", () => {
-    // From x 24 the box edge reaches the wall at x 48 after 19 px.
-    expect(clearDistance(level, at(1), east, 60, 5)).toBe(19);
-  });
-
-  it("does not move a body that already touches the wall", () => {
-    expect(clearDistance(level, { x: 3 * TILE_SIZE - 5, y: 24 }, east, 14, 5)).toBe(0);
+  it("nudges a stone wider than the body out of the walls it would overlap", () => {
+    // A goblin touching the left wall, the right wall, and the top left corner.
+    expect(clearSpot(level, { x: 21, y: 32 }, halfPx)).toEqual({ x: 16 + halfPx, y: 32 });
+    expect(clearSpot(level, { x: 59, y: 32 }, halfPx)).toEqual({ x: 64 - halfPx, y: 32 });
+    expect(clearSpot(level, { x: 21, y: 21 }, halfPx)).toEqual({ x: 16 + halfPx, y: 16 + halfPx });
   });
 });
 

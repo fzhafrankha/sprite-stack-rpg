@@ -7,6 +7,7 @@ import * as poof from "pixelfx/fx/spawn/poof";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sfx } from "../src/audio/sfx";
 import { FEEL } from "../src/config/feel";
+import { bolt, dirt } from "../src/fx/graveFx";
 import { DamageNumbers } from "../src/fx/hitFeedback";
 import { FxManager, placeFx, type FxName } from "../src/fx/FxManager";
 import { admit, MAX_FX } from "../src/fx/pool";
@@ -18,10 +19,18 @@ describe("admit", () => {
     expect(live).toEqual(["b", "c"]);
     expect(admit(live, "d", 3)).toBeNull();
   });
+
+  it("passes over entries to keep, unless there is nothing else", () => {
+    const keep = (item: string): boolean => item.startsWith("bolt");
+    const live = ["bolt1", "a"];
+    expect(admit(live, "b", 2, keep)).toBe("a");
+    expect(live).toEqual(["bolt1", "b"]);
+    expect(admit(["bolt1", "bolt2"], "bolt3", 2, keep)).toBe("bolt1");
+  });
 });
 
 describe("placeFx", () => {
-  const mods = { slash, spin, hit, poof };
+  const mods = { slash, spin, hit, poof, bolt, dirt };
   const angles = [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI / 2, -2.5];
 
   it.each(Object.keys(mods) as FxName[])("keeps every %s pixel inside its frame at any angle", (name) => {
@@ -109,7 +118,7 @@ function fakeScene(): Fake {
 }
 
 describe("FxManager", () => {
-  const mods = { slash, spin, hit, poof };
+  const mods = { slash, spin, hit, poof, bolt, dirt };
 
   it.each(Object.keys(mods) as FxName[])("splits %s around the character only if it draws behind", (name) => {
     const fx = createFx(mods[name], { x: 0, y: 0 });
@@ -123,6 +132,21 @@ describe("FxManager", () => {
     const { scene, depths } = fakeScene();
     new FxManager(scene).play(name, 100, 120);
     expect(depths).toEqual(drawsBehind ? [119.5, 120.5] : [120]);
+  });
+
+  it("keeps a lightning strike alive through a crowd of newer effects", () => {
+    const { scene, textures } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("bolt", 0, 0);
+    const [strike] = textures;
+    for (let i = 0; i < MAX_FX; i++) fx.play("spin", i, i);
+    expect(textures.has(strike!)).toBe(true);
+  });
+
+  it("can sort an effect at another depth than where it is drawn", () => {
+    const { scene, depths } = fakeScene();
+    new FxManager(scene).play("bolt", 100, 103, 0, 121);
+    expect(depths).toEqual([121]);
   });
 
   it("clamps long frames and frees both layers when the effect ends", () => {

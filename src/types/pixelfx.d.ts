@@ -21,6 +21,31 @@ declare module "pixelfx" {
   /** The namespace of one effect module, as imported from "pixelfx/fx/...". */
   export interface FxModule {
     meta: FxMeta;
+    /** Library modules have it too; declared for the effects written here. */
+    create?(options: FxOptions): { update(dt: number): void; draw(p: Painter): void };
+  }
+
+  export interface Painter {
+    circle(cx: number, cy: number, r: number, color: number): void;
+  }
+
+  export function hex(color: string): number;
+
+  export class Rng {
+    constructor(seed: number);
+    range(min: number, max: number): number;
+    chance(p: number): boolean;
+    sign(): number;
+    pick<T>(list: readonly T[]): T;
+  }
+
+  export const P: { DUST: number; GRIT: number };
+
+  export class Particles {
+    constructor(options: { rng: Rng; ground: () => number });
+    spawn(kind: number, x: number, y: number, vx: number, vy: number, life: number, color: string, size: number): void;
+    update(dt: number): void;
+    draw(p: Painter): void;
   }
 
   export interface FxOptions {
@@ -48,6 +73,30 @@ declare module "pixelfx" {
     bg?: number | Uint32Array | null,
     lightK?: number,
   ): Uint8ClampedArray;
+}
+
+declare module "pixelfx/fx/lightning/_lib" {
+  export interface Bolt {
+    paths: { pts: [number, number][]; w: number }[];
+  }
+
+  export function zigzag(
+    R: import("pixelfx").Rng,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    jag: number,
+    forks: number,
+  ): Bolt;
+  export function stroke(
+    p: import("pixelfx").Painter,
+    bolt: Bolt,
+    brightness: number,
+    ramp: readonly number[],
+    scale: number,
+    options: { hero: boolean; core: number; minY: number },
+  ): void;
 }
 
 declare module "pixelfx/fx/*" {

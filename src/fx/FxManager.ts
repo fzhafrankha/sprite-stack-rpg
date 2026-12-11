@@ -5,19 +5,23 @@ import * as swordSlash from "pixelfx/fx/melee/sword-slash";
 import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
 import * as poof from "pixelfx/fx/spawn/poof";
 import { clampDelta } from "../game/time";
+import { bolt, dirt } from "./graveFx";
 import { admit, MAX_FX } from "./pool";
 
-export type FxName = "slash" | "spin" | "hit" | "poof";
+export type FxName = "slash" | "spin" | "hit" | "poof" | "bolt" | "dirt";
 
 /**
  * lift: height above the feet of the point the effect turns around when it is aimed.
  * behind: the effect has a back layer that must be drawn behind the character.
+ * keep: not dropped to make room for newer effects.
  */
-const EFFECTS: Record<FxName, { mod: FxModule; lift: number; behind: boolean }> = {
+const EFFECTS: Record<FxName, { mod: FxModule; lift: number; behind: boolean; keep?: boolean }> = {
   slash: { mod: swordSlash, lift: 26, behind: false },
   spin: { mod: spinSlash, lift: 17, behind: true },
   hit: { mod: hitSpark, lift: 20, behind: false },
   poof: { mod: poof, lift: 17, behind: true },
+  bolt: { mod: bolt, lift: 0, behind: false, keep: true },
+  dirt: { mod: dirt, lift: 0, behind: false },
 };
 
 /** Depth offset that puts the two layers on either side of a character standing at the same y. */
@@ -77,6 +81,7 @@ interface LiveFx {
   fx: Fx;
   frame: Frame;
   layers: Layer[];
+  keep: boolean;
   /** Seconds between redraws, and seconds gathered since the last one. */
   step: number;
   pending: number;
@@ -92,26 +97,29 @@ export class FxManager {
     scene.events.once("shutdown", () => this.clear());
   }
 
-  /** (x, y) is the point on the ground; angle aims the effect, 0 being to the right. */
-  play(name: FxName, x: number, y: number, angle = 0): void {
-    const { mod, behind } = EFFECTS[name];
+  /**
+   * (x, y) is the point on the ground; angle aims the effect, 0 being to the right.
+   * depth is for an effect drawn above the ground point it belongs to.
+   */
+  play(name: FxName, x: number, y: number, angle = 0, depth = y): void {
+    const { mod, behind, keep = false } = EFFECTS[name];
     const place = placeFx(name, angle);
     const passes: [Layer["side"], number][] = behind
       ? [
-          ["back", y - LAYER_OFFSET],
-          ["front", y + LAYER_OFFSET],
+          ["back", depth - LAYER_OFFSET],
+          ["front", depth + LAYER_OFFSET],
         ]
-      : [[undefined, y]];
+      : [[undefined, depth]];
 
     const layers: Layer[] = [];
-    for (const [side, depth] of passes) {
+    for (const [side, layerDepth] of passes) {
       const key = `fx-${nextId++}`;
       const texture = this.scene.textures.createCanvas(key, place.w, place.h);
       if (!texture) continue;
       const image = this.scene.add
         .image(Math.round(x) + place.left, Math.round(y) + place.top, key)
         .setOrigin(0, 0)
-        .setDepth(depth);
+        .setDepth(layerDepth);
       layers.push({ side, key, texture, image, pixels: texture.context.createImageData(place.w, place.h) });
     }
 
@@ -119,12 +127,13 @@ export class FxManager {
       fx: createFx(mod, { x: place.tx, y: place.ty, angle: place.angle, flip: place.flip }),
       frame: createFrame(place.w, place.h, place.left, place.top),
       layers,
+      keep,
       step: 1 / mod.meta.fps,
       pending: 0,
     };
     this.render(entry);
 
-    const evicted = admit(this.live, entry, MAX_FX);
+    const evicted = admit(this.live, entry, MAX_FX, (other) => other.keep);
     if (evicted) this.dispose(evicted);
   }
 

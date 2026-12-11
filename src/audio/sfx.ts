@@ -1,4 +1,4 @@
-export type SfxName = "swing" | "hit" | "hurt" | "win";
+export type SfxName = "swing" | "hit" | "hurt" | "win" | "boom";
 
 interface Tone {
   wave: OscillatorType;
@@ -17,6 +17,12 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
   swing: [{ wave: "triangle", from: 520, to: 180, at: 0, length: 0.09, volume: 0.12 }],
   hit: [{ wave: "square", from: 220, to: 60, at: 0, length: 0.08, volume: 0.14 }],
   hurt: [{ wave: "sawtooth", from: 180, to: 55, at: 0, length: 0.22, volume: 0.16 }],
+  // A thunder crack over the thud of stone on earth.
+  boom: [
+    { wave: "sawtooth", from: 1600, to: 90, at: 0, length: 0.12, volume: 0.1 },
+    { wave: "square", from: 90, to: 30, at: 0, length: 0.18, volume: 0.16 },
+    { wave: "sine", from: 140, to: 35, at: 0, length: 0.45, volume: 0.32 },
+  ],
   win: [
     { wave: "square", from: 523, to: 523, at: 0, length: 0.1, volume: 0.1 },
     { wave: "square", from: 659, to: 659, at: 0.1, length: 0.1, volume: 0.1 },
