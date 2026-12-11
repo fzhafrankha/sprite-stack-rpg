@@ -2,7 +2,8 @@ import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { bakeStack } from "../src/stack/bake";
 import { ANGLE_STEPS, angleToStep, bakedSize, walkPose } from "../src/stack/math";
-import { MODELS } from "../src/stack/models";
+import { IMAGES, MODELS } from "../src/stack/models";
+import { pngSize } from "./helpers/png";
 
 it("maps angles to 32 steps and wraps", () => {
   expect(angleToStep(0)).toBe(0);
@@ -88,6 +89,20 @@ describe("walk poses", () => {
     ]);
     const stepB = rects.filter((r) => r.frame === ANGLE_STEPS * 2).slice(0, 2);
     expect(stepB.map((r) => r.dx)).toEqual([-5, -1]);
+  });
+
+  it("keeps every model within the art limits and every image cut into whole frames", () => {
+    for (const m of Object.values(MODELS)) {
+      expect(Math.max(m.frameW, m.frameH)).toBeLessThanOrEqual(24);
+      expect(m.slices).toBeLessThanOrEqual(32);
+    }
+    for (const i of Object.values(IMAGES)) {
+      expect([i.w % i.frameW, i.h % i.frameH]).toEqual([0, 0]);
+    }
+  });
+
+  it("reads a strip's size from its file", () => {
+    expect(pngSize("public/art/knight.png")).toEqual({ w: 16 * 20, h: 16 });
   });
 
   it("keeps every model's texture within 2048 px", () => {

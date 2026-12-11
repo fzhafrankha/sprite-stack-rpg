@@ -10,7 +10,7 @@ import { FEEL } from "../src/config/feel";
 import { bolt, dirt } from "../src/fx/graveFx";
 import { DEATH_MS } from "../src/game/death";
 import { DamageNumbers } from "../src/fx/hitFeedback";
-import { FxManager, placeFx, type FxName } from "../src/fx/FxManager";
+import { FxManager, placeFx } from "../src/fx/FxManager";
 import { admit, MAX_FX } from "../src/fx/pool";
 
 describe("admit", () => {
@@ -34,7 +34,7 @@ describe("placeFx", () => {
   const mods = { slash, spin, hit, poof, bolt, dirt };
   const angles = [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI / 2, -2.5];
 
-  it.each(Object.keys(mods) as FxName[])("keeps every %s pixel inside its frame at any angle", (name) => {
+  it.each(Object.keys(mods) as (keyof typeof mods)[])("keeps every %s pixel inside its frame at any angle", (name) => {
     for (const angle of angles) {
       const p = placeFx(name, angle);
       const fx = createFx(mods[name], { x: p.tx, y: p.ty, flip: p.flip, angle: p.angle });
@@ -142,7 +142,7 @@ function fakeScene(): Fake {
 describe("FxManager", () => {
   const mods = { slash, spin, hit, poof, bolt, dirt };
 
-  it.each(Object.keys(mods) as FxName[])("splits %s around the character only if it draws behind", (name) => {
+  it.each(Object.keys(mods) as (keyof typeof mods)[])("splits %s around the character only if it draws behind", (name) => {
     const fx = createFx(mods[name], { x: 0, y: 0 });
     const frame = createFrame(600, 600, -300, -300);
     let drawsBehind = false;

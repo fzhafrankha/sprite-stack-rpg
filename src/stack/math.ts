@@ -14,6 +14,15 @@ export interface StackModel {
   };
 }
 
+/** A flat image in public/art, cut into frameW x frameH frames, row by row. w and h are the whole file. */
+export interface ImageDef {
+  key: string;
+  frameW: number;
+  frameH: number;
+  w: number;
+  h: number;
+}
+
 export const ANGLE_STEPS = 32;
 
 /** Texture rows of a walking model: 0 stands, 1 and 2 are the two steps. */

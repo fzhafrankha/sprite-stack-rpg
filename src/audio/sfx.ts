@@ -1,4 +1,19 @@
-export type SfxName = "swing" | "hit" | "hurt" | "win" | "boom";
+export type SfxName =
+  | "swing"
+  | "hit"
+  | "hurt"
+  | "win"
+  | "boom"
+  | "throw"
+  | "slam"
+  | "roar"
+  | "frost"
+  | "chest"
+  | "gate"
+  | "buy"
+  | "deny"
+  | "click"
+  | "goal";
 
 interface Tone {
   wave: OscillatorType;
@@ -28,6 +43,23 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
     { wave: "square", from: 659, to: 659, at: 0.1, length: 0.1, volume: 0.1 },
     { wave: "square", from: 784, to: 784, at: 0.2, length: 0.1, volume: 0.1 },
     { wave: "square", from: 1047, to: 1047, at: 0.3, length: 0.3, volume: 0.1 },
+  ],
+  // shortcut: placeholder tones below; the audio stream tunes them.
+  throw: [{ wave: "triangle", from: 300, to: 700, at: 0, length: 0.1, volume: 0.1 }],
+  slam: [{ wave: "sine", from: 120, to: 30, at: 0, length: 0.35, volume: 0.3 }],
+  roar: [{ wave: "sawtooth", from: 90, to: 60, at: 0, length: 0.6, volume: 0.18 }],
+  frost: [{ wave: "triangle", from: 1800, to: 600, at: 0, length: 0.3, volume: 0.08 }],
+  chest: [
+    { wave: "square", from: 660, to: 660, at: 0, length: 0.08, volume: 0.08 },
+    { wave: "square", from: 990, to: 990, at: 0.08, length: 0.12, volume: 0.08 },
+  ],
+  gate: [{ wave: "square", from: 80, to: 50, at: 0, length: 0.25, volume: 0.14 }],
+  buy: [{ wave: "square", from: 880, to: 1320, at: 0, length: 0.1, volume: 0.08 }],
+  deny: [{ wave: "square", from: 160, to: 140, at: 0, length: 0.15, volume: 0.1 }],
+  click: [{ wave: "square", from: 1200, to: 1200, at: 0, length: 0.03, volume: 0.05 }],
+  goal: [
+    { wave: "triangle", from: 523, to: 523, at: 0, length: 0.12, volume: 0.1 },
+    { wave: "triangle", from: 784, to: 784, at: 0.12, length: 0.3, volume: 0.1 },
   ],
 };
 

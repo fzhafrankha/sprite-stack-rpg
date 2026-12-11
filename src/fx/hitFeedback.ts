@@ -1,8 +1,9 @@
 import type Phaser from "phaser";
 import { FEEL } from "../config/feel";
+import { DEPTH } from "../render/depth";
 
-/** Above every character and wall, whatever their y. */
-export const OVERLAY_DEPTH = 10_000;
+/** Above every character, wall and canopy, whatever their y. */
+export const OVERLAY_DEPTH = DEPTH.OVERLAY;
 
 /** Enough for a spin through a crowd; past it the oldest number is reused. */
 const MAX_NUMBERS = 12;

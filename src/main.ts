@@ -4,6 +4,7 @@ import { bindControls } from "./input/bindings";
 import { InputState } from "./input/InputState";
 import { browserStorage, loadSave, writeSave } from "./save/save";
 import { BootScene } from "./scenes/BootScene";
+import { GalleryScene } from "./scenes/GalleryScene";
 import { LevelScene } from "./scenes/LevelScene";
 import { Hud } from "./ui/hud";
 
@@ -50,7 +51,7 @@ new Phaser.Game({
   physics: { default: "arcade" },
   // Sounds are synthesised in src/audio, so Phaser's own manager would only open a second AudioContext.
   audio: { noAudio: true },
-  scene: [BootScene, level],
+  scene: [BootScene, level, GalleryScene],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

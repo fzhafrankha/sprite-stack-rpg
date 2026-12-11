@@ -1,6 +1,13 @@
 import type { Vec } from "../types/shared";
 import { TILE_SIZE, type Level } from "./level";
 
+/** What movement rules need to know about a map. Sizes in tiles; anything outside the map is solid. */
+export interface Grid {
+  width: number;
+  height: number;
+  solid(tx: number, ty: number): boolean;
+}
+
 /** Distance between the points tested along a sight line. */
 const SAMPLE_PX = 4;
 const NEIGHBOURS = [
