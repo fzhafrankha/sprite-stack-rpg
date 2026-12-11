@@ -8,14 +8,15 @@ export interface SkillHit<T> {
 }
 
 /** Who a skill cast at `at` hits, and how. Pure: the battle applies the result. */
-// shortcut: frostNova hits like spinSlash for now, slow included from the hero's stats.
 export function castSkill<T extends Vec & { hp: number }>(
-  _skill: SkillId,
+  skill: SkillId,
   hero: HeroStats,
   at: Vec,
   enemies: readonly T[],
 ): SkillHit<T>[] {
+  // Only the nova chills; the spin never slows, whatever the hero stats carry.
+  const slow = skill === "frostNova" ? { slowMs: hero.slowMs, slowMul: hero.slowMul } : { slowMs: 0, slowMul: 1 };
   return enemies
     .filter((enemy) => enemy.hp > 0 && Math.hypot(enemy.x - at.x, enemy.y - at.y) <= hero.skillRadius)
-    .map((enemy) => ({ enemy, damage: hero.skillDamage, slowMs: hero.slowMs, slowMul: hero.slowMul }));
+    .map((enemy) => ({ enemy, damage: hero.skillDamage, ...slow }));
 }

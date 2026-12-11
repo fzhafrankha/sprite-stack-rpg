@@ -1,5 +1,6 @@
 import { POTION } from "../config/shop";
-import type { SaveData } from "../types/shared";
+import type { LevelId } from "../types/level";
+import type { HeroId, SaveData, SwordId, Tier } from "../types/shared";
 import { DEFAULT_SETTINGS, readSettings } from "./settings";
 
 const SAVE_KEY = "spritestack-rpg-save";
@@ -40,11 +41,43 @@ export function migrate(v1: unknown): SaveData {
   };
 }
 
-// shortcut: only coins, potions, settings and the unlock count are read back; the shop stream validates the rest.
+const HERO_IDS: readonly HeroId[] = ["knight", "warden"];
+const SWORD_IDS: readonly SwordId[] = ["iron", "thorn", "kingsbane"];
+const LEVEL_IDS: readonly LevelId[] = [
+  ...Array.from({ length: LEVEL_COUNT - 1 }, (_, i) => `forest-${String(i + 1).padStart(2, "0")}` as LevelId),
+  "castle",
+];
+
+function tier(value: unknown): Tier {
+  return value === 1 || value === 2 || value === 3 ? value : 0;
+}
+
+/** Each field is checked alone, so one bad value never costs the player the rest. */
 function readV2(data: Record<string, unknown>): SaveData {
   const save = migrate(data);
+  const owned = Array.isArray(data.heroes) ? data.heroes : [];
+  // The knight is always owned: he is the fallback hero.
+  save.heroes = HERO_IDS.filter((id) => id === "knight" || owned.includes(id));
+  save.hero = save.heroes.find((id) => id === data.hero) ?? "knight";
+  const swords = asRecord(data.swords);
+  for (const id of SWORD_IDS) if (id in swords) save.swords[id] = tier(swords[id]);
+  save.sword = SWORD_IDS.find((id) => id === data.sword && save.swords[id] !== undefined) ?? "iron";
+  save.armor = tier(data.armor);
+  const skills = asRecord(data.skills);
+  for (const id of HERO_IDS) save.skills[id] = tier(skills[id]);
+
   const progress = asRecord(data.progress);
   save.progress.unlocked = Math.min(LEVEL_COUNT, Math.max(1, count(progress.unlocked, 1)));
+  const cleared: unknown[] = Array.isArray(progress.cleared) ? progress.cleared : [];
+  save.progress.cleared = LEVEL_IDS.filter((id) => cleared.includes(id));
+  const chests = asRecord(progress.chests);
+  for (const id of LEVEL_IDS) {
+    const opened = chests[id];
+    if (!Array.isArray(opened)) continue;
+    const valid = [...new Set(opened.filter((n): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0))];
+    if (valid.length > 0) save.progress.chests[id] = valid;
+  }
+  save.progress.finished = progress.finished === true;
   return save;
 }
 

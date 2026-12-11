@@ -59,6 +59,47 @@ describe("save", () => {
     expect([...map.keys()]).toEqual(["spritestack-rpg-save"]);
   });
 
+  it("round-trips a save with everything the shop and the levels write", () => {
+    const data: SaveData = {
+      ...structuredClone(DEFAULT_SAVE),
+      coins: 321,
+      hero: "warden",
+      heroes: ["knight", "warden"],
+      sword: "thorn",
+      swords: { iron: 3, thorn: 1, kingsbane: 0 },
+      armor: 2,
+      skills: { knight: 1, warden: 3 },
+      progress: { unlocked: 9, cleared: ["forest-01", "forest-02", "castle"], chests: { "forest-01": [0, 2] }, finished: true },
+    };
+    expect(loadSave(stored(JSON.stringify(data)))).toEqual(data);
+  });
+
+  it("fixes each bad field alone and keeps the rest", () => {
+    const raw = {
+      version: 2,
+      coins: 40,
+      hero: "warden", // not owned
+      heroes: ["ghost"],
+      sword: "kingsbane", // not owned
+      swords: { thorn: 9, ghost: 1 },
+      armor: "x",
+      skills: { knight: 2, warden: -1 },
+      progress: { unlocked: 99, cleared: ["forest-01", "forest-99", 5], chests: { "forest-01": [1, 1, -2, "a"], "forest-77": [0] }, finished: "yes" },
+    };
+    const d = loadSave(stored(JSON.stringify(raw)));
+    expect(d.coins).toBe(40);
+    expect([d.hero, d.heroes]).toEqual(["knight", ["knight"]]);
+    expect([d.sword, d.swords, d.armor, d.skills]).toEqual(["iron", { iron: 0, thorn: 0 }, 0, { knight: 2, warden: 0 }]);
+    expect(d.progress).toEqual({ unlocked: 16, cleared: ["forest-01"], chests: { "forest-01": [1] }, finished: false });
+    expect(loadSave(stored('{"version":2,"progress":{"unlocked":0}}')).progress.unlocked).toBe(1);
+  });
+
+  it("keeps an owned, valid sword and hero", () => {
+    const raw = { version: 2, hero: "warden", heroes: ["warden"], sword: "thorn", swords: { thorn: 2 } };
+    const d = loadSave(stored(JSON.stringify(raw)));
+    expect([d.hero, d.sword, d.swords]).toEqual(["warden", "thorn", { iron: 0, thorn: 2 }]);
+  });
+
   it("never hands out the shared defaults", () => {
     loadSave(stored(null)).settings.muted = true;
     expect(DEFAULT_SAVE.settings.muted).toBe(false);

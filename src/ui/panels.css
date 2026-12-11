@@ -1,0 +1,112 @@
+/* Shop and settings panels. Sizes are in em, so the text size setting (--text-scale on <html>) grows boxes with the text. */
+
+/* Centre when there is room, scroll from the top when there is not (plain centring would cut the top off). */
+#screen .screen.panel-screen {
+  justify-content: flex-start;
+  padding-inline: 8px;
+  box-sizing: border-box;
+}
+
+#screen .panel-screen > :first-child {
+  margin-top: auto;
+}
+
+#screen .panel-screen > :last-child {
+  margin-bottom: auto;
+}
+
+#screen .panel-screen button {
+  min-height: max(48px, 3em);
+  padding: 0.4em 0.8em;
+  overflow-wrap: anywhere;
+}
+
+#screen .panel-screen [aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+#screen .settings .menu {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(30em, 100%);
+}
+
+#screen .settings button[aria-checked="true"] {
+  border-color: #a7f070;
+}
+
+#screen .shop .coins {
+  font-size: 1.15em;
+}
+
+#screen .shop .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+#screen .shop .tab[aria-selected="true"] {
+  background: #41a6f6;
+  color: #1a1c2c;
+}
+
+#screen .shop .offers {
+  display: grid;
+  gap: 8px;
+  width: min(40em, 100%);
+}
+
+#screen .shop .offer {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.5em;
+  border: 2px solid rgb(255 255 255 / 25%);
+  border-radius: 8px;
+  background: rgb(26 28 44 / 80%);
+}
+
+#screen .shop .icon {
+  flex: none;
+  width: 2.5em;
+  height: 2.5em;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+#screen .shop .text {
+  display: flex;
+  flex: 1 1 8em;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+/* The reason a button is refused is written out, never only a dimmed button. */
+#screen .shop .why {
+  color: #ffcd75;
+}
+
+#screen .shop .why:empty {
+  display: none;
+}
+
+#screen .shop .buy {
+  flex: 0 1 10em;
+}
+
+#screen .shop .note {
+  min-height: 1.5em;
+  margin-top: 8px;
+}
+
+#screen .shop .back {
+  width: min(20em, 100%);
+}
+
+/* Motion only fades in a panel; reduced motion turns every transition and animation off. */
+html[data-reduced-motion="true"] #screen * {
+  transition: none !important;
+  animation: none !important;
+}

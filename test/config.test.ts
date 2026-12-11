@@ -25,3 +25,14 @@ describe("validateBalance", () => {
     expect(() => validateBalance({ ...BALANCE, potion: undefined })).toThrow(/potion/);
   });
 });
+
+describe("shop config", () => {
+  it("rises with each tier", async () => {
+    const { ARMOR, SKILLS, SWORDS, PRICES } = await import("../src/config/shop");
+    const rising = (values: readonly number[]): boolean => values.every((v, i) => i === 0 || v > values[i - 1]!);
+    for (const sword of Object.values(SWORDS)) expect([rising(sword.damage), rising(sword.upgrade)]).toEqual([true, true]);
+    for (const skill of Object.values(SKILLS)) expect(rising(skill.damage) && rising(skill.radius)).toBe(true);
+    expect(ARMOR.damageTakenMul.every((m, i, all) => i === 0 || m < all[i - 1]!)).toBe(true);
+    expect(rising(ARMOR.price) && rising(PRICES.skillUpgrade)).toBe(true);
+  });
+});
