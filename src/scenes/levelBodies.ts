@@ -2,7 +2,8 @@ import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
 import { BODY_SIZE } from "../config/feel";
 import type { Battle, Enemy, Unit } from "../game/battle";
-import { isWalkableChar, TILE_SIZE } from "../game/levelMap";
+import { solidRects } from "../game/geometry";
+import { TILE_SIZE } from "../game/levelMap";
 import type { LevelMap } from "../types/level";
 
 type Body = Phaser.Physics.Arcade.Body;
@@ -21,18 +22,17 @@ export class LevelBodies {
     private readonly battle: Battle,
   ) {
     const walls = scene.physics.add.staticGroup();
-    const open = (tx: number, ty: number): boolean => isWalkableChar(map.tile(tx, ty));
-    // Only solid tiles beside open ground can be touched; gates get a body that follows their lock.
-    const edge = (tx: number, ty: number): boolean =>
-      !open(tx, ty) && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => open(tx + dx, ty + dy)));
-    for (let ty = -1; ty <= map.height; ty++) {
-      for (let tx = -1; tx <= map.width; tx++) {
-        const gate = "Dd".includes(map.tile(tx, ty));
-        if (!gate && !edge(tx, ty)) continue;
-        const zone = scene.add.zone((tx + 0.5) * TILE_SIZE, (ty + 0.5) * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-        walls.add(zone);
-        if (gate) this.gates.push({ zone, tx, ty });
-      }
+    const wall = (x: number, y: number, w: number, h: number): Zone => {
+      const zone = scene.add.zone(x + w / 2, y + h / 2, w, h);
+      walls.add(zone);
+      return zone;
+    };
+    // Only solid tiles beside open ground can be touched, merged into few rects; a prop fills its tile.
+    for (const r of solidRects(map)) wall(r.x * TILE_SIZE, r.y * TILE_SIZE, r.w * TILE_SIZE, r.h * TILE_SIZE);
+    for (const { tx, ty } of map.def.props) wall(tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    // Gates are solid only while their arena is locked.
+    for (const { tx, ty } of map.arenas.flatMap((a) => a.gates)) {
+      this.gates.push({ zone: wall(tx * TILE_SIZE, ty * TILE_SIZE, TILE_SIZE, TILE_SIZE), tx, ty });
     }
     this.syncGates();
     const { x, y } = battle.hero;

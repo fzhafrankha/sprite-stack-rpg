@@ -5,19 +5,22 @@ import { LEVELS } from "../data/levels";
 import { next } from "../flow/flow";
 import { Battle, type BattleEvent, type Intent } from "../game/battle";
 import { END_DELAY_MS } from "../game/death";
-import { parseLevel, TILE_SIZE } from "../game/levelMap";
+import { parseLevel } from "../game/levelMap";
 import { resolveHero } from "../game/loadout";
 import { isPaused, nextMenu, pauseReasons, screenFor, watchPause } from "../game/pause";
 import { LevelRun, type RunEvent } from "../game/run";
 import { clampDelta } from "../game/time";
+import { LevelCamera } from "../render/camera";
 import { buildLayers, type LevelLayers } from "../render/levelLayers";
-import { ObjectiveMarker } from "../render/objective";
+import { ObjectiveMarker, objectiveText } from "../render/objective";
 import { UnitRenderer } from "../render/units";
 import type { App } from "../types/app";
 import type { Screen } from "../types/flow";
 import type { LevelMap } from "../types/level";
-import type { HeroStats } from "../types/shared";
+import type { EnemyId, HeroStats } from "../types/shared";
 import { LevelBodies } from "./levelBodies";
+
+const BOSS_NAME: Partial<Record<EnemyId, string>> = { goblinKing: "Goblin King", monsterLord: "Monster Lord" };
 
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 
@@ -31,6 +34,7 @@ export class LevelScene extends Phaser.Scene {
   private units!: UnitRenderer;
   private layers!: LevelLayers;
   private marker!: ObjectiveMarker;
+  private camera!: LevelCamera;
   private bodies!: LevelBodies;
   private menuOpen = false;
   private paused = false;
@@ -51,24 +55,37 @@ export class LevelScene extends Phaser.Scene {
     const def = LEVELS[this.index]!;
     this.map = parseLevel(def);
     this.stats = resolveHero(save, BALANCE);
-    const battle = (this.battle = new Battle(this.map, this.stats, BALANCE, save.potions));
+    // Props are solid for the bodies, so enemies steer round them too.
+    const props = new Set(def.props.map(({ tx, ty }) => ty * this.map.width + tx));
+    const grid = {
+      width: this.map.width,
+      height: this.map.height,
+      start: this.map.start,
+      solid: (tx: number, ty: number): boolean => this.map.solid(tx, ty) || props.has(ty * this.map.width + tx),
+    };
+    const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions));
     const chestCoins = ECONOMY.chestCoins + ECONOMY.chestCoinsPerLevel * this.index;
     this.run = new LevelRun(this.map, battle, save.progress.chests[def.id] ?? [], chestCoins);
-    this.layers = buildLayers(this, this.map);
+    this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
     this.units = new UnitRenderer(this, this.app, battle, this.map);
-    this.marker = new ObjectiveMarker(this);
+    this.marker = new ObjectiveMarker(this, () => save.settings.reducedMotion);
     this.bodies = new LevelBodies(this, this.map, battle);
-    const [w, h] = [this.map.width * TILE_SIZE, this.map.height * TILE_SIZE];
-    this.cameras.main.setBounds(0, 0, w, h).startFollow(this.bodies.hero, true);
+    this.camera = new LevelCamera(this.cameras.main, this.map, () => save.settings.reducedMotion);
+    this.app.music.play(this.trackFor(false));
     controls.reset();
     hud.visible(true);
-    hud.onRestart = () => this.scene.restart({ level: this.index });
+    hud.onRestart = () => {
+      this.saveProgress();
+      this.scene.restart({ level: this.index });
+    };
     hud.onQuit = () => this.leave({ kind: "map" });
     // The loop stops in a hidden tab, so pausing cannot wait for the next update().
     const unwatch = watchPause(() => this.syncPause());
     this.events.once("shutdown", () => {
       this.battle = null;
       hud.show("none");
+      hud.objective("");
+      hud.boss(null);
       unwatch();
     });
   }
@@ -79,8 +96,10 @@ export class LevelScene extends Phaser.Scene {
     if (!this.paused) this.advance(clampDelta(delta));
     this.units.paused = this.paused;
     this.units.draw();
+    this.camera.update(battle.hero, this.run.locked, clampDelta(delta));
     this.layers.update(battle.hero);
     this.marker.update(this.run.objective(), this.cameras.main);
+    this.showObjective();
     const { hero } = battle;
     const { maxHp } = this.stats;
     const [chunk, skillReadyIn, coins] = [battle.chunk(hero), battle.skillReadyIn(), this.app.save.coins];
@@ -141,6 +160,7 @@ export class LevelScene extends Phaser.Scene {
     for (const event of events) this.apply(event);
     this.bodies.write();
     this.units.update(dt);
+    this.layers.step(dt);
   }
 
   private apply(event: RunEvent): void {
@@ -152,21 +172,24 @@ export class LevelScene extends Phaser.Scene {
       case "kill":
         this.bodies.kill(event.enemy);
         // Saved at once, so coins survive a retry, a death or a reload.
-        // shortcut: potion use is not saved until a shop can restock it.
-        save.coins += event.coins;
-        this.app.persist();
+            save.coins += event.coins;
+        this.saveProgress();
         break;
       case "lock":
       case "unlock":
         this.bodies.syncGates();
         sfx.play("gate");
+        this.app.music.play(this.trackFor(event.type === "lock" && this.isBossArena(event.arena)));
         return;
       case "chest": {
         const opened = (save.progress.chests[this.map.def.id] ??= []);
         if (!opened.includes(event.index)) opened.push(event.index);
         save.coins += event.coins;
         this.app.persist();
-        sfx.play("chest");
+        if (event.fresh) {
+          this.layers.chestOpened(event.index);
+          sfx.play("chest");
+        }
         return;
       }
       case "goal":
@@ -184,7 +207,7 @@ export class LevelScene extends Phaser.Scene {
     const firstClear = won && !progress.cleared.includes(this.map.def.id);
     if (firstClear) progress.cleared.push(this.map.def.id);
     if (won) progress.unlocked = Math.min(LEVELS.length, Math.max(progress.unlocked, this.index + 2));
-    this.app.persist();
+    this.saveProgress();
     const result = { ...this.run.result, firstClear };
     this.leave(next({ kind: "level", level: this.index }, won ? { type: "won", result } : { type: "died", result }, this.app.save));
   }
@@ -192,6 +215,30 @@ export class LevelScene extends Phaser.Scene {
   private leave(screen: Screen): void {
     if (this.left) return;
     this.left = true;
+    this.saveProgress();
     this.app.go(screen);
+  }
+
+  /** Coins are added where they are earned; potions are whatever the hero has left. */
+  private saveProgress(): void {
+    this.app.save.potions = this.battle?.hero.potions ?? this.app.save.potions;
+    this.app.persist();
+  }
+
+  private isBossArena(arena: number): boolean {
+    return this.map.arenas[arena]!.waves.some((wave) => wave.some(({ enemy }) => enemy in BOSS_NAME));
+  }
+
+  /** Music for the level; the boss track plays while a boss arena is locked. */
+  private trackFor(boss: boolean): "forest" | "castle" | "boss" {
+    return boss ? "boss" : this.map.def.biome === "castle" ? "castle" : "forest";
+  }
+
+  /** The objective line and, while a boss stands, its health bar. */
+  private showObjective(): void {
+    const { hud } = this.app;
+    hud.objective(objectiveText({ locked: this.run.locked !== null, cleared: this.run.cleared, biome: this.map.def.biome }));
+    const boss = this.battle!.enemies.find((e) => e.kind in BOSS_NAME);
+    hud.boss(boss ? { name: BOSS_NAME[boss.kind]!, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
   }
 }

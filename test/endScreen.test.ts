@@ -1,16 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { Battle, type Intent } from "../src/game/battle";
-import { resolveHero } from "../src/game/loadout";
-import { DEFAULT_SAVE } from "../src/save/save";
-import { gridOf, PILLARS } from "./helpers/grid";
 import { screenFor } from "../src/game/pause";
+import type { HeroStats } from "../src/types/shared";
+import { gridOf, PILLARS } from "./helpers/grid";
 
+// Inline, so this rule test does not move when the shop and loadout streams retune the hero.
+const HERO: HeroStats = {
+  id: "knight",
+  maxHp: 100,
+  speed: 80,
+  attackRange: 30,
+  attackCooldownMs: 300,
+  dashSpeed: 200,
+  dashMs: 150,
+  dashCooldownMs: 800,
+  skill: "spinSlash",
+  model: "knight",
+  attackDamage: 15,
+  swordModel: "sword",
+  skillDamage: 30,
+  skillRadius: 40,
+  skillCooldownMs: 5000,
+  slowMs: 0,
+  slowMul: 1,
+  damageTakenMul: 1,
+};
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 
 describe("Battle.sinceEnd", () => {
   it("counts play time from the final blow", () => {
-    const battle = new Battle(gridOf(PILLARS), resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 1);
+    const battle = new Battle(gridOf(PILLARS), HERO, BALANCE, 1);
     battle.step(16, idle);
     expect(battle.sinceEnd()).toBeLessThan(0);
     battle.hero.hp = 0;

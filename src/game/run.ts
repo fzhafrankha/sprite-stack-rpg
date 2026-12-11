@@ -21,7 +21,7 @@ export class LevelRun {
   private lockedArena: number | null = null;
   private runner: WaveRunner | null = null;
   private wave = 0;
-  private readonly cleared = new Set<number>();
+  private readonly beaten = new Set<number>();
   private readonly openedNow = new Set<number>();
   private coins = 0;
   private timeMs = 0;
@@ -40,6 +40,11 @@ export class LevelRun {
     return this.lockedArena;
   }
 
+  /** Every required arena is cleared, so only the shrine is left. */
+  get cleared(): boolean {
+    return this.map.arenas.every((a) => a.optional || this.beaten.has(a.index));
+  }
+
   /** chests: how many were opened in this run. */
   get result(): Omit<LevelResult, "firstClear"> {
     const chests = this.openedNow.size;
@@ -56,7 +61,7 @@ export class LevelRun {
     this.timeMs += dtMs;
     this.stepArenas(events);
     this.stepChests(events);
-    if (!this.reached && this.allCleared() && this.near(this.map.goal, WORLD.goalRadiusPx)) {
+    if (!this.reached && this.cleared && this.near(this.map.goal, WORLD.goalRadiusPx)) {
       this.reached = true;
       battle.finish();
       events.push({ type: "goal" });
@@ -67,7 +72,7 @@ export class LevelRun {
   /** Where the hero should head: the next arena's nearest gate, nothing while locked in, then the shrine. */
   objective(): Vec | null {
     if (this.lockedArena !== null) return null;
-    const next = this.map.arenas.find((a) => !a.optional && !this.cleared.has(a.index));
+    const next = this.map.arenas.find((a) => !a.optional && !this.beaten.has(a.index));
     if (!next) return this.map.goal;
     const { hero } = this.battle;
     const gates = next.gates.map(({ tx, ty }) => ({ x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE }));
@@ -78,7 +83,7 @@ export class LevelRun {
   private stepArenas(events: RunEvent[]): void {
     const { map, battle } = this;
     if (this.lockedArena === null) {
-      const arena = map.arenas.find((a) => !this.cleared.has(a.index) && this.bodyInside(a.inner));
+      const arena = map.arenas.find((a) => !this.beaten.has(a.index) && this.bodyInside(a.inner));
       if (!arena) return;
       map.setGates(arena.index, true);
       this.lockedArena = arena.index;
@@ -96,7 +101,7 @@ export class LevelRun {
       events.push({ type: "wave", arena: arena.index, index: this.wave++ });
     } else if (this.runner!.cleared) {
       map.setGates(arena.index, false);
-      this.cleared.add(arena.index);
+      this.beaten.add(arena.index);
       this.lockedArena = null;
       events.push({ type: "unlock", arena: arena.index });
     }
@@ -111,10 +116,6 @@ export class LevelRun {
       this.coins += coins;
       events.push({ type: "chest", index, coins, fresh });
     });
-  }
-
-  private allCleared(): boolean {
-    return this.map.arenas.every((a) => a.optional || this.cleared.has(a.index));
   }
 
   private near(at: Vec, radius: number): boolean {
