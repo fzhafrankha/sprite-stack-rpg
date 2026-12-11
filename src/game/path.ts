@@ -21,16 +21,28 @@ export function steer(level: Level, from: Vec, to: Vec, half: number): Vec {
 
 function clearLine(level: Level, from: Vec, to: Vec, half: number): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SAMPLE_PX));
-  const edges = [-half, half - 0.01];
   for (let i = 0; i <= steps; i++) {
     const x = from.x + ((to.x - from.x) * i) / steps;
     const y = from.y + ((to.y - from.y) * i) / steps;
-    const hit = edges.some((dx) =>
-      edges.some((dy) => level.solid(Math.floor((x + dx) / TILE_SIZE), Math.floor((y + dy) / TILE_SIZE))),
-    );
-    if (hit) return false;
+    if (blocked(level, x, y, half)) return false;
   }
   return true;
+}
+
+/** Whether a body of half-width `half` centred at (x, y) overlaps a wall. */
+function blocked(level: Level, x: number, y: number, half: number): boolean {
+  const edges = [-half, half - 0.01];
+  return edges.some((dx) =>
+    edges.some((dy) => level.solid(Math.floor((x + dx) / TILE_SIZE), Math.floor((y + dy) / TILE_SIZE))),
+  );
+}
+
+/** How far, up to maxPx, that body can be pushed from `from` along the unit vector `dir`. */
+export function clearDistance(level: Level, from: Vec, dir: Vec, maxPx: number, half: number): number {
+  for (let d = 1; d <= maxPx; d++) {
+    if (blocked(level, from.x + dir.x * d, from.y + dir.y * d, half)) return d - 1;
+  }
+  return maxPx;
 }
 
 /** Centre of the neighbouring tile that is one step closer to the target (breadth-first from the target). */

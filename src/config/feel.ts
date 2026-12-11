@@ -28,6 +28,11 @@ export const FEEL = {
   /** The single hop of a hit sprite. */
   hopPx: 4,
   hopMs: 150,
+  /**
+   * A killed enemy: pushed knockPx away (stopping short of walls) while it topples until fallMs,
+   * then fades for fadeMs. At full fall it is tipped tipRad, squash flatter and spread wider.
+   */
+  death: { knockPx: 14, knockMs: 160, fallMs: 320, fadeMs: 200, tipRad: 1.2, squash: 0.5, spread: 0.25 },
   /** Damage numbers: lifetime, distance risen and starting height above the feet. */
   numberMs: 600,
   numberRisePx: 10,

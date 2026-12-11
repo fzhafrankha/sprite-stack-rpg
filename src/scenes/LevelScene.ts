@@ -7,8 +7,10 @@ import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
+import { deathPose, END_DELAY_MS } from "../game/death";
 import { hopHeight } from "../game/hop";
-import { parseLevel, TILE_SIZE } from "../game/level";
+import { parseLevel, TILE_SIZE, type Level } from "../game/level";
+import { clearDistance } from "../game/path";
 import { isPaused, nextMenu, screenFor } from "../game/pause";
 import { clampDelta } from "../game/time";
 import type { InputState } from "../input/InputState";
@@ -36,6 +38,15 @@ interface EnemyView extends View {
   enemy: Enemy;
 }
 
+/** A killed enemy still being pictured: no body, no rules. */
+interface Corpse {
+  enemy: Enemy;
+  image: Phaser.GameObjects.Image;
+  /** How far the death push goes before a wall stops it. */
+  pushPx: number;
+  poofed: boolean;
+}
+
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const DEALT_NUMBER = "#ffcd75";
 const TAKEN_NUMBER = "#ff5a4f";
@@ -49,8 +60,8 @@ export class LevelScene extends Phaser.Scene {
   private hero!: View;
   private sword!: Phaser.GameObjects.Image;
   private enemies = new Map<number, EnemyView>();
-  /** Killed enemies still pictured through the hit stop and white flash; no body, no rules. */
-  private dying: Pick<EnemyView, "enemy" | "image">[] = [];
+  private dying: Corpse[] = [];
+  private level!: Level;
   private enemyBodies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
   private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
@@ -70,6 +81,7 @@ export class LevelScene extends Phaser.Scene {
     this.paused = false;
 
     const level = parseLevel(level01);
+    this.level = level;
     const battle = new Battle(level, level01.waves, BALANCE, this.app.save.potions);
     this.battle = battle;
     this.fx = new FxManager(this);
@@ -183,7 +195,7 @@ export class LevelScene extends Phaser.Scene {
       else this.physics.world.resume();
     }
     const sinceEndMs = this.battle!.sinceEnd();
-    this.app.hud.show(screenFor({ portrait, menu: this.menuOpen, phase, sinceEndMs, delayMs: FEEL.numberMs }));
+    this.app.hud.show(screenFor({ portrait, menu: this.menuOpen, phase, sinceEndMs, delayMs: END_DELAY_MS }));
   }
 
   private advance(dt: number): void {
@@ -211,9 +223,15 @@ export class LevelScene extends Phaser.Scene {
     for (const event of events) this.apply(event);
 
     this.writeBodies();
-    this.dying = this.dying.filter(({ enemy, image }) => {
-      if (battle.hitStopped || this.flashing(enemy)) return true;
-      image.destroy();
+    this.dying = this.dying.filter((corpse) => {
+      const since = battle.sinceHit(corpse.enemy);
+      // The puff goes up as the body starts to fade.
+      if (!corpse.poofed && since >= FEEL.death.fallMs) {
+        corpse.poofed = true;
+        this.fx.play("poof", corpse.image.x, corpse.image.y);
+      }
+      if (!deathPose(since).done) return true;
+      corpse.image.destroy();
       return false;
     });
     this.fx.update(dt);
@@ -247,13 +265,13 @@ export class LevelScene extends Phaser.Scene {
       case "kill": {
         const view = this.enemies.get(event.enemy.id);
         if (view) {
+          const { enemy, image } = view;
           view.body.destroy();
-          // The death itself is not delayed: only the picture stays, through the hit stop and the flash.
-          this.paint(view.image, this.flashing(view.enemy));
-          this.dying.push(view);
+          // The death itself is not delayed: the enemy is already gone from the fight, only the picture stays.
+          const pushPx = clearDistance(this.level, enemy, enemy.knock, FEEL.death.knockPx, BODY_SIZE / 2);
+          this.dying.push({ enemy, image, pushPx, poofed: false });
         }
         this.enemies.delete(event.enemy.id);
-        this.fx.play("poof", event.enemy.x, event.enemy.y);
         // Saved at once, so coins survive a retry, a death or a reload.
         // shortcut: potion use is not saved until a shop can restock it.
         save.coins += event.coins;
@@ -323,6 +341,24 @@ export class LevelScene extends Phaser.Scene {
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.
       this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null);
     }
+    for (const corpse of this.dying) this.drawCorpse(corpse);
+  }
+
+  /** Pushed back, toppling about its feet away from the blow, then fading. */
+  private drawCorpse({ enemy, image, pushPx }: Corpse): void {
+    const since = this.battle!.sinceHit(enemy);
+    const { travel, fall, alpha } = deathPose(since);
+    const { tipRad, squash, spread } = FEEL.death;
+    const x = enemy.x + enemy.knock.x * pushPx * travel;
+    const y = enemy.y + enemy.knock.y * pushPx * travel;
+    image
+      .setPosition(x, y - Math.round(hopHeight(since, FEEL.hopPx, FEEL.hopMs)))
+      .setFrame(angleToStep(enemy.facing))
+      .setDepth(y)
+      .setRotation(enemy.knock.x * tipRad * fall)
+      .setScale(1 + spread * fall, 1 - squash * fall)
+      .setAlpha(alpha);
+    this.paint(image, this.flashing(enemy));
   }
 
   private flashing(unit: Unit): boolean {
