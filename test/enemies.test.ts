@@ -262,6 +262,34 @@ describe("runner", () => {
   });
 });
 
+describe("walls", () => {
+  it("keeps a brute's slam from hurting a hero on the other side of a wall", () => {
+    const rows = ["##########", "#.P.#....#", "##########"];
+    // Built far off, so nothing starts before both stand where this test wants them.
+    const sim = new Sim("brute", 200, rows);
+    Object.assign(sim.battle.hero, { x: 62, y: 24 });
+    Object.assign(sim.enemy, { x: 82, y: 24 });
+    const events = sim.run(BALANCE.enemies.brute.windupMs + 300);
+    expect(events.map((e) => e.type)).toContain("hazard");
+    expect(sim.battle.hero.hp).toBe(HERO.maxHp);
+  });
+
+  it("keeps a runner from crouching with a wall between, and sends it round", () => {
+    const rows = ["##########", "#...#....#", "#.P.#....#", "#........#", "##########"];
+    const sim = new Sim("runner", 200, rows);
+    Object.assign(sim.battle.hero, { x: 56, y: 40 });
+    Object.assign(sim.enemy, { x: 88, y: 40 });
+    sim.run(DT);
+    expect(sim.enemy.vy).toBeGreaterThan(0);
+    const phases = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      sim.run(DT);
+      phases.add(sim.enemy.brain.phase);
+    }
+    expect(phases).toEqual(new Set(["chase"]));
+  });
+});
+
 describe("Frost Nova", () => {
   it("halves the ground enemies cover while the slow lasts", () => {
     const frost = { ...HERO, skill: "frostNova" as const, skillRadius: 400 };

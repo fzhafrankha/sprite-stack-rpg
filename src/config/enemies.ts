@@ -1,6 +1,6 @@
 import type { AttackDef, AttackId, BossDef } from "../game/enemies/types";
 import type { EnemyDef, EnemyId } from "../types/shared";
-import { numbers, object, validateEnemies } from "./validate";
+import { numbers, object, oneOf, validateEnemies } from "./validate";
 
 const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 };
 
@@ -112,6 +112,10 @@ export const COMBAT = {
   bossRangePx: 150,
   /** Summoned goblins appear this far from the boss. */
   summonRingPx: 24,
+  /** Orbs of a ring appear this far from the boss, so a hero hugging him has time to react. */
+  ringStartPx: 26,
+  /** Distance between the points tested when asking whether two spots see each other. */
+  losStepPx: 4,
   /** Fire circles land within this distance of the hero. */
   fireSpreadPx: 36,
   /** Angle between neighbouring rocks of a volley. */
@@ -138,6 +142,9 @@ const NEEDS: Record<AttackId, (keyof AttackDef)[]> = {
 /**
  * Boss patterns: the phase in force is the last whose hpBelow the boss has reached. For a line,
  * radius is half its width. Every damaging attack is a warned hazard, or a shot that follows a windup.
+ * A charge shows its strip for the whole windup but deals its damage during the dash, once, when the
+ * boss reaches the hero; a shockLine deals its damage when its windup ends. Circles and lines only
+ * hurt a hero they have a clear line to. A summon names who it calls.
  */
 export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBosses({
   goblinKing: {
@@ -149,7 +156,7 @@ export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBos
     attacks: {
       slam: { ...ATTACK, damage: 22, radius: 36 },
       charge: { ...ATTACK, windupMs: 850, cooldownMs: 1300, damage: 20, radius: 12, length: 120, speed: 220 },
-      summon: { ...ATTACK, windupMs: 900, cooldownMs: 1400, count: 2, maxAlive: 4 },
+      summon: { ...ATTACK, windupMs: 900, cooldownMs: 1400, count: 2, maxAlive: 4, kind: "grunt" },
       volley: { ...ATTACK, cooldownMs: 1300, damage: 10, count: 3, speed: 120 },
     },
     invulnerableMs: 1500,
@@ -194,6 +201,7 @@ export function validateBosses<T extends Record<string, BossDef>>(bosses: T): T 
       for (const field of NEEDS[name as AttackId] ?? fail(`has an unknown attack ${name}`)) {
         if (!(attack as AttackDef)[field]) fail(`${name}.${field} must be above 0`);
       }
+      if (name === "summon") oneOf((attack as AttackDef).kind, ENEMIES, `bosses.${id}.attacks.summon.kind`);
       const { count, maxAlive } = attack as AttackDef;
       if (maxAlive && count > maxAlive) fail(`${name}.count is above maxAlive`);
     }

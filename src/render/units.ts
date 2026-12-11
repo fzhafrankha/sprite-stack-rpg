@@ -296,7 +296,8 @@ export class UnitRenderer {
       if (last === seen) continue;
       this.areas.delete(id);
       // One that ran out went off; one cleared by the end of the fight did not.
-      if (area.leftMs <= 0) {
+      // A damage-free strip (the charge) only warned: the boss itself is what lands.
+      if (area.leftMs <= 0 && area.damage > 0) {
         this.fx.play("slam", area.x + Math.cos(area.angle) * area.length, area.y + Math.sin(area.angle) * area.length);
         this.app.sfx.play("slam");
       }

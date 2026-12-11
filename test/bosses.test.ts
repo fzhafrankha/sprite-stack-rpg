@@ -177,13 +177,16 @@ describe("every boss damage is warned", () => {
   it.each(["goblinKing", "monsterLord"] as const)("%s: a hazard of at least 600 ms, or a shot after a windup of at least 600 ms", (kind) => {
     // Phase 3 has every attack and the shortest windups.
     const sim = boss(kind, 0.2);
-    const warned: { at: number; ms: number }[] = [];
+    const warned: { at: number; ms: number; damage: number }[] = [];
     const leads: { at: number; ms: number }[] = [];
+    const hurts: number[] = [];
     let windupSince: number | null = null;
     let lastWindup = 0;
     for (let i = 0; i < 90_000 / DT; i++) {
       const before = sim.log.length;
       sim.run(DT);
+      // Only the boss fights here: his goblins have their own, shorter warning.
+      for (const other of sim.battle.enemies) if (other !== sim.enemy) other.hp = 0;
       const windup = sim.enemy.brain.phase === "windup";
       if (windup && windupSince === null) windupSince = sim.t;
       if (!windup && windupSince !== null) {
@@ -191,15 +194,17 @@ describe("every boss damage is warned", () => {
         windupSince = null;
       }
       for (const { e } of sim.log.slice(before)) {
-        if (e.type === "hazard") warned.push({ at: sim.t, ms: e.hazard.delayMs });
+        if (e.type === "hazard") warned.push({ at: sim.t, ms: e.hazard.delayMs, damage: e.hazard.damage });
         if (e.type === "shoot") leads.push({ at: sim.t, ms: lastWindup });
+        if (e.type === "hurt") hurts.push(sim.t);
       }
     }
-    const hurts = sim.log.filter(({ e }) => e.type === "hurt");
     expect(hurts.length).toBeGreaterThan(5);
-    for (const { t } of hurts) {
-      const byHazard = warned.some((w) => w.ms >= COMBAT.bossMinWindupMs && Math.abs(w.at + w.ms - t) <= 3 * DT);
-      const byShot = leads.some((l) => l.ms >= COMBAT.bossMinWindupMs && l.at <= t);
+    for (const t of hurts) {
+      // A hazard hurts when its windup ends; a charge strip hurts later, as the dash arrives (within its dash time).
+      const byHazard = warned.some((w) => w.ms >= COMBAT.bossMinWindupMs && (w.damage > 0 ? Math.abs(w.at + w.ms - t) <= 3 * DT : t >= w.at + w.ms && t <= w.at + w.ms + 700));
+      // A shot hurts within a few seconds of leaving, after a windup.
+      const byShot = leads.some((l) => l.ms >= COMBAT.bossMinWindupMs && l.at <= t && t - l.at < 3000);
       expect(byHazard || byShot).toBe(true);
     }
     expect(warned.every((w) => w.ms >= COMBAT.bossMinWindupMs)).toBe(true);
@@ -264,6 +269,100 @@ describe.each(["goblinKing", "monsterLord"] as const)("%s phases", (kind) => {
       expect(inside.every((h) => h.amount === 0)).toBe(true);
     }
     expect(alive).toBe(false);
+  });
+});
+
+describe("Goblin King summons", () => {
+  const killer: HeroStats = { ...TANK, attackDamage: 100_000, attackCooldownMs: 100 };
+
+  it("dissolve with him, and pay nothing", () => {
+    const sim = new Sim("goblinKing", 100, OPEN, killer, 7);
+    const king = sim.enemy;
+    king.hp = Math.floor(BALANCE.enemies.goblinKing.maxHp * 0.2);
+    for (let i = 0; i < 90_000 / DT && sim.battle.enemies.length < 4; i++) sim.run(DT);
+    const adds = sim.battle.enemies.length - 1;
+    expect(adds).toBe(4);
+    king.hp = 1;
+    Object.assign(sim.battle.hero, { x: king.x - 20, y: king.y });
+    const events = sim.run(DT, act({ attack: true }));
+    const kills = events.flatMap((e) => (e.type === "kill" ? [e.coins] : []));
+    // The boss pays; his four goblins pay nothing.
+    expect(kills.sort((a, b) => a - b)).toEqual([0, 0, 0, 0, BALANCE.enemies.goblinKing.coins]);
+    expect(sim.battle.enemies).toHaveLength(0);
+  });
+
+  it("take the boss's pending warnings away with him", () => {
+    const sim = new Sim("goblinKing", 20, OPEN, killer, 7);
+    sim.enemy.hp = Math.floor(BALANCE.enemies.goblinKing.maxHp * 0.2);
+    // Past both phase changes, then until he raises a warning that does damage.
+    sim.run(4000);
+    for (let i = 0; i < 60_000 / DT && sim.battle.hazards.length === 0; i++) sim.run(DT);
+    expect(sim.battle.hazards.length).toBeGreaterThan(0);
+    sim.enemy.hp = 1;
+    Object.assign(sim.battle.hero, { x: sim.enemy.x - 20, y: sim.enemy.y });
+    sim.run(DT, act({ attack: true }));
+    expect(sim.battle.hazards).toHaveLength(0);
+  });
+
+  it("are called by the name in the config", () => {
+    expect(BOSSES.goblinKing.attacks.summon!.kind).toBe("grunt");
+    const bosses = structuredClone(BOSSES);
+    delete bosses.goblinKing.attacks.summon!.kind;
+    expect(() => validateBosses(bosses)).toThrow(/summon.kind/);
+  });
+});
+
+describe("charge", () => {
+  /** Runs to the first charge's strip and puts the hero where `place` says, relative to the boss. */
+  function charge(place: (boss: { x: number; y: number }, aim: number) => { x: number; y: number }): { sim: Sim; start: number; windup: number } {
+    const sim = new Sim("goblinKing", 100, OPEN, TANK, 7);
+    let found: { aim: number; delay: number; at: number } | null = null;
+    for (let i = 0; i < 60_000 / DT && !found; i++) {
+      for (const e of sim.run(DT)) if (e.type === "hazard" && e.hazard.shape === "line") found = { aim: e.hazard.angle, delay: e.hazard.delayMs, at: sim.t };
+    }
+    expect(found).not.toBeNull();
+    Object.assign(sim.battle.hero, place(sim.enemy, found!.aim));
+    return { sim, start: found!.at, windup: found!.delay };
+  }
+
+  it("hurts a hero on the strip once, as the dash reaches him, and not while the boss stands still", () => {
+    const { sim, start, windup } = charge((b, aim) => ({ x: b.x + Math.cos(aim) * 60, y: b.y + Math.sin(aim) * 60 }));
+    sim.run(700 + windup);
+    const hurts = sim.log.filter(({ e, t }) => e.type === "hurt" && t >= start);
+    expect(hurts).toHaveLength(1);
+    expect(hurts[0]!.t).toBeGreaterThan(start + windup);
+  });
+
+  it("never hurts a hero beside the strip", () => {
+    const { sim, windup } = charge((b, aim) => ({ x: b.x + Math.cos(aim + Math.PI / 2) * 40, y: b.y + Math.sin(aim + Math.PI / 2) * 40 }));
+    const before = sim.log.filter(({ e }) => e.type === "hurt").length;
+    sim.run(700 + windup);
+    expect(sim.log.filter(({ e }) => e.type === "hurt")).toHaveLength(before);
+  });
+});
+
+describe("boss details", () => {
+  it("does not slow a boss between phases", () => {
+    const frost: HeroStats = { ...TANK, skill: "frostNova", slowMs: 1500, slowMul: 0.5, skillRadius: 400 };
+    const sim = new Sim("goblinKing", 100, OPEN, frost, 7);
+    sim.enemy.hp = Math.floor(BALANCE.enemies.goblinKing.maxHp * 0.6);
+    sim.run(DT);
+    sim.run(DT, act({ skill: true }));
+    expect(sim.enemy.slowMul).toBe(1);
+    expect(sim.enemy.slowUntil).toBeLessThan(0);
+  });
+
+  it("lets orbs appear well clear of the Lord's body", () => {
+    const sim = new Sim("monsterLord", 100, OPEN, TANK, 7);
+    let orbs = 0;
+    for (let i = 0; i < 60_000 / DT; i++) {
+      for (const e of sim.run(DT)) {
+        if (e.type !== "shoot" || e.projectile.model !== "orb") continue;
+        orbs++;
+        expect(Math.hypot(e.projectile.x - sim.enemy.x, e.projectile.y - sim.enemy.y)).toBeGreaterThanOrEqual(COMBAT.ringStartPx - 1);
+      }
+    }
+    expect(orbs).toBeGreaterThan(0);
   });
 });
 

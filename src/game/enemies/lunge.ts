@@ -37,6 +37,11 @@ export const lunge: Brain = (ctx, s) => {
     const dir = toward(ctx);
     return { state: timerMs > 0 ? { ...s, timerMs } : to(s, "chase", 0), out: { move: { x: -dir.x, y: -dir.y }, speedMul: 1 } };
   }
-  if (dist <= reach + dashPx) return { state: to(s, "windup", def.windupMs), out: { move: null, speedMul: 1 } };
-  return { state: s, out: { move: ctx.chase(), speedMul: 1 } };
+  const path = ctx.chase();
+  const dir = toward(ctx);
+  // The windup starts only with a clear line: the path runs straight at the hero only when nothing stands between.
+  if (dist <= reach + dashPx && path.x * dir.x + path.y * dir.y > 0.999) {
+    return { state: to(s, "windup", def.windupMs), out: { move: null, speedMul: 1 } };
+  }
+  return { state: s, out: { move: path, speedMul: 1 } };
 };

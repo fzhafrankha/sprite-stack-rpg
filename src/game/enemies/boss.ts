@@ -1,4 +1,5 @@
 import { BOSSES, COMBAT } from "../../config/enemies";
+import { BODY_SIZE } from "../../config/feel";
 import type { Vec } from "../../types/shared";
 import type { Enemy } from "../battle";
 import { stand, toward } from "./common";
@@ -15,6 +16,8 @@ interface Memory {
   last: AttackId | null;
   /** Angle taken when the attack began. */
   aim: number;
+  /** The charge in progress has already hit. */
+  struck: boolean;
 }
 
 const memories = new WeakMap<Enemy, Memory>();
@@ -22,7 +25,7 @@ const MELEE: readonly AttackId[] = ["slam", "cleave"];
 
 function memory(boss: Enemy): Memory {
   let m = memories.get(boss);
-  if (!m) memories.set(boss, (m = { phase: 0, attack: null, last: null, aim: 0 }));
+  if (!m) memories.set(boss, (m = { phase: 0, attack: null, last: null, aim: 0, struck: false }));
   return m;
 }
 
@@ -57,6 +60,8 @@ function hazardsOf(kind: AttackId, a: AttackDef, from: Vec, hero: Vec, aim: numb
     case "cleave":
       return [circle(from.x, from.y, a.radius, windupMs, a.damage)];
     case "charge":
+      // Only the strip: the damage comes with the boss, when the dash reaches the hero.
+      return [{ shape: "line", x: from.x, y: from.y, radius: a.radius, angle: aim, length: a.length, delayMs: windupMs, damage: 0 }];
     case "shockLine":
       return [{ shape: "line", x: from.x, y: from.y, radius: a.radius, angle: aim, length: a.length, delayMs: windupMs, damage: a.damage }];
     case "fireField":
@@ -103,7 +108,15 @@ export const boss: Brain = (ctx, s) => {
     case "act": {
       // Only the charge has an act: it runs along the line it warned about.
       if (!attack) return rest();
-      const dash = { move: { x: Math.cos(mem.aim), y: Math.sin(mem.aim) }, speedMul: attack.speed / def.speed };
+      // Once per charge, when the boss's body meets the hero's.
+      const reach = def.bodyPx / 2 + BODY_SIZE / 2;
+      const hit = !mem.struck && dist <= reach;
+      mem.struck ||= hit;
+      const dash = {
+        move: { x: Math.cos(mem.aim), y: Math.sin(mem.aim) },
+        speedMul: attack.speed / def.speed,
+        ...(hit && { strike: { reach, damage: attack.damage } }),
+      };
       return countdown > 0 ? { state: { ...s, timerMs: countdown }, out: dash } : { ...rest(), out: dash };
     }
 
@@ -116,6 +129,7 @@ export const boss: Brain = (ctx, s) => {
       const windupMs = a.windupMs * phase.windupMul;
       const first = toward(ctx);
       mem.aim = Math.atan2(first.y, first.x);
+      mem.struck = false;
       const hazard = hazardsOf(picked, a, self, hero, mem.aim, windupMs, rng);
       return stand({ ...s, phase: "windup", timerMs: windupMs }, hazard.length > 0 ? { hazard } : {});
     }
@@ -151,11 +165,12 @@ export const boss: Brain = (ctx, s) => {
           speed: a.speed,
           damage: a.damage,
           model: ring ? ("orb" as const) : ("rock" as const),
+          ...(ring && { startPx: COMBAT.ringStartPx }),
         }));
         return rest({ shoot });
       }
       case "summon":
-        return rest({ summon: { kind: "grunt", count: Math.min(a.count, a.maxAlive - adds) } });
+        return rest({ summon: { kind: a.kind!, count: Math.min(a.count, a.maxAlive - adds) } });
       default:
         return rest();
     }

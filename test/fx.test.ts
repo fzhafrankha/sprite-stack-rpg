@@ -5,6 +5,7 @@ import * as spin from "pixelfx/fx/melee/spin-slash";
 import * as hit from "pixelfx/fx/impacts/hit-spark";
 import * as poof from "pixelfx/fx/spawn/poof";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetMaster } from "../src/audio/master";
 import { Sfx } from "../src/audio/sfx";
 import { FEEL } from "../src/config/feel";
 import { bolt, dirt } from "../src/fx/graveFx";
@@ -331,7 +332,11 @@ describe("DamageNumbers", () => {
 });
 
 describe("Sfx", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    // The mix is shared by the whole game: every test opens its own.
+    resetMaster();
+  });
 
   function stubAudio(): { contexts: number; oscillators: number; resumes: number } {
     const calls = { contexts: 0, oscillators: 0, resumes: 0 };
@@ -356,6 +361,9 @@ describe("Sfx", () => {
         }
         createGain(): unknown {
           return { gain: param, connect: (n: unknown) => n };
+        }
+        createDynamicsCompressor(): unknown {
+          return { threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect: (n: unknown) => n };
         }
       },
     );

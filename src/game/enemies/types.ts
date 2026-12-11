@@ -35,7 +35,7 @@ export interface BrainOut {
   /** Melee, checked at once against the hero's distance. */
   strike?: { reach: number; damage: number };
   /** Every shot of one cast, released in the same step. */
-  shoot?: { angle: number; speed: number; damage: number; model: ModelName }[];
+  shoot?: { angle: number; speed: number; damage: number; model: ModelName; /** Distance from the shooter at which the shot appears; at least muzzlePx. */ startPx?: number }[];
   /** Damage lands after delayMs if the hero is inside. All the areas of one cast are raised in the same step. */
   hazard?: {
     shape: "circle" | "line";
@@ -68,6 +68,8 @@ export interface AttackDef {
   speed: number;
   /** Most of its kind alive at once: adds for summon, fire circles for fireField. */
   maxAlive: number;
+  /** Summon only: who is called. */
+  kind?: EnemyId;
 }
 
 export interface BossPhase {
