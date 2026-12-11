@@ -56,9 +56,19 @@ describe("placeFx", () => {
   });
 });
 
-function fakeScene(): { scene: Phaser.Scene; textures: Set<string>; depths: number[] } {
+interface Fake {
+  scene: Phaser.Scene;
+  textures: Set<string>;
+  depths: number[];
+  counts: { uploads: number; destroys: number };
+  shutdown: () => void;
+}
+
+function fakeScene(): Fake {
   const textures = new Set<string>();
   const depths: number[] = [];
+  const counts = { uploads: 0, destroys: 0 };
+  const listeners = new Map<string, () => void>();
   const scene = {
     textures: {
       createCanvas: (key: string, w: number, h: number) => {
@@ -66,7 +76,9 @@ function fakeScene(): { scene: Phaser.Scene; textures: Set<string>; depths: numb
         return {
           context: {
             createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }),
-            putImageData: () => {},
+            putImageData: () => {
+              counts.uploads++;
+            },
           },
           refresh: () => {},
         };
@@ -81,35 +93,77 @@ function fakeScene(): { scene: Phaser.Scene; textures: Set<string>; depths: numb
             depths.push(depth);
             return image;
           },
-          destroy: () => {},
+          destroy: () => {
+            counts.destroys++;
+          },
         };
         return image;
       },
     },
-    events: { once: () => {} },
+    events: { once: (event: string, listener: () => void) => listeners.set(event, listener) },
   };
-  return { scene: scene as unknown as Phaser.Scene, textures, depths };
+  const shutdown = (): void => listeners.get("shutdown")?.();
+  return { scene: scene as unknown as Phaser.Scene, textures, depths, counts, shutdown };
 }
 
 describe("FxManager", () => {
-  it("sorts by y, clamps long frames and frees the texture when the effect ends", () => {
-    const { scene, textures, depths } = fakeScene();
-    const fx = new FxManager(scene);
-    fx.play("poof", 100, 120);
-    expect(depths).toEqual([120]);
-    fx.update(10_000);
-    expect(textures.size).toBe(1);
-    for (let i = 0; i < 60; i++) fx.update(1000 / 30);
-    expect(textures.size).toBe(0);
+  const mods = { slash, spin, hit, poof };
+
+  it.each(Object.keys(mods) as FxName[])("splits %s around the character only if it draws behind", (name) => {
+    const fx = createFx(mods[name], { x: 0, y: 0 });
+    const frame = createFrame(600, 600, -300, -300);
+    let drawsBehind = false;
+    while (!fx.done()) {
+      fx.draw(clearFrame(frame), "back");
+      drawsBehind ||= frame.color.some((c) => c !== 0) || frame.light.some((c) => c !== 0);
+      fx.update(1 / 30);
+    }
+    const { scene, depths } = fakeScene();
+    new FxManager(scene).play(name, 100, 120);
+    expect(depths).toEqual(drawsBehind ? [119.5, 120.5] : [120]);
   });
 
-  it("never holds more than MAX_FX textures and clear() frees them all", () => {
-    const { scene, textures } = fakeScene();
+  it("clamps long frames and frees both layers when the effect ends", () => {
+    const { scene, textures, counts } = fakeScene();
     const fx = new FxManager(scene);
-    for (let i = 0; i < MAX_FX + 3; i++) fx.play("hit", i, i);
-    expect(textures.size).toBe(MAX_FX);
+    fx.play("poof", 100, 120);
+    fx.update(10_000);
+    expect(textures.size).toBe(2);
+    for (let i = 0; i < 60; i++) fx.update(1000 / 30);
+    expect(textures.size).toBe(0);
+    expect(counts.destroys).toBe(2);
+  });
+
+  it("uploads at the effect's 30 fps, not at the display rate", () => {
+    const { scene, counts } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("hit", 0, 0);
+    expect(counts.uploads).toBe(1);
+    fx.update(1000 / 120);
+    expect(counts.uploads).toBe(1);
+    for (let i = 1; i < 24; i++) fx.update(1000 / 120);
+    expect(counts.uploads).toBe(7);
+  });
+
+  it("never holds more than MAX_FX effects and clear() frees them all", () => {
+    const { scene, textures, counts } = fakeScene();
+    const fx = new FxManager(scene);
+    for (let i = 0; i < MAX_FX + 3; i++) fx.play("spin", i, i);
+    expect(textures.size).toBe(MAX_FX * 2);
+    expect(counts.destroys).toBe(6);
     fx.clear();
     expect(textures.size).toBe(0);
+    expect(counts.destroys).toBe((MAX_FX + 3) * 2);
+  });
+
+  it("frees everything when the scene shuts down", () => {
+    const { scene, textures, counts, shutdown } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("spin", 0, 0);
+    fx.play("slash", 0, 0);
+    shutdown();
+    expect(textures.size).toBe(0);
+    expect(counts.destroys).toBe(3);
   });
 });
 

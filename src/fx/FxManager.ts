@@ -9,13 +9,19 @@ import { admit, MAX_FX } from "./pool";
 
 export type FxName = "slash" | "spin" | "hit" | "poof";
 
-/** lift: height above the feet of the point the effect turns around when it is aimed. */
-const EFFECTS: Record<FxName, { mod: FxModule; lift: number }> = {
-  slash: { mod: swordSlash, lift: 26 },
-  spin: { mod: spinSlash, lift: 17 },
-  hit: { mod: hitSpark, lift: 20 },
-  poof: { mod: poof, lift: 17 },
+/**
+ * lift: height above the feet of the point the effect turns around when it is aimed.
+ * behind: the effect has a back layer that must be drawn behind the character.
+ */
+const EFFECTS: Record<FxName, { mod: FxModule; lift: number; behind: boolean }> = {
+  slash: { mod: swordSlash, lift: 26, behind: false },
+  spin: { mod: spinSlash, lift: 17, behind: true },
+  hit: { mod: hitSpark, lift: 20, behind: false },
+  poof: { mod: poof, lift: 17, behind: true },
 };
+
+/** Depth offset that puts the two layers on either side of a character standing at the same y. */
+const LAYER_OFFSET = 0.5;
 
 export interface Placement {
   /** Effect origin, painter angle and mirroring, relative to the feet position given to play(). */
@@ -58,13 +64,22 @@ export function placeFx(name: FxName, aim: number): Placement {
   return { tx, ty, angle, flip, left, top, w, h };
 }
 
-interface LiveFx {
+interface Layer {
+  /** Undefined draws back and front together. */
+  side: "back" | "front" | undefined;
   key: string;
-  fx: Fx;
-  frame: Frame;
   pixels: ImageData;
   texture: Phaser.Textures.CanvasTexture;
   image: Phaser.GameObjects.Image;
+}
+
+interface LiveFx {
+  fx: Fx;
+  frame: Frame;
+  layers: Layer[];
+  /** Seconds between redraws, and seconds gathered since the last one. */
+  step: number;
+  pending: number;
 }
 
 // Texture keys are global to the game, so the counter is shared by every manager.
@@ -79,21 +94,33 @@ export class FxManager {
 
   /** (x, y) is the point on the ground; angle aims the effect, 0 being to the right. */
   play(name: FxName, x: number, y: number, angle = 0): void {
+    const { mod, behind } = EFFECTS[name];
     const place = placeFx(name, angle);
-    const key = `fx-${nextId++}`;
-    const texture = this.scene.textures.createCanvas(key, place.w, place.h);
-    if (!texture) return;
+    const passes: [Layer["side"], number][] = behind
+      ? [
+          ["back", y - LAYER_OFFSET],
+          ["front", y + LAYER_OFFSET],
+        ]
+      : [[undefined, y]];
 
-    const entry: LiveFx = {
-      key,
-      fx: createFx(EFFECTS[name].mod, { x: place.tx, y: place.ty, angle: place.angle, flip: place.flip }),
-      frame: createFrame(place.w, place.h, place.left, place.top),
-      pixels: texture.context.createImageData(place.w, place.h),
-      texture,
-      image: this.scene.add
+    const layers: Layer[] = [];
+    for (const [side, depth] of passes) {
+      const key = `fx-${nextId++}`;
+      const texture = this.scene.textures.createCanvas(key, place.w, place.h);
+      if (!texture) continue;
+      const image = this.scene.add
         .image(Math.round(x) + place.left, Math.round(y) + place.top, key)
         .setOrigin(0, 0)
-        .setDepth(y),
+        .setDepth(depth);
+      layers.push({ side, key, texture, image, pixels: texture.context.createImageData(place.w, place.h) });
+    }
+
+    const entry: LiveFx = {
+      fx: createFx(mod, { x: place.tx, y: place.ty, angle: place.angle, flip: place.flip }),
+      frame: createFrame(place.w, place.h, place.left, place.top),
+      layers,
+      step: 1 / mod.meta.fps,
+      pending: 0,
     };
     this.render(entry);
 
@@ -109,9 +136,13 @@ export class FxManager {
       if (entry.fx.done()) {
         this.live.splice(i, 1);
         this.dispose(entry);
-      } else {
-        this.render(entry);
+        continue;
       }
+      entry.pending += dt;
+      // The tolerance keeps rounding in the sum from costing a whole display frame.
+      if (entry.pending < entry.step - 1e-9) continue;
+      entry.pending = Math.max(0, entry.pending - entry.step);
+      this.render(entry);
     }
   }
 
@@ -119,15 +150,19 @@ export class FxManager {
     for (const entry of this.live.splice(0)) this.dispose(entry);
   }
 
-  private render({ fx, frame, pixels, texture }: LiveFx): void {
-    fx.draw(clearFrame(frame));
-    composite(frame, pixels.data, null);
-    texture.context.putImageData(pixels, 0, 0);
-    texture.refresh();
+  private render({ fx, frame, layers }: LiveFx): void {
+    for (const { side, pixels, texture } of layers) {
+      fx.draw(clearFrame(frame), side);
+      composite(frame, pixels.data, null);
+      texture.context.putImageData(pixels, 0, 0);
+      texture.refresh();
+    }
   }
 
-  private dispose({ image, key }: LiveFx): void {
-    image.destroy();
-    this.scene.textures.remove(key);
+  private dispose({ layers }: LiveFx): void {
+    for (const { image, key } of layers) {
+      image.destroy();
+      this.scene.textures.remove(key);
+    }
   }
 }

@@ -15,6 +15,7 @@ declare module "pixelfx" {
     origin: [number, number];
     duration: number;
     loop: boolean;
+    fps: number;
   }
 
   /** The namespace of one effect module, as imported from "pixelfx/fx/...". */
