@@ -20,7 +20,6 @@ export const FEEL = {
   dashAlpha: 0.55,
   shakeMs: 120,
   shakeIntensity: 0.008,
-  flashMs: 120,
   /** Solid white silhouette on whoever was hit. */
   hitFlashMs: 90,
   /** The single hop of a hit sprite. */
@@ -30,6 +29,9 @@ export const FEEL = {
   numberMs: 600,
   numberRisePx: 10,
   numberLift: 26,
+  /** A number shown within this time and distance of another is drawn that distance higher. */
+  numberStackMs: 150,
+  numberStackPx: 11,
   /** Enemy health bar: size and height above the feet. */
   barW: 14,
   barH: 2,

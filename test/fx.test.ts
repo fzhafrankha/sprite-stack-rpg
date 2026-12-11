@@ -6,6 +6,8 @@ import * as hit from "pixelfx/fx/impacts/hit-spark";
 import * as poof from "pixelfx/fx/spawn/poof";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sfx } from "../src/audio/sfx";
+import { FEEL } from "../src/config/feel";
+import { DamageNumbers } from "../src/fx/hitFeedback";
 import { FxManager, placeFx, type FxName } from "../src/fx/FxManager";
 import { admit, MAX_FX } from "../src/fx/pool";
 
@@ -164,6 +166,66 @@ describe("FxManager", () => {
     shutdown();
     expect(textures.size).toBe(0);
     expect(counts.destroys).toBe(3);
+  });
+});
+
+describe("DamageNumbers", () => {
+  function setup(): { numbers: DamageNumbers; ys: number[]; counts: { colors: number } } {
+    const ys: number[] = [];
+    const counts = { colors: 0 };
+    const add = {
+      text: () => {
+        const style = { color: "#fff" };
+        const text = {
+          style,
+          setOrigin: () => text,
+          setDepth: () => text,
+          setVisible: () => text,
+          setText: () => text,
+          setAlpha: () => text,
+          setY: () => text,
+          setColor: (color: string) => {
+            counts.colors++;
+            style.color = color;
+            return text;
+          },
+          setPosition: (_x: number, y: number) => {
+            ys.push(y);
+            return text;
+          },
+        };
+        return text;
+      },
+    };
+    return { numbers: new DamageNumbers({ add } as unknown as Phaser.Scene), ys, counts };
+  }
+
+  it("changes the colour only when it differs", () => {
+    const { numbers, counts } = setup();
+    // More shows than the pool holds, so texts are reused.
+    for (let i = 0; i < 30; i++) numbers.show(1, i * 100, 0, "#111");
+    expect(counts.colors).toBe(12);
+    for (let i = 0; i < 12; i++) numbers.show(1, i * 100, 0, "#222");
+    expect(counts.colors).toBe(24);
+  });
+
+  it("stacks numbers that appear at the same spot", () => {
+    const { numbers, ys } = setup();
+    numbers.show(35, 100, 100, "#111");
+    numbers.show(20, 100, 100, "#111");
+    numbers.show(10, 102, 99, "#111");
+    const base = 100 - FEEL.numberLift;
+    expect(ys).toEqual([base, base - FEEL.numberStackPx, 99 - FEEL.numberLift - 2 * FEEL.numberStackPx]);
+  });
+
+  it("does not move a number for one elsewhere or long gone", () => {
+    const { numbers, ys } = setup();
+    numbers.show(1, 100, 100, "#111");
+    numbers.show(1, 100 + FEEL.numberStackPx, 100, "#111");
+    numbers.update(FEEL.numberStackMs);
+    ys.length = 0;
+    numbers.show(1, 100, 100, "#111");
+    expect(ys).toEqual([100 - FEEL.numberLift]);
   });
 });
 

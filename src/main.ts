@@ -48,6 +48,8 @@ new Phaser.Game({
   loader: { imageLoadType: "HTMLImageElement", crossOrigin: "anonymous" },
   backgroundColor: "#1a1c2c",
   physics: { default: "arcade" },
+  // Sounds are synthesised in src/audio, so Phaser's own manager would only open a second AudioContext.
+  audio: { noAudio: true },
   scene: [BootScene, level],
   scale: {
     mode: Phaser.Scale.FIT,

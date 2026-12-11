@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BALANCE } from "../src/config/balance";
 import { DEFAULT_SAVE, loadSave, writeSave, nextSetting } from "../src/save/save";
 import type { SaveData } from "../src/types/shared";
 
@@ -12,6 +13,10 @@ describe("save", () => {
   it("keeps valid fields of a partial save", () => {
     const d = loadSave(stored('{"version":1,"coins":70,"potions":-5}'));
     expect([d.coins, d.potions]).toEqual([70, DEFAULT_SAVE.potions]);
+  });
+
+  it("starts a new save with the configured potions", () => {
+    expect(DEFAULT_SAVE.potions).toBe(BALANCE.potion.start);
   });
 
   it("caps potions at the carry limit", () => {

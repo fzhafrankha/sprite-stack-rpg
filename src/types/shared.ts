@@ -33,7 +33,7 @@ export interface EnemyDef {
 export interface Balance {
   heroes: Record<HeroId, HeroDef>;
   enemies: Record<EnemyId, EnemyDef>;
-  potion: { heal: number; maxCarry: number };
+  potion: { heal: number; maxCarry: number; start: number };
 }
 
 export type ControlsMode = "auto" | "always" | "never";

@@ -140,7 +140,8 @@ describe("Battle waves", () => {
     const first = kill();
     expect(types(first)).toEqual(["spin", "hit", "kill", "spawn", "spawn"]);
     expect(first[2]).toMatchObject({ coins: grunt.coins });
-    run(b, knight.skillCooldownMs);
+    // Strikes on the way stop the clock, so wait for the cooldown itself.
+    while (b.skillReadyIn() > 0 || b.hitStopped) b.step(20, idle);
     // Out of reach again so the strikes during the cooldown cannot matter.
     b.hero.hp = knight.maxHp;
     expect(types(kill())).toEqual(["spin", "hit", "kill", "hit", "kill", "won"]);

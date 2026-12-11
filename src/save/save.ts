@@ -7,7 +7,7 @@ const CONTROLS: readonly ControlsMode[] = ["auto", "always", "never"];
 export const DEFAULT_SAVE: SaveData = {
   version: 1,
   coins: 0,
-  potions: 1,
+  potions: BALANCE.potion.start,
   settings: { controls: "auto", muted: false, shake: true, flash: true },
 };
 

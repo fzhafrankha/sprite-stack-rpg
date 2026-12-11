@@ -23,7 +23,7 @@ export interface Unit extends Vec {
   vy: number;
   /** Radians, 0 = right. */
   facing: number;
-  /** Battle time of the latest hit taken; drives freeze, knockback and the white chunk. */
+  /** Battle time of the latest hit taken; drives knockback and the white chunk. */
   hitAt: number;
   /** Unit direction of the latest knockback. */
   knock: Vec;
@@ -65,6 +65,8 @@ export class Battle {
   phase: Phase = "playing";
   /** Milliseconds actually played; it stands still while nobody calls step(). */
   private now = 0;
+  private endedAt = Infinity;
+  private stopLeft = 0;
   private dashUntil = 0;
   private dashAngle = 0;
   private nextId = 0;
@@ -96,9 +98,14 @@ export class Battle {
     return this.skillCooldown.remaining(this.now);
   }
 
-  /** A hit actor can neither move nor act. */
-  frozen(unit: Unit): boolean {
-    return this.sinceHit(unit) < HIT.freezeMs;
+  /** Milliseconds of play since the win or death; negative while the fight is on. */
+  sinceEnd(): number {
+    return this.now - this.endedAt;
+  }
+
+  /** The pause on impact: step() only counts it down, and the caller holds bodies and visuals. */
+  get hitStopped(): boolean {
+    return this.stopLeft > 0;
   }
 
   /** Milliseconds of play since the latest hit; Infinity if never hit. */
@@ -114,6 +121,11 @@ export class Battle {
   }
 
   step(dtMs: number, intent: Intent): BattleEvent[] {
+    // Every timer reads the clock, so holding it holds them all.
+    if (this.hitStopped) {
+      this.stopLeft -= dtMs;
+      return [];
+    }
     // The clock runs on after the end so the last white chunk still goes away.
     this.now += dtMs;
     if (this.phase !== "playing") return [];
@@ -132,7 +144,6 @@ export class Battle {
 
   private stepHero(intent: Intent, events: BattleEvent[]): void {
     const { hero, def } = this;
-    if (this.frozen(hero)) return;
     const moving = intent.move.x !== 0 || intent.move.y !== 0;
     if (moving) hero.facing = Math.atan2(intent.move.y, intent.move.x);
 
@@ -185,6 +196,7 @@ export class Battle {
     target.chunkHp = this.chunk(target);
     target.hp = hp;
     target.hitAt = this.now;
+    this.stopLeft = HIT.stopMs;
     const dx = target.x - attacker.x;
     const dy = target.y - attacker.y;
     // Standing on the same spot there is no "away", so push where the attacker is looking.
@@ -193,12 +205,12 @@ export class Battle {
     return lost;
   }
 
-  /** A frozen unit only slides: knockbackPx over knockbackMs, whatever the frame length. */
+  /** Pushes a hit unit knockbackPx over knockbackMs, whatever the frame length. */
   private knockBack(unit: Unit, dtMs: number): void {
-    if (!this.frozen(unit)) return;
     const left = unit.hitAt + HIT.knockbackMs - this.now;
+    if (left <= 0) return;
     // The velocity lasts one frame, so the last frame gets only the share that is left.
-    const share = left > 0 ? Math.min(1, left / dtMs) : 0;
+    const share = Math.min(1, left / dtMs);
     const speed = (HIT.knockbackPx / HIT.knockbackMs) * 1000 * share;
     unit.vx = unit.knock.x * speed;
     unit.vy = unit.knock.y * speed;
@@ -207,8 +219,6 @@ export class Battle {
   private stepEnemies(dtMs: number, events: BattleEvent[]): void {
     const { hero } = this;
     for (const enemy of this.enemies) {
-      // Not stepping the AI keeps its timer where the hit found it.
-      if (this.frozen(enemy)) continue;
       const def = this.enemyDef(enemy);
       const dist = Math.hypot(hero.x - enemy.x, hero.y - enemy.y);
       const { state, strike, move } = stepEnemy(enemy.ai, dist, def, dtMs);
@@ -247,6 +257,7 @@ export class Battle {
 
   private end(phase: "won" | "dead", events: BattleEvent[]): void {
     this.phase = phase;
+    this.endedAt = this.now;
     for (const unit of [this.hero, ...this.enemies]) unit.vx = unit.vy = 0;
     events.push({ type: phase });
   }

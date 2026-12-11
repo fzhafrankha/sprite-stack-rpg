@@ -29,5 +29,5 @@ export const BALANCE: Balance = validateBalance({
       coins: 5,
     },
   },
-  potion: { heal: 40, maxCarry: 3 },
+  potion: { heal: 40, maxCarry: 3, start: 1 },
 });

@@ -13,6 +13,14 @@ describe("validateBalance", () => {
     expect(() => validateBalance(bad)).toThrow(/enemies\.grunt\.maxHp/);
   });
 
+  it("rejects a bad starting potion count", () => {
+    const bad = structuredClone(BALANCE);
+    bad.potion.start = -1;
+    expect(() => validateBalance(bad)).toThrow(/potion\.start/);
+    bad.potion.start = bad.potion.maxCarry + 1;
+    expect(() => validateBalance(bad)).toThrow(/potion\.start/);
+  });
+
   it("names a missing section", () => {
     expect(() => validateBalance({ ...BALANCE, potion: undefined })).toThrow(/potion/);
   });

@@ -4,6 +4,7 @@ body,
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #000;
 }
 
@@ -155,6 +156,7 @@ body {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
     env(safe-area-inset-left, 0px);
   overflow-y: auto;
+  overscroll-behavior: none;
   /* The body blocks panning; a short screen still has to scroll the menu. */
   touch-action: pan-y;
   pointer-events: auto;

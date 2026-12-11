@@ -26,9 +26,9 @@ const ENEMY_FIELDS: Record<keyof EnemyDef, true> = {
   cooldownMs: true,
   coins: true,
 };
-const POTION_FIELDS: Record<keyof Balance["potion"], true> = { heal: true, maxCarry: true };
+const POTION_FIELDS: Record<keyof Balance["potion"], true> = { heal: true, maxCarry: true, start: true };
 const HIT_FIELDS: Record<keyof HitDef, true> = {
-  freezeMs: true,
+  stopMs: true,
   knockbackPx: true,
   knockbackMs: true,
   chunkMs: true,
@@ -62,14 +62,17 @@ export function validateBalance(b: unknown): Balance {
   table(root.heroes, HERO_IDS, HERO_FIELDS, "heroes");
   table(root.enemies, ENEMY_IDS, ENEMY_FIELDS, "enemies");
   numbers(root.potion, POTION_FIELDS, "potion");
+  const { potion } = b as Balance;
+  if (potion.start > potion.maxCarry) {
+    throw new Error(`Invalid balance: potion.start must be at most maxCarry, got ${potion.start}`);
+  }
   return b as Balance;
 }
 
 export function validateHit(h: unknown): HitDef {
   numbers(h, HIT_FIELDS, "hit");
   const hit = h as HitDef;
-  if (hit.knockbackMs === 0 || hit.knockbackMs > hit.freezeMs) {
-    throw new Error(`Invalid balance: hit.knockbackMs must be above 0 and at most freezeMs, got ${hit.knockbackMs}`);
-  }
+  // The push speed divides by it.
+  if (hit.knockbackMs === 0) throw new Error("Invalid balance: hit.knockbackMs must be above 0");
   return hit;
 }

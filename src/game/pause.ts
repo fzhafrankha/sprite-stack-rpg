@@ -16,3 +16,17 @@ export function nextMenu(
   if (f.hidden || f.portrait) return true;
   return f.pressed ? !open : open;
 }
+
+/** What covers the game. The end screens wait delayMs, so the last damage number is seen. */
+export function screenFor(f: {
+  portrait: boolean;
+  menu: boolean;
+  phase: Phase;
+  sinceEndMs: number;
+  delayMs: number;
+}): "none" | "pause" | "win" | "dead" | "rotate" {
+  if (f.portrait) return "rotate";
+  if (f.menu) return "pause";
+  if (f.phase === "playing" || f.sinceEndMs < f.delayMs) return "none";
+  return f.phase === "won" ? "win" : "dead";
+}

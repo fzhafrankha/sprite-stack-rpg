@@ -9,6 +9,9 @@ const MAX_NUMBERS = 12;
 
 interface Floating {
   text: Phaser.GameObjects.Text;
+  /** Where its target stood, before any stacking. */
+  x: number;
+  y: number;
   fromY: number;
   leftMs: number;
 }
@@ -26,6 +29,8 @@ export class DamageNumbers {
         .setOrigin(0.5, 1)
         .setDepth(OVERLAY_DEPTH + 1)
         .setVisible(false),
+      x: 0,
+      y: 0,
       fromY: 0,
       leftMs: 0,
     }));
@@ -35,11 +40,21 @@ export class DamageNumbers {
   show(amount: number, x: number, y: number, color: string): void {
     const item = this.pool[this.next]!;
     this.next = (this.next + 1) % this.pool.length;
-    item.fromY = y - FEEL.numberLift;
+    const crowd = this.pool.filter(
+      (other) =>
+        other !== item &&
+        other.leftMs > FEEL.numberMs - FEEL.numberStackMs &&
+        Math.abs(other.x - x) < FEEL.numberStackPx &&
+        Math.abs(other.y - y) < FEEL.numberStackPx,
+    ).length;
+    item.x = x;
+    item.y = y;
+    item.fromY = y - FEEL.numberLift - crowd * FEEL.numberStackPx;
     item.leftMs = FEEL.numberMs;
+    // setColor redraws the text, as setText does, so only on a change.
+    if (item.text.style.color !== color) item.text.setColor(color);
     item.text
       .setText(String(amount))
-      .setColor(color)
       .setPosition(Math.round(x), Math.round(item.fromY))
       .setAlpha(1)
       .setVisible(true);

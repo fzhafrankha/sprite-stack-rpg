@@ -2,13 +2,14 @@ import Phaser from "phaser";
 import type { Sfx } from "../audio/sfx";
 import { BALANCE } from "../config/balance";
 import { BODY_SIZE, FEEL } from "../config/feel";
+import { HIT } from "../config/hit";
 import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
 import { hopHeight } from "../game/hop";
 import { parseLevel, TILE_SIZE } from "../game/level";
-import { isPaused, nextMenu } from "../game/pause";
+import { isPaused, nextMenu, screenFor } from "../game/pause";
 import { clampDelta } from "../game/time";
 import type { InputState } from "../input/InputState";
 import { nextSetting } from "../save/save";
@@ -36,7 +37,6 @@ interface EnemyView extends View {
 }
 
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
-const HURT_COLOR = [150, 30, 30] as const;
 const DEALT_NUMBER = "#ffcd75";
 const TAKEN_NUMBER = "#ff5a4f";
 
@@ -49,7 +49,7 @@ export class LevelScene extends Phaser.Scene {
   private hero!: View;
   private sword!: Phaser.GameObjects.Image;
   private enemies = new Map<number, EnemyView>();
-  /** Killed enemies still showing their white flash; no body, no rules. */
+  /** Killed enemies still pictured through the hit stop and white flash; no body, no rules. */
   private dying: Pick<EnemyView, "enemy" | "image">[] = [];
   private enemyBodies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
@@ -142,6 +142,7 @@ export class LevelScene extends Phaser.Scene {
   getState(): object | null {
     const battle = this.battle;
     if (!battle) return null;
+    // This shape (selfId, players, ground y reported as z) is the external playtest contract.
     return {
       phase: this.paused ? "paused" : battle.phase,
       selfId: "p1",
@@ -159,6 +160,7 @@ export class LevelScene extends Phaser.Scene {
     Object.assign(target, { x: battle.hero.x + 20, y: battle.hero.y });
     battle.step(16, { ...IDLE, attack: true });
     const wounded = target.hp < fullHp;
+    battle.step(HIT.stopMs, IDLE); // runs out the hit stop
     battle.hero.hp = 0;
     battle.step(16, IDLE);
     battle.step(16, { ...IDLE, potion: true });
@@ -182,14 +184,20 @@ export class LevelScene extends Phaser.Scene {
       if (paused) this.physics.world.pause();
       else this.physics.world.resume();
     }
-    this.app.hud.show(
-      portrait ? "rotate" : this.menuOpen ? "pause" : phase === "won" ? "win" : phase === "dead" ? "dead" : "none",
-    );
+    const sinceEndMs = this.battle!.sinceEnd();
+    this.app.hud.show(screenFor({ portrait, menu: this.menuOpen, phase, sinceEndMs, delayMs: FEEL.numberMs }));
   }
 
   private advance(dt: number): void {
     const battle = this.battle!;
     const { controls } = this.app;
+    // Nothing is read or consumed, so a press made now still counts, and every visual holds.
+    if (battle.hitStopped) {
+      battle.step(dt, IDLE);
+      // The velocities of the hit step move the bodies once the stop is over.
+      if (!battle.hitStopped) this.writeBodies();
+      return;
+    }
     this.readBody(this.hero, battle.hero);
     for (const view of this.enemies.values()) this.readBody(view, view.enemy);
 
@@ -201,14 +209,12 @@ export class LevelScene extends Phaser.Scene {
       dash: controls.consume("dash"),
       potion: controls.consume("potion"),
     });
-    // A frozen hero holds the sword where the hit caught it.
-    if (this.swing && !battle.frozen(battle.hero) && (this.swing.leftMs -= dt) <= 0) this.swing = null;
+    if (this.swing && (this.swing.leftMs -= dt) <= 0) this.swing = null;
     for (const event of events) this.apply(event);
 
-    this.writeBody(this.hero, battle.hero);
-    for (const view of this.enemies.values()) this.writeBody(view, view.enemy);
+    this.writeBodies();
     this.dying = this.dying.filter(({ enemy, image }) => {
-      if (this.flashing(enemy)) return true;
+      if (battle.hitStopped || this.flashing(enemy)) return true;
       image.destroy();
       return false;
     });
@@ -245,13 +251,9 @@ export class LevelScene extends Phaser.Scene {
         const view = this.enemies.get(event.enemy.id);
         if (view) {
           view.body.destroy();
-          // The death itself is not delayed: only the picture stays for the length of the flash.
-          if (this.flashing(view.enemy)) {
-            this.paint(view.image, true);
-            this.dying.push(view);
-          } else {
-            view.image.destroy();
-          }
+          // The death itself is not delayed: only the picture stays, through the hit stop and the flash.
+          this.paint(view.image, this.flashing(view.enemy));
+          this.dying.push(view);
         }
         this.enemies.delete(event.enemy.id);
         this.fx.play("poof", event.enemy.x, event.enemy.y);
@@ -264,7 +266,6 @@ export class LevelScene extends Phaser.Scene {
       case "hurt":
         this.numbers.show(event.amount, hero.x, hero.y, TAKEN_NUMBER);
         if (save.settings.shake) this.cameras.main.shake(FEEL.shakeMs, FEEL.shakeIntensity);
-        if (save.settings.flash) this.cameras.main.flash(FEEL.flashMs, ...HURT_COLOR);
         sfx.play("hurt");
         break;
       case "won":
@@ -282,8 +283,8 @@ export class LevelScene extends Phaser.Scene {
     const { x, y } = (this.hero.body.body as Phaser.Physics.Arcade.Body).center;
     const lift = this.lift(hero);
     const white = this.flashing(hero);
-    // A fatal strike still gets its flash.
-    const shown = battle.phase !== "dead" || white;
+    // A fatal strike still gets its hit stop and flash.
+    const shown = battle.phase !== "dead" || battle.hitStopped || white;
     const facing = this.swing?.aim ?? hero.facing;
     this.hero.image
       .setPosition(x, y - lift)
@@ -352,8 +353,14 @@ export class LevelScene extends Phaser.Scene {
     unit.y = center.y;
   }
 
-  private writeBody(view: View, unit: Unit): void {
-    (view.body.body as Phaser.Physics.Arcade.Body).setVelocity(unit.vx, unit.vy);
+  /** Bodies stand still during a hit stop. */
+  private writeBodies(): void {
+    const hold = this.battle!.hitStopped;
+    const write = ({ body }: View, unit: Unit): void => {
+      (body.body as Phaser.Physics.Arcade.Body).setVelocity(hold ? 0 : unit.vx, hold ? 0 : unit.vy);
+    };
+    write(this.hero, this.battle!.hero);
+    for (const view of this.enemies.values()) write(view, view.enemy);
   }
 
   private addModel(name: ModelName, x: number, y: number): Phaser.GameObjects.Image {
