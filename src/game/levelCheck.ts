@@ -5,7 +5,23 @@ import { isWalkableChar, MAIN_ROUTE, parseLevel, SIDE_ROUTE, TILE_SIZE } from ".
 // The design rules R1-R10 of the release plan, as numbers. Balance numbers live in src/config; these are level-design limits.
 const ROUTE_MAX = 220;
 const MAX_FILL = 0.55;
-const MAX_STEPS_FROM_ROUTE = 6;
+const MAX_STEPS_FROM_ROUTE = 5;
+/** The shortest way from P to G, gates open, must be at least this share of the route: no skipping the road over grass. */
+const MIN_DETOUR = 0.95;
+/** Ground this many steps from every route or trail is "deep"; a connected patch of it larger than POCKET_MAX is a dead meadow. */
+const POCKET_DEPTH = 3;
+const POCKET_MAX = 12;
+/** Solid tiles (pillars, rocks, pits) an arena needs inside, not on the outer band of its floor. */
+const MIN_COVER = 4;
+/** Every level needs one arena at least this big (inner tiles). */
+const LARGE_ARENA = { w: 18, h: 10 };
+/** Route tiles between two fights (or between P, a fight and G) at most; with a chest on the way, MAX_BEAT_GAP. */
+const MAX_FIGHT_GAP = 60;
+const MAX_BEAT_GAP = 40;
+/** Route tiles before the first gate, so the player walks a little first. */
+const MIN_LEAD = 12;
+/** A forest level shows a landmark at least this often along the route. */
+const LANDMARK_SPACING = 40;
 const MAX_STACKED = 260;
 const MIN_CHESTS = 1;
 const MAX_CHESTS = 3;
@@ -13,6 +29,7 @@ const GATE_CLEARANCE = 3;
 const CANOPY_CLEARANCE = 3;
 const LANDMARK_RANGE = 3;
 const MIN_SPAWNS = 2;
+const SOLID = "#o~%";
 const INNER = { minW: 8, maxW: 26, minH: 6, maxH: 13 };
 
 const NEIGHBOURS = [
@@ -108,6 +125,8 @@ export function checkLevel(def: LevelDef): string[] {
     ];
   };
   out.push(...reach(() => false));
+  const open = where(isWalkableChar);
+  const fromP = flood([start], () => false);
 
   // Rule 4: closing an arena's gates must cut P from G, over grass as much as over path tiles.
   const required = map.arenas.filter((a) => !a.optional);
@@ -118,10 +137,35 @@ export function checkLevel(def: LevelDef): string[] {
     }
   }
   if (chainOk) {
-    const order = required.map((a) => Math.min(...a.gates.map((g) => chain.findIndex((p) => p.tx === g.tx && p.ty === g.ty))));
-    order.forEach((at, i) => {
-      if (i > 0 && at < order[i - 1]!) out.push(`arena order: arena ${required[i]!.index} comes before arena ${required[i - 1]!.index} along the route`);
+    const spot = (tx: number, ty: number): number => chain.findIndex((p) => p.tx === tx && p.ty === ty);
+    const gateSpan = (a: { gates: Pos[] }): [number, number] => {
+      const at = a.gates.map((g) => spot(g.tx, g.ty));
+      return [Math.min(...at), Math.max(...at)];
+    };
+    const spans = required.map(gateSpan);
+    // Every gate of an arena comes before every gate of the next one.
+    spans.forEach(([lo], i) => {
+      if (i > 0 && lo <= spans[i - 1]![1]) out.push(`arena order: arena ${required[i]!.index} comes before arena ${required[i - 1]!.index} along the route`);
     });
+    const steps = fromP.get(key(goal.tx, goal.ty)) ?? 0;
+    if (steps < MIN_DETOUR * (chain.length - 1)) out.push(`shortcut: G is ${steps} steps from P but the route is ${chain.length - 1}`);
+
+    // Rhythm: a fight or a chest never more than a stretch away.
+    const joinAt = (a: Pos): number => {
+      const q = around(a.tx, a.ty).find((n) => main(n.tx, n.ty));
+      return q ? spot(q.tx, q.ty) : -1;
+    };
+    const trailJoins = where((c) => SIDE_ROUTE.includes(c))
+      .flatMap((t) => (around(t.tx, t.ty).some((n) => main(n.tx, n.ty)) ? [joinAt(t)] : []));
+    const last = chain.length - 1;
+    const fights = [0, ...spans.flat(), last].sort((a, b) => a - b);
+    const gapOf = (at: number[]): { size: number; from: number } =>
+      at.slice(1).reduce((worst, v, i) => (v - at[i]! > worst.size ? { size: v - at[i]!, from: at[i]! } : worst), { size: 0, from: 0 });
+    const fightGap = gapOf(fights);
+    if (fightGap.size > MAX_FIGHT_GAP) out.push(`no fight for ${fightGap.size} route tiles after tile ${fightGap.from}`);
+    const beatGap = gapOf([...fights, ...trailJoins].sort((a, b) => a - b));
+    if (beatGap.size > MAX_BEAT_GAP) out.push(`no fight or chest for ${beatGap.size} route tiles after tile ${beatGap.from}`);
+    if (spans[0] && spans[0][0] < MIN_LEAD) out.push(`first gate is ${spans[0][0]} tiles from P, needs ${MIN_LEAD}`);
 
     // Rule 5 and 6: length and turns of the route.
     const { length, turns } = demands(def.id);
@@ -136,7 +180,6 @@ export function checkLevel(def: LevelDef): string[] {
   }
 
   // Rule 6: not a box.
-  const open = where(isWalkableChar);
   const xs = open.map((p) => p.tx);
   const ys = open.map((p) => p.ty);
   const box = (Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...ys) - Math.min(...ys) + 1);
@@ -150,6 +193,15 @@ export function checkLevel(def: LevelDef): string[] {
     .map((p) => ({ ...p, steps: near.get(key(p.tx, p.ty)) ?? 999 }))
     .sort((a, b) => b.steps - a.steps)[0];
   if (far && far.steps > MAX_STEPS_FROM_ROUTE) out.push(`${far.tx},${far.ty} is ${far.steps} steps from any route`);
+  // Dead meadows: patches of deep ground that lead nowhere.
+  const deep = new Set(open.filter((p) => (near.get(key(p.tx, p.ty)) ?? 999) >= POCKET_DEPTH && !def.arenas.some((a) => overlaps(a, { x: p.tx, y: p.ty, w: 1, h: 1 }))).map((p) => key(p.tx, p.ty)));
+  const counted = new Set<number>();
+  for (const k of deep) {
+    if (counted.has(k)) continue;
+    const patch = [...flood([{ tx: k % width, ty: Math.floor(k / width) }], (tx, ty) => !deep.has(key(tx, ty))).keys()];
+    patch.forEach((v) => counted.add(v));
+    if (patch.length > POCKET_MAX) out.push(`meadow of ${patch.length} tiles near ${k % width},${Math.floor(k / width)} leads nowhere`);
+  }
 
   // Rule 8: every trail joins the route once and ends in a chest.
   const done = new Set<number>();
@@ -160,6 +212,17 @@ export function checkLevel(def: LevelDef): string[] {
     const joins = part.reduce((n, p) => n + around(p.tx, p.ty).filter((q) => main(q.tx, q.ty)).length, 0);
     if (!part.some((p) => map.tile(p.tx, p.ty) === "C")) out.push(`trail at ${t.tx},${t.ty} has no chest`);
     if (joins !== 1) out.push(`trail at ${t.tx},${t.ty} joins the route ${joins} times`);
+    // A branch at a bend would look like the road carrying straight on.
+    for (const p of part) {
+      for (const q of around(p.tx, p.ty).filter((n) => main(n.tx, n.ty))) {
+        const i = chain.findIndex((c) => c.tx === q.tx && c.ty === q.ty);
+        const before = chain[i - 1];
+        const after = chain[i + 1];
+        if (chainOk && (!before || !after || after.tx - q.tx !== q.tx - before.tx || after.ty - q.ty !== q.ty - before.ty)) {
+          out.push(`trail at ${t.tx},${t.ty} leaves the route at a bend, ${q.tx},${q.ty}`);
+        }
+      }
+    }
   }
 
   // Rule 9: arenas.
@@ -187,7 +250,23 @@ export function checkLevel(def: LevelDef): string[] {
     const gates = a.gates.filter((g) => map.tile(g.tx, g.ty) === gateChar);
     if (gates.length !== wanted || a.gates.length !== wanted) fail(`needs ${wanted} ${gateChar} gate${wanted > 1 ? "s" : ""}, has ${a.gates.length}`);
     const spawns = spawnAt.filter((s) => rectDistance(inner, s.tx, s.ty) === 0);
-    if (spawns.length < MIN_SPAWNS) fail(`needs at least ${MIN_SPAWNS} E, has ${spawns.length}`);
+    const biggestWave = Math.max(0, ...a.waves.map((w) => w.reduce((n, e) => n + e.count, 0)));
+    const needSpawns = Math.max(MIN_SPAWNS, Math.ceil(biggestWave / 2));
+    if (spawns.length < needSpawns) fail(`needs at least ${needSpawns} E, has ${spawns.length}`);
+    for (const s of spawns) if (!fromP.has(key(s.tx, s.ty))) fail(`E at ${s.tx},${s.ty} is walled in`);
+    for (const g of a.gates) {
+      if (!around(g.tx, g.ty).some((n) => rectDistance(inner, n.tx, n.ty) === 0 && isWalkableChar(map.tile(n.tx, n.ty)))) {
+        fail(`gate at ${g.tx},${g.ty} does not open onto the floor`);
+      }
+    }
+    // The wall beside a gate stays wall: a chasm notch there looks like a gap in the ring.
+    for (const g of a.gates) {
+      const notch = [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => map.tile(g.tx + dx, g.ty + dy) === "~" && rectDistance(rect, g.tx + dx, g.ty + dy) === 0));
+      if (notch) fail(`chasm beside the gate at ${g.tx},${g.ty}`);
+    }
+    const core: Rect = { x: inner.x + 1, y: inner.y + 1, w: inner.w - 2, h: inner.h - 2 };
+    const cover = cells.filter(({ tx, ty, c }) => SOLID.includes(c) && rectDistance(core, tx, ty) === 0).length;
+    if (cover < MIN_COVER) fail(`only ${cover} cover tiles inside, needs ${MIN_COVER}`);
     for (const s of spawns) {
       // Manhattan distance, in tiles.
       if (a.gates.some((g) => Math.abs(g.tx - s.tx) + Math.abs(g.ty - s.ty) < GATE_CLEARANCE)) {
@@ -196,6 +275,10 @@ export function checkLevel(def: LevelDef): string[] {
     }
     if (a.waves.length === 0 || a.waves.some((w) => w.length === 0 || w.some((e) => e.count < 1))) fail("waves are empty");
     for (const b of map.arenas.slice(a.index + 1)) if (overlaps(rect, b.rect)) out.push(`arena ${b.index} overlaps arena ${a.index}`);
+  }
+
+  if (!map.arenas.some((a) => !a.optional && a.inner.w >= LARGE_ARENA.w && a.inner.h >= LARGE_ARENA.h)) {
+    out.push(`no arena is ${LARGE_ARENA.w}x${LARGE_ARENA.h} or larger`);
   }
 
   // Rule 10: chests.
@@ -209,8 +292,17 @@ export function checkLevel(def: LevelDef): string[] {
   });
   const propAt = new Set(def.props.map((p) => key(p.tx, p.ty)));
   if (def.props.length > 0) out.push(...reach((tx, ty) => propAt.has(key(tx, ty))).map((m) => `a prop blocks: ${m}`));
-  if (def.biome === "cursedForest" && !def.props.some((p) => p.landmark && lane.some((l) => Math.max(Math.abs(l.tx - p.tx), Math.abs(l.ty - p.ty)) <= LANDMARK_RANGE))) {
-    out.push("no landmark near the route");
+  if (def.biome === "cursedForest") {
+    const landmarks = def.props.filter((p) => p.landmark);
+    const beside = (l: Pos): boolean => landmarks.some((p) => Math.max(Math.abs(l.tx - p.tx), Math.abs(l.ty - p.ty)) <= LANDMARK_RANGE);
+    if (!lane.some(beside)) out.push("no landmark near the route");
+    else if (chainOk) {
+      // A stretch inside an arena does not count as walking: the arena is the landmark there.
+      const walked = chain.reduce<number[]>((sum, l, i) => [...sum, (sum[i - 1] ?? 0) + (def.arenas.some((a) => overlaps(a, { x: l.tx, y: l.ty, w: 1, h: 1 })) ? 0 : 1)], []);
+      const stops = [0, ...chain.flatMap((l, i) => (beside(l) ? [i] : [])), chain.length - 1];
+      const gap = stops.slice(1).reduce((worst, v, i) => Math.max(worst, walked[v]! - walked[stops[i]!]!), 0);
+      if (gap > LANDMARK_SPACING) out.push(`no landmark near the route for ${gap} tiles`);
+    }
   }
 
   // Rule 12: canopy.
