@@ -48,9 +48,11 @@ export class LevelRun {
 
   step(dtMs: number, intent: Intent): RunEvent[] {
     const { battle } = this;
+    // A hit stop holds the level too: nothing locks, opens or wins while the battle stands still.
+    const held = battle.hitStopped;
     const events: RunEvent[] = battle.step(dtMs, intent);
     for (const e of events) if (e.type === "kill") this.coins += e.coins;
-    if (battle.phase !== "playing") return events;
+    if (held || battle.phase !== "playing") return events;
     this.timeMs += dtMs;
     this.stepArenas(events);
     this.stepChests(events);
@@ -87,7 +89,10 @@ export class LevelRun {
     const arena = map.arenas[this.lockedArena]!;
     const kinds = this.runner!.next(battle.enemies.length);
     if (kinds) {
-      kinds.forEach((kind, i) => battle.spawn(kind, arena.spawns[i % arena.spawns.length] ?? arena.spawns[0]!));
+      // An arena drawn without spawn points still works: its enemies come from the middle.
+      const { x, y, w, h } = arena.inner;
+      const middle = { x: (x + w / 2) * TILE_SIZE, y: (y + h / 2) * TILE_SIZE };
+      kinds.forEach((kind, i) => battle.spawn(kind, arena.spawns[i % arena.spawns.length] ?? middle));
       events.push({ type: "wave", arena: arena.index, index: this.wave++ });
     } else if (this.runner!.cleared) {
       map.setGates(arena.index, false);

@@ -45,6 +45,8 @@ export class UnitRenderer {
   private readonly enemies = new Map<number, Phaser.GameObjects.Image>();
   private dying: Corpse[] = [];
   private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
+  /** The swing began this frame, so its first frame is shown whole. */
+  private swingStarted = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -81,6 +83,7 @@ export class UnitRenderer {
       case "swing":
       case "skill":
         this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
+        this.swingStarted = true;
         this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim);
         sfx.play("swing");
         break;
@@ -121,7 +124,8 @@ export class UnitRenderer {
 
   /** Advances effects, falling gravestones and numbers. Not called while paused or in a hit stop. */
   update(dtMs: number): void {
-    if (this.swing && (this.swing.leftMs -= dtMs) <= 0) this.swing = null;
+    if (this.swing && !this.swingStarted && (this.swing.leftMs -= dtMs) <= 0) this.swing = null;
+    this.swingStarted = false;
     // The effects started by an impact below begin at their first frame.
     this.fx.update(dtMs);
     let impact = false;
