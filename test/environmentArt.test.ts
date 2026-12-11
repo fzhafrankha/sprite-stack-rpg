@@ -1,0 +1,316 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { pngSize } from "./helpers/png";
+import { BIOME_ART, ENVIRONMENT_IMAGES, ENVIRONMENT_MODELS, MAP_NODES } from "../src/art/environment";
+
+declare module "node:fs" {
+  export function existsSync(path: string): boolean;
+}
+
+const ART = "public/art";
+
+interface Png {
+  w: number;
+  h: number;
+  /** Palette index per pixel, row by row. */
+  index: Uint8Array;
+  /** RGBA per palette entry. */
+  palette: number[][];
+}
+
+/** Reads an 8-bit indexed PNG, the only kind the art export writes. */
+async function readPng(path: string): Promise<Png> {
+  const bytes = readFileSync(path);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const module = "node:zlib";
+  const zlib = (await import(/* @vite-ignore */ module)) as { inflateSync(data: Uint8Array): Uint8Array };
+  let w = 0;
+  let h = 0;
+  const palette: number[][] = [];
+  const data: Uint8Array[] = [];
+  let at = 8;
+  while (at < bytes.length) {
+    const size = view.getUint32(at);
+    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    const body = bytes.subarray(at + 8, at + 8 + size);
+    if (type === "IHDR") {
+      w = view.getUint32(at + 8);
+      h = view.getUint32(at + 12);
+      if (body[8] !== 8 || body[9] !== 3) throw new Error(`${path} is not an 8-bit indexed PNG`);
+    } else if (type === "PLTE") {
+      for (let i = 0; i < size; i += 3) palette.push([body[i]!, body[i + 1]!, body[i + 2]!, 255]);
+    } else if (type === "tRNS") {
+      body.forEach((alpha, i) => {
+        if (palette[i]) palette[i]![3] = alpha;
+      });
+    } else if (type === "IDAT") data.push(body);
+    at += 12 + size;
+  }
+  const raw = zlib.inflateSync(Uint8Array.from(data.flatMap((d) => [...d])));
+  const index = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const filter = raw[y * (w + 1)]!;
+    for (let x = 0; x < w; x++) {
+      const cur = raw[y * (w + 1) + 1 + x]!;
+      const left = x ? index[y * w + x - 1]! : 0;
+      const up = y ? index[(y - 1) * w + x]! : 0;
+      const upLeft = x && y ? index[(y - 1) * w + x - 1]! : 0;
+      let value = cur;
+      if (filter === 1) value = cur + left;
+      else if (filter === 2) value = cur + up;
+      else if (filter === 3) value = cur + ((left + up) >> 1);
+      else if (filter === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - up);
+        const pc = Math.abs(p - upLeft);
+        value = cur + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft);
+      }
+      index[y * w + x] = value & 255;
+    }
+  }
+  return { w, h, index, palette };
+}
+
+const rgb = (png: Png, x: number, y: number): number[] => png.palette[png.index[y * png.w + x]!] ?? [0, 0, 0, 0];
+const opaque = (png: Png, x: number, y: number): boolean => rgb(png, x, y)[3]! > 0;
+const lin = (c: number): number => ((c / 255) ** 2.2);
+/** Relative luminance, 0..1. */
+const lum = ([r, g, b]: number[]): number => 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!);
+/** Perceptual brightness without gamma, 0..1. */
+const luma = ([r, g, b]: number[]): number => (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255;
+const saturation = ([r, g, b]: number[]): number => {
+  const hi = Math.max(r!, g!, b!);
+  return hi === 0 ? 0 : (hi - Math.min(r!, g!, b!)) / hi;
+};
+
+/** Mean of `f` over the opaque pixels of a rect. */
+function mean(png: Png, x0: number, y0: number, w: number, h: number, f: (c: number[]) => number): number {
+  let sum = 0;
+  let n = 0;
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (!opaque(png, x, y)) continue;
+      sum += f(rgb(png, x, y));
+      n++;
+    }
+  }
+  return n ? sum / n : 0;
+}
+
+/** Share of a rect's pixels that are opaque. */
+function coverage(png: Png, x0: number, y0: number, w: number, h: number): number {
+  let n = 0;
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (opaque(png, x, y)) n++;
+  return n / (w * h);
+}
+
+const hex = ([r, g, b]: number[]): number => (r! << 16) | (g! << 8) | b!;
+const frame = (png: Png, i: number, size = 16): { x: number; y: number } => ({
+  x: (i % (png.w / size)) * size,
+  y: Math.floor(i / (png.w / size)) * size,
+});
+
+describe("environment art files", () => {
+  it("has every model strip at frameW*slices x frameH", () => {
+    for (const m of Object.values(ENVIRONMENT_MODELS)) {
+      expect(pngSize(`${ART}/${m.key}.png`), m.key).toEqual({ w: m.frameW * m.slices, h: m.frameH });
+    }
+  });
+
+  it("has every image at its registered size", () => {
+    for (const img of Object.values(ENVIRONMENT_IMAGES)) {
+      expect(pngSize(`${ART}/${img.key}.png`), img.key).toEqual({ w: img.w, h: img.h });
+    }
+  });
+
+  it("replaced floor.png with the ground atlas", () => {
+    expect(existsSync(`${ART}/floor.png`)).toBe(false);
+  });
+
+  it("registers every key a biome names", () => {
+    for (const art of Object.values(BIOME_ART)) {
+      expect(ENVIRONMENT_IMAGES, art.ground).toHaveProperty(art.ground);
+      expect(ENVIRONMENT_IMAGES, art.cliff).toHaveProperty(art.cliff);
+      for (const t of [...art.trees, art.boulder, art.gate]) expect(ENVIRONMENT_MODELS, t).toHaveProperty(t);
+      for (const p of art.parallax) expect(ENVIRONMENT_IMAGES, p.key).toHaveProperty(p.key);
+    }
+  });
+
+  it("scrolls the parallax layers back to front, slow to fast", () => {
+    for (const art of Object.values(BIOME_ART)) {
+      const factors = art.parallax.map((p) => p.factor);
+      expect(factors).toEqual([...factors].sort((a, b) => a - b));
+    }
+  });
+});
+
+describe("map nodes", () => {
+  it("has 16 nodes inside the map with a 24 px margin", () => {
+    expect(MAP_NODES).toHaveLength(16);
+    const { w, h } = ENVIRONMENT_IMAGES.mapForest;
+    for (const n of MAP_NODES) {
+      expect(n.x).toBeGreaterThanOrEqual(24);
+      expect(n.x).toBeLessThanOrEqual(w - 24);
+      expect(n.y).toBeGreaterThanOrEqual(24);
+      expect(n.y).toBeLessThanOrEqual(h - 24);
+    }
+  });
+
+  it("keeps every pair of nodes at least 40 px apart", () => {
+    for (let i = 0; i < MAP_NODES.length; i++) {
+      for (let j = i + 1; j < MAP_NODES.length; j++) {
+        const d = Math.hypot(MAP_NODES[i]!.x - MAP_NODES[j]!.x, MAP_NODES[i]!.y - MAP_NODES[j]!.y);
+        expect(d, `nodes ${i} and ${j}`).toBeGreaterThanOrEqual(40);
+      }
+    }
+  });
+});
+
+describe("ground atlas", () => {
+  it("draws the dirt road at least 25% brighter than the grass, by luminance and by luma", async () => {
+    for (const key of ["ground", "castleGround"] as const) {
+      const png = await readPng(`${ART}/${key}.png`);
+      const base = [0, 1, 2, 3].map((i) => frame(png, i));
+      const road = frame(png, 8 + 15);
+      const contrast = (f: (c: number[]) => number): number => {
+        const floor = base.reduce((s, b) => s + mean(png, b.x, b.y, 16, 16, f), 0) / base.length;
+        const dirt = mean(png, road.x, road.y, 16, 16, f);
+        return (dirt - floor) / dirt;
+      };
+      expect(contrast(lum), `${key} luminance`).toBeGreaterThanOrEqual(0.25);
+      expect(contrast(luma), `${key} luma`).toBeGreaterThanOrEqual(0.25);
+    }
+  });
+
+  it("opens exactly the edges of the mask (N1 E2 S4 W8) and no others, with the same span in every frame", async () => {
+    for (const key of ["ground", "castleGround"] as const) {
+      const png = await readPng(`${ART}/${key}.png`);
+      const edge = (mask: number, side: 1 | 2 | 4 | 8): string => {
+        const { x, y } = frame(png, 8 + mask);
+        let s = "";
+        for (let i = 0; i < 16; i++) {
+          const px = side === 1 ? [x + i, y] : side === 4 ? [x + i, y + 15] : side === 8 ? [x, y + i] : [x + 15, y + i];
+          s += opaque(png, px[0]!, px[1]!) ? "1" : "0";
+        }
+        return s;
+      };
+      for (const side of [1, 2, 4, 8] as const) {
+        const spans = new Set<string>();
+        for (let mask = 0; mask < 16; mask++) {
+          if (mask & side) spans.add(edge(mask, side));
+          else expect(edge(mask, side), `${key} mask ${mask} side ${side}`).toBe("0".repeat(16));
+        }
+        expect(spans.size, `${key} side ${side}`).toBe(1);
+        expect([...spans][0]).toContain("1");
+      }
+    }
+  });
+
+  it("fills the grass and the deep forest frames", async () => {
+    for (const key of ["ground", "castleGround"] as const) {
+      const png = await readPng(`${ART}/${key}.png`);
+      for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        const { x, y } = frame(png, i);
+        expect(coverage(png, x, y, 16, 16), `${key} frame ${i}`).toBe(1);
+      }
+    }
+  });
+});
+
+describe("backdrops", () => {
+  const far = ["bgForestFar", "bgCastleFar"] as const;
+  const layers = ["bgForestFar", "bgForestMid", "bgForestNear", "bgCastleFar", "bgCastleMid"] as const;
+
+  it("ends each far layer in a flat band of the biome fog colour", async () => {
+    const pairs = [
+      ["bgForestFar", BIOME_ART.cursedForest.fog],
+      ["bgCastleFar", BIOME_ART.castle.fog],
+    ] as const;
+    for (const [key, fog] of pairs) {
+      const png = await readPng(`${ART}/${key}.png`);
+      for (let y = png.h - 6; y < png.h; y++) {
+        for (let x = 0; x < png.w; x++) expect(hex(rgb(png, x, y)), `${key} ${x},${y}`).toBe(fog);
+      }
+    }
+  });
+
+  it("covers the whole far layer and leaves the top of mid and near layers clear", async () => {
+    for (const key of far) {
+      const png = await readPng(`${ART}/${key}.png`);
+      expect(coverage(png, 0, 0, png.w, png.h), key).toBe(1);
+    }
+    for (const key of ["bgForestMid", "bgForestNear", "bgCastleMid"] as const) {
+      const png = await readPng(`${ART}/${key}.png`);
+      for (let x = 0; x < png.w; x++) expect(opaque(png, x, 0), `${key} column ${x}`).toBe(false);
+    }
+  });
+
+  it("repeats sideways without a visible seam", async () => {
+    for (const key of layers) {
+      const png = await readPng(`${ART}/${key}.png`);
+      let seam = 0;
+      let inner = 0;
+      let columns = 0;
+      for (let y = 0; y < png.h; y++) {
+        const a = rgb(png, png.w - 1, y);
+        const b = rgb(png, 0, y);
+        seam += Math.abs((opaque(png, png.w - 1, y) ? luma(a) : -1) - (opaque(png, 0, y) ? luma(b) : -1));
+        for (let x = 0; x < png.w - 1; x += 8) {
+          const c = rgb(png, x, y);
+          const d = rgb(png, x + 1, y);
+          inner += Math.abs((c[3] ? luma(c) : -1) - (d[3] ? luma(d) : -1));
+          columns++;
+        }
+      }
+      expect(seam / png.h, key).toBeLessThanOrEqual((inner / columns) * 1.5 + 0.01);
+    }
+  });
+
+  it("makes the near forest darker and more saturated than the far one", async () => {
+    const farPng = await readPng(`${ART}/bgForestFar.png`);
+    const nearPng = await readPng(`${ART}/bgForestNear.png`);
+    expect(mean(nearPng, 0, 0, nearPng.w, nearPng.h, luma)).toBeLessThan(mean(farPng, 0, 0, farPng.w, farPng.h, luma));
+    expect(mean(nearPng, 0, 0, nearPng.w, nearPng.h, saturation)).toBeGreaterThan(
+      mean(farPng, 0, 0, farPng.w, farPng.h, saturation),
+    );
+  });
+});
+
+describe("props", () => {
+  it("fills every slice of every model drawn for the environment", async () => {
+    for (const m of Object.values(ENVIRONMENT_MODELS)) {
+      if (m.key === "wall") continue;
+      const png = await readPng(`${ART}/${m.key}.png`);
+      for (let s = 0; s < m.slices; s++) {
+        const solid = coverage(png, s * m.frameW, 0, m.frameW, m.frameH);
+        expect(solid, `${m.key} slice ${s}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("makes cliff faces that join side by side", async () => {
+    const png = await readPng(`${ART}/cliff.png`);
+    const { frameW, frameH } = ENVIRONMENT_IMAGES.cliff;
+    const column = (f: number, x: number): string =>
+      Array.from({ length: frameH }, (_, y) => (opaque(png, f * frameW + x, y) ? "1" : "0")).join("");
+    for (let f = 0; f < 3; f++) {
+      expect(column(f, 0), `frame ${f}`).toBe(column(0, 0));
+      expect(column(f, frameW - 1), `frame ${f}`).toBe(column(0, 0));
+    }
+  });
+
+  it("cuts holes in the canopy so the hero shows through", async () => {
+    const png = await readPng(`${ART}/canopy.png`);
+    for (let f = 0; f < 3; f++) {
+      const solid = coverage(png, f * 64, 0, 64, 48);
+      expect(solid, `frame ${f}`).toBeGreaterThan(0.35);
+      expect(solid, `frame ${f}`).toBeLessThan(0.9);
+    }
+  });
+
+  it("draws something in every decal frame", async () => {
+    const png = await readPng(`${ART}/decals.png`);
+    for (let f = 0; f < 14; f++) expect(coverage(png, f * 16, 0, 16, 16), `decal ${f}`).toBeGreaterThan(0);
+  });
+});
