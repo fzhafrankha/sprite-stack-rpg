@@ -54,7 +54,7 @@ export function checkLevel(def: LevelDef): string[] {
   const inMap = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < width && ty < height;
   const cells: (Pos & { c: string })[] = [];
   for (let ty = 0; ty < height; ty++) for (let tx = 0; tx < width; tx++) cells.push({ tx, ty, c: map.tile(tx, ty) });
-  const where = (pred: (c: string) => boolean): Pos[] => cells.filter(({ c }) => pred(c));
+  const where = (pred: (c: string) => boolean): (Pos & { c: string })[] => cells.filter(({ c }) => pred(c));
   const around = (tx: number, ty: number): Pos[] =>
     NEIGHBOURS.map(([dx, dy]) => ({ tx: tx + dx!, ty: ty + dy! })).filter((p) => inMap(p.tx, p.ty));
   const main = (tx: number, ty: number): boolean => MAIN_ROUTE.includes(map.tile(tx, ty));
