@@ -1,6 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTER_IMAGES, CHARACTER_MODELS } from "../src/art/characters";
+import { readFileSync } from "node:fs";
 import { pngSize } from "./helpers/png";
+
+/** Palette indices of an 8-bit indexed PNG, one row per image row. */
+async function indexRows(path: string): Promise<number[][]> {
+  const bytes = readFileSync(path);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const w = view.getUint32(16);
+  const h = view.getUint32(20);
+  if (bytes[24] !== 8 || bytes[25] !== 3) throw new Error(`${path} is not an 8-bit indexed PNG`);
+  const idat: Uint8Array[] = [];
+  for (let at = 8; at < bytes.length; ) {
+    const length = view.getUint32(at);
+    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    if (type === "IDAT") idat.push(bytes.subarray(at + 8, at + 8 + length));
+    at += 12 + length;
+  }
+  const packed = new Uint8Array(idat.reduce((sum, part) => sum + part.length, 0));
+  idat.reduce((offset, part) => (packed.set(part, offset), offset + part.length), 0);
+  const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+  const rows: number[][] = [];
+  let prev: number[] = new Array<number>(w).fill(0);
+  for (let y = 0; y < h; y++) {
+    const filter = raw[y * (w + 1)]!;
+    const row: number[] = [];
+    for (let x = 0; x < w; x++) {
+      const left = row[x - 1] ?? 0;
+      const up = prev[x]!;
+      const upLeft = prev[x - 1] ?? 0;
+      const p = left + up - upLeft;
+      const paeth = Math.abs(p - left) <= Math.abs(p - up) && Math.abs(p - left) <= Math.abs(p - upLeft) ? left : Math.abs(p - up) <= Math.abs(p - upLeft) ? up : upLeft;
+      const predictor = [0, left, up, (left + up) >> 1, paeth][filter]!;
+      row.push((raw[y * (w + 1) + 1 + x]! + predictor) & 255);
+    }
+    rows.push(row);
+    prev = row;
+  }
+  return rows;
+}
 
 describe("character art", () => {
   for (const m of Object.values(CHARACTER_MODELS)) {
@@ -9,6 +47,23 @@ describe("character art", () => {
       expect(m.frameW).toBeLessThanOrEqual(24);
       expect(m.frameH).toBeLessThanOrEqual(24);
       expect(m.slices).toBeLessThanOrEqual(32);
+    });
+  }
+
+  // Walking splits every leg slice into a top and a bottom half at the middle: nothing may straddle that line.
+  for (const m of Object.values(CHARACTER_MODELS)) {
+    if (!("legs" in m)) continue;
+    const { legs } = m;
+    it(`${m.key} keeps the two middle rows of its ${legs.slices} leg slices empty`, async () => {
+      const rows = await indexRows(`public/art/${m.key}.png`);
+      const mid = m.frameH / 2;
+      // Guards against a decoder that returns blanks: the feet in slice 0 must be there.
+      expect(rows.some((row) => row.slice(0, m.frameW).some((index) => index !== 0))).toBe(true);
+      for (let slice = 0; slice < legs.slices; slice++) {
+        for (const y of [mid - 1, mid]) {
+          for (let x = legs.fromX; x < m.frameW; x++) expect(rows[y]![slice * m.frameW + x], `${m.key} slice ${slice} x ${x} y ${y}`).toBe(0);
+        }
+      }
     });
   }
 
