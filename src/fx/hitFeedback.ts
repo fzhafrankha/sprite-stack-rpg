@@ -83,3 +83,8 @@ export function drawBar(g: Phaser.GameObjects.Graphics, x: number, y: number, hp
   g.fillStyle(0xffffff).fillRect(left, top, Math.ceil((w * chunk) / maxHp), h);
   g.fillStyle(0xb13e53).fillRect(left, top, Math.ceil((w * hp) / maxHp), h);
 }
+
+/** Whether a windup warning is lit: with flashes off it stays lit, instead of blinking. */
+export function warnLit(flash: boolean, timerMs: number): boolean {
+  return !flash || Math.floor(timerMs / FEEL.blinkMs) % 2 === 0;
+}

@@ -4,21 +4,9 @@ import * as spinSlash from "pixelfx/fx/melee/spin-slash";
 import * as swordSlash from "pixelfx/fx/melee/sword-slash";
 import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
 import * as poof from "pixelfx/fx/spawn/poof";
-// shortcut: oversize, E replaces with primitives (frost-nova 288x192).
-import * as frostNova from "pixelfx/fx/ice/frost-nova";
-// shortcut: oversize, E replaces with primitives (ground-slam 288x208).
-import * as groundSlam from "pixelfx/fx/impacts/ground-slam";
-import * as bluntHit from "pixelfx/fx/impacts/blunt-hit";
-// shortcut: oversize, E replaces with primitives (chest-open 176x112).
-import * as chestOpen from "pixelfx/fx/pickups/chest-open";
-// shortcut: oversize, E replaces with primitives (loot-beam 96x176). It loops: stop() it or it lives until evicted.
-import * as lootBeam from "pixelfx/fx/pickups/loot-beam";
-// shortcut: oversize, E replaces with primitives (implosion 208x184).
-import * as implosion from "pixelfx/fx/explosions/implosion";
-// shortcut: oversize, E replaces with primitives (flame-pillar 184x256).
-import * as flamePillar from "pixelfx/fx/fire/flame-pillar";
 import { clampDelta } from "../game/time";
 import { bolt, dirt } from "./graveFx";
+import { beam, chest, flame, frost, impact, phase, slam } from "./primitives";
 import { admit, MAX_FX } from "./pool";
 
 export type FxName =
@@ -49,13 +37,13 @@ const EFFECTS: Record<FxName, { mod: FxModule; lift: number; behind: boolean; ke
   poof: { mod: poof, lift: 17, behind: true },
   bolt: { mod: bolt, lift: 0, behind: false, keep: true, stagger: true },
   dirt: { mod: dirt, lift: 0, behind: false, stagger: true },
-  frost: { mod: frostNova, lift: 0, behind: true },
-  slam: { mod: groundSlam, lift: 0, behind: true },
-  impact: { mod: bluntHit, lift: 0, behind: false },
-  chest: { mod: chestOpen, lift: 0, behind: true },
-  beam: { mod: lootBeam, lift: 0, behind: true, keep: true },
-  phase: { mod: implosion, lift: 0, behind: false },
-  flame: { mod: flamePillar, lift: 0, behind: true },
+  frost: { mod: frost, lift: 0, behind: false },
+  slam: { mod: slam, lift: 0, behind: false },
+  impact: { mod: impact, lift: 0, behind: false, stagger: true },
+  chest: { mod: chest, lift: 0, behind: false },
+  beam: { mod: beam, lift: 0, behind: false, keep: true },
+  phase: { mod: phase, lift: 0, behind: false },
+  flame: { mod: flame, lift: 0, behind: false },
 };
 
 /** Turns taken by staggered effects: a 20 fps effect lasts three updates of a 60 Hz display per frame. */

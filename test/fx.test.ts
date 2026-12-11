@@ -8,8 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sfx } from "../src/audio/sfx";
 import { FEEL } from "../src/config/feel";
 import { bolt, dirt } from "../src/fx/graveFx";
+import * as primitives from "../src/fx/primitives";
 import { DEATH_MS } from "../src/game/death";
-import { DamageNumbers } from "../src/fx/hitFeedback";
+import { DamageNumbers, warnLit } from "../src/fx/hitFeedback";
 import { FxManager, placeFx } from "../src/fx/FxManager";
 import { admit, MAX_FX } from "../src/fx/pool";
 
@@ -55,6 +56,30 @@ describe("placeFx", () => {
       expect(drawn).toBeGreaterThan(0);
       expect(outside).toBe(0);
     }
+  });
+
+  it.each(Object.entries(primitives))("keeps every pixel of %s inside its frame and inside 128x128", (_name, mod) => {
+    const [width, height] = mod.meta.size;
+    expect(Math.max(width, height)).toBeLessThanOrEqual(128);
+    const [ox, oy] = mod.meta.origin;
+    const big = createFrame(400, 400, -200, -200);
+    const fx = createFx(mod, { x: 0, y: 0 });
+    let drawn = 0;
+    let outside = 0;
+    // A looping effect never ends: two turns of it are enough.
+    for (let t = 0; t < 2 * mod.meta.duration && !(fx.done() && !mod.meta.loop); t += 1 / mod.meta.fps) {
+      fx.draw(clearFrame(big));
+      big.color.forEach((color, i) => {
+        if (color === 0) return;
+        drawn++;
+        const x = (i % big.w) + big.ox + ox;
+        const y = Math.floor(i / big.w) + big.oy + oy;
+        if (x < 0 || y < 0 || x >= width || y >= height) outside++;
+      });
+      fx.update(1 / mod.meta.fps);
+    }
+    expect(drawn).toBeGreaterThan(0);
+    expect(outside).toBe(0);
   });
 
   it("keeps the forks of every lightning bolt inside its frame, whatever its shape", () => {
@@ -231,6 +256,17 @@ describe("FxManager", () => {
     shutdown();
     expect(textures.size).toBe(0);
     expect(counts.destroys).toBe(3);
+  });
+});
+
+describe("warnLit", () => {
+  it("blinks with flashes on", () => {
+    const lit = [0, FEEL.blinkMs, 2 * FEEL.blinkMs, 3 * FEEL.blinkMs].map((ms) => warnLit(true, ms));
+    expect(lit).toEqual([true, false, true, false]);
+  });
+
+  it("stays lit with flashes off, whatever the time", () => {
+    for (let ms = 0; ms < 2000; ms += 37) expect(warnLit(false, ms)).toBe(true);
   });
 });
 
