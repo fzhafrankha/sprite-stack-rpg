@@ -66,9 +66,9 @@ describe("next: winning", () => {
     expect(won(15)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
   });
 
-  it("a replay skips the story and shows the results", () => {
-    expect(won(3, replay)).toEqual({ kind: "results", level: 3, result: replay });
-    expect(won(15, replay)).toEqual({ kind: "results", level: 15, result: replay });
+  it("plays the story on a replay too: the scene can be skipped", () => {
+    expect(won(3, replay)).toEqual({ kind: "cutscene", id: "kidnap2", then: { kind: "results", level: 3, result: replay } });
+    expect(won(15, replay)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
   });
 
   it("the scene hands over to its next screen, and the ending returns to the title", () => {

@@ -29,8 +29,6 @@ export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
     case "won": {
       if (s.kind !== "level") return s;
       const results: Screen = { kind: "results", level: s.level, result: e.result };
-      // The story plays once, on the first clear; replays go straight to the results.
-      if (!e.result.firstClear) return results;
       if (s.level === LAST_LEVEL) return { kind: "cutscene", id: "ending", then: { kind: "ending" } };
       return { kind: "cutscene", id: kidnapAfter(s.level), then: results };
     }
