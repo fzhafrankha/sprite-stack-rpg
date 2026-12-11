@@ -1,10 +1,9 @@
-import type { AttackDef, BossDef } from "../game/enemies/types";
+import type { AttackDef, AttackId, BossDef } from "../game/enemies/types";
 import type { EnemyDef, EnemyId } from "../types/shared";
 import { numbers, object, validateEnemies } from "./validate";
 
 const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 };
 
-// shortcut: only the grunt is tuned; the others are stand-ins until the combat stream sets them.
 export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
   grunt: {
     ...BASE,
@@ -96,9 +95,50 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
   },
 });
 
-const ATTACK: AttackDef = { windupMs: 800, cooldownMs: 1200, damage: 20, radius: 0, length: 0, count: 0, speed: 0, maxAlive: 0 };
+/** Tuning that is not part of one enemy's definition: projectile and hazard limits, brain timings. */
+export const COMBAT = {
+  /** Radius of a shot; it hits the hero when its centre is this close plus half the hero's body. */
+  projectileRadiusPx: 3,
+  /** A shot starts this far from the shooter along its angle. */
+  muzzlePx: 8,
+  /** Limits that keep a crowded fight cheap on a phone; threats past them are dropped. */
+  maxProjectiles: 24,
+  maxHazards: 8,
+  /** Runner: how long the lunge lasts. The windup starts when the hero is within reach plus that distance. */
+  lungeMs: 160,
+  /** Slinger: longest it backs away before it fires anyway, so a wall behind it cannot lock it. */
+  retreatMaxMs: 1500,
+  /** Boss attacks that are not melee start from this distance. */
+  bossRangePx: 150,
+  /** Summoned goblins appear this far from the boss. */
+  summonRingPx: 24,
+  /** Fire circles land within this distance of the hero. */
+  fireSpreadPx: 36,
+  /** Angle between neighbouring rocks of a volley. */
+  volleySpreadRad: 0.35,
+  /** No boss windup may be shorter than this, whatever the phase multiplier. */
+  bossMinWindupMs: 600,
+};
+numbers(COMBAT, COMBAT, "combat");
 
-/** Boss patterns: the phase in force is the last whose hpBelow the boss has reached. */
+const ATTACK: AttackDef = { windupMs: 800, cooldownMs: 1200, damage: 0, radius: 0, length: 0, count: 0, speed: 0, maxAlive: 0 };
+
+/** Fields an attack cannot do without, besides its windup and cooldown. */
+const NEEDS: Record<AttackId, (keyof AttackDef)[]> = {
+  slam: ["damage", "radius"],
+  cleave: ["damage", "radius"],
+  charge: ["damage", "radius", "length", "speed"],
+  shockLine: ["damage", "radius", "length"],
+  fireField: ["damage", "radius", "count", "maxAlive"],
+  volley: ["damage", "count", "speed"],
+  orbRing: ["damage", "count", "speed"],
+  summon: ["count", "maxAlive"],
+};
+
+/**
+ * Boss patterns: the phase in force is the last whose hpBelow the boss has reached. For a line,
+ * radius is half its width. Every damaging attack is a warned hazard, or a shot that follows a windup.
+ */
 export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBosses({
   goblinKing: {
     phases: [
@@ -107,10 +147,10 @@ export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBos
       { hpBelow: 0.33, windupMul: 0.8, speedMul: 1.15, attacks: ["slam", "charge", "summon", "volley"] },
     ],
     attacks: {
-      slam: { ...ATTACK, radius: 36 },
-      charge: { ...ATTACK, length: 120, speed: 220 },
-      summon: { ...ATTACK, count: 2, maxAlive: 4 },
-      volley: { ...ATTACK, count: 3, speed: 120, damage: 10 },
+      slam: { ...ATTACK, damage: 22, radius: 36 },
+      charge: { ...ATTACK, windupMs: 850, cooldownMs: 1300, damage: 20, radius: 12, length: 120, speed: 220 },
+      summon: { ...ATTACK, windupMs: 900, cooldownMs: 1400, count: 2, maxAlive: 4 },
+      volley: { ...ATTACK, cooldownMs: 1300, damage: 10, count: 3, speed: 120 },
     },
     invulnerableMs: 1500,
   },
@@ -121,27 +161,41 @@ export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBos
       { hpBelow: 0.33, windupMul: 0.8, speedMul: 1.2, attacks: ["cleave", "orbRing", "shockLine", "fireField"] },
     ],
     attacks: {
-      cleave: { ...ATTACK, radius: 30 },
-      orbRing: { ...ATTACK, count: 8, speed: 90, damage: 12 },
-      shockLine: { ...ATTACK, length: 160 },
-      fireField: { ...ATTACK, radius: 20, count: 2, maxAlive: 4 },
+      cleave: { ...ATTACK, cooldownMs: 1100, damage: 24, radius: 30 },
+      orbRing: { ...ATTACK, windupMs: 900, cooldownMs: 1400, damage: 12, count: 8, speed: 90 },
+      shockLine: { ...ATTACK, windupMs: 850, cooldownMs: 1300, damage: 26, radius: 8, length: 160 },
+      fireField: { ...ATTACK, windupMs: 900, cooldownMs: 1500, damage: 20, radius: 20, count: 3, maxAlive: 4 },
     },
     invulnerableMs: 1500,
   },
 });
 
-function validateBosses<T extends Record<string, BossDef>>(bosses: T): T {
+export function validateBosses<T extends Record<string, BossDef>>(bosses: T): T {
   for (const [id, boss] of Object.entries(bosses)) {
+    const fail = (what: string): never => {
+      throw new Error(`Invalid balance: bosses.${id} ${what}`);
+    };
     numbers(boss, { invulnerableMs: true }, `bosses.${id}`);
-    if (boss.phases.length === 0) throw new Error(`Invalid balance: bosses.${id}.phases is empty`);
+    if (boss.phases.length === 0) fail("has no phases");
     boss.phases.forEach((phase, i) => {
       numbers(phase, { hpBelow: true, windupMul: true, speedMul: true }, `bosses.${id}.phases.${i}`);
-      for (const attack of phase.attacks) {
-        if (!boss.attacks[attack]) throw new Error(`Invalid balance: bosses.${id} has no numbers for ${attack}`);
+      if (i === 0 && phase.hpBelow !== 1) fail("must start its first phase at hpBelow 1");
+      if (i > 0 && phase.hpBelow >= boss.phases[i - 1]!.hpBelow) fail(`phase ${i} must start lower than the one before`);
+      if (phase.attacks.every((a) => a === "summon")) fail(`phase ${i} needs an attack other than summon`);
+      for (const name of phase.attacks) {
+        const attack = boss.attacks[name];
+        if (!attack) fail(`has no numbers for ${name}`);
+        // A boss attack must always be dodgeable: its warning lasts at least bossMinWindupMs.
+        else if (attack.windupMs * phase.windupMul < COMBAT.bossMinWindupMs) fail(`${name} warns too briefly in phase ${i}`);
       }
     });
     for (const [name, attack] of Object.entries(object(boss.attacks, `bosses.${id}.attacks`))) {
       numbers(attack, ATTACK, `bosses.${id}.attacks.${name}`);
+      for (const field of NEEDS[name as AttackId] ?? fail(`has an unknown attack ${name}`)) {
+        if (!(attack as AttackDef)[field]) fail(`${name}.${field} must be above 0`);
+      }
+      const { count, maxAlive } = attack as AttackDef;
+      if (maxAlive && count > maxAlive) fail(`${name}.count is above maxAlive`);
     }
   }
   return bosses;

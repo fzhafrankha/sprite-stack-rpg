@@ -52,6 +52,15 @@ export const FEEL = {
     dirtY: 3,
     shadow: { w: 22, h: 11, alpha: 0.5 },
   },
+  /** Thrown stones and orbs are drawn this far above their ground point. */
+  shotLift: 8,
+  /** A warned area: red outline and a faint fill, with a stronger one growing as the hit gets closer. */
+  hazard: { color: 0xff5a4f, baseAlpha: 0.2, fillAlpha: 0.5, lineAlpha: 0.9 },
+  /** The roar of a boss changing phase, and the fall of a boss: camera shake. */
+  phaseShake: { ms: 400, intensity: 0.014 },
+  bossDeathShake: { ms: 700, intensity: 0.02 },
+  /** A boss between phases is drawn this faint, steadily: it cannot be hurt. */
+  invulnerableAlpha: 0.6,
   /** Damage numbers: lifetime, distance risen and starting height above the feet. */
   numberMs: 600,
   numberRisePx: 10,

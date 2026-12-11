@@ -1,6 +1,12 @@
 import { stepEnemy, type EnemyPhase } from "../enemyAi";
 import type { Behavior } from "../../types/shared";
+import { boss } from "./boss";
+import { lunge } from "./lunge";
+import { ranged } from "./ranged";
+import { slam } from "./slam";
 import type { Brain } from "./types";
+
+export { hpFloor } from "./boss";
 
 /** Chase, wind up, strike, recover: the grunt. */
 const melee: Brain = (ctx, s) => {
@@ -20,12 +26,11 @@ const melee: Brain = (ctx, s) => {
   };
 };
 
-// shortcut: every behaviour fights like a grunt until the combat stream writes its brain.
 export const BRAINS: Record<Behavior, Brain> = {
   melee,
-  ranged: melee,
-  slam: melee,
-  lunge: melee,
-  goblinKing: melee,
-  monsterLord: melee,
+  ranged,
+  slam,
+  lunge,
+  goblinKing: boss,
+  monsterLord: boss,
 };

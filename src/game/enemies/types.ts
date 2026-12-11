@@ -34,8 +34,9 @@ export interface BrainOut {
   speedMul: number;
   /** Melee, checked at once against the hero's distance. */
   strike?: { reach: number; damage: number };
-  shoot?: { angle: number; speed: number; damage: number; model: ModelName };
-  /** Damage lands after delayMs if the hero is inside. */
+  /** Every shot of one cast, released in the same step. */
+  shoot?: { angle: number; speed: number; damage: number; model: ModelName }[];
+  /** Damage lands after delayMs if the hero is inside. All the areas of one cast are raised in the same step. */
   hazard?: {
     shape: "circle" | "line";
     x: number;
@@ -45,7 +46,7 @@ export interface BrainOut {
     length: number;
     delayMs: number;
     damage: number;
-  };
+  }[];
   summon?: { kind: EnemyId; count: number };
   /** A new boss phase number, announced once. */
   phase?: number;

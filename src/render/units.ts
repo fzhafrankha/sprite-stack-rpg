@@ -1,13 +1,15 @@
 import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
+import { BOSSES } from "../config/enemies";
 import { FEEL } from "../config/feel";
 import { FxManager } from "../fx/FxManager";
-import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
-import type { Battle, BattleEvent, Enemy, Unit } from "../game/battle";
+import { DamageNumbers, drawBar, OVERLAY_DEPTH, warnLit } from "../fx/hitFeedback";
+import type { Battle, BattleEvent, Enemy, Hazard, Unit } from "../game/battle";
 import { gravePose } from "../game/death";
 import { hopHeight } from "../game/hop";
 import { resolveHero } from "../game/loadout";
 import { clearSpot } from "../game/path";
+import { DEPTH } from "./depth";
 import { ANGLE_STEPS, angleToStep, bakedSize, walkPose } from "../stack/math";
 import { MODELS, type ModelName } from "../stack/models";
 import type { App } from "../types/app";
@@ -26,6 +28,8 @@ interface Corpse {
 }
 
 const DEALT_NUMBER = "#ffcd75";
+const BLOCKED_NUMBER = "#a0a0a0";
+const BOSS_NAMES: Record<keyof typeof BOSSES, string> = { goblinKing: "Goblin King", monsterLord: "Monster Lord" };
 const TAKEN_NUMBER = "#ff5a4f";
 const FLASH_COLOR = 0xcfe8ff;
 /** The engraved cross faces the camera, which looks along -y. */
@@ -43,6 +47,11 @@ export class UnitRenderer {
   private readonly hero: Phaser.GameObjects.Image;
   private readonly sword: Phaser.GameObjects.Image;
   private readonly enemies = new Map<number, Phaser.GameObjects.Image>();
+  private readonly shots = new Map<number, { image: Phaser.GameObjects.Image; seen: number }>();
+  private readonly warnings: Phaser.GameObjects.Graphics;
+  /** Warned areas on screen, to notice the moment one runs out. */
+  private readonly areas = new Map<number, { area: Hazard; seen: number }>();
+  private drawn = 0;
   private dying: Corpse[] = [];
   private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
   /** The swing began this frame, so its first frame is shown whole. */
@@ -58,6 +67,10 @@ export class UnitRenderer {
     this.fx = new FxManager(scene);
     this.numbers = new DamageNumbers(scene);
     this.bars = scene.add.graphics().setDepth(OVERLAY_DEPTH);
+    this.warnings = scene.add.graphics().setDepth(DEPTH.SHADOW - 0.1);
+    // The bar outlives a level, so it is cleared on the way in and on the way out.
+    app.hud.boss(null);
+    scene.events.once("shutdown", () => app.hud.boss(null));
     // Wider than the screen, so a shaking camera shows no unlit edge.
     const { width: viewW, height: viewH } = scene.scale;
     this.flash = scene.add
@@ -82,12 +95,24 @@ export class UnitRenderer {
       }
       case "swing":
       case "skill":
+        if (event.type === "skill" && event.skill === "frostNova") {
+          // The nova is a burst of ice round the hero: the sword does not turn.
+          this.fx.play("frost", hero.x, hero.y);
+          sfx.play("frost");
+          break;
+        }
         this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
         this.swingStarted = true;
         this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim);
         sfx.play("swing");
         break;
       case "hit":
+        if (event.amount === 0) {
+          // A boss between phases shrugs the blow off.
+          this.numbers.show(0, event.enemy.x, event.enemy.y, BLOCKED_NUMBER);
+          sfx.play("deny");
+          break;
+        }
         this.fx.play("hit", event.enemy.x, event.enemy.y);
         this.numbers.show(event.amount, event.enemy.x, event.enemy.y, DEALT_NUMBER);
         sfx.play("hit");
@@ -97,6 +122,7 @@ export class UnitRenderer {
         const image = this.enemies.get(enemy.id);
         this.enemies.delete(enemy.id);
         if (!image) break;
+        if (enemy.kind in BOSSES) this.bossFalls(enemy);
         // The death itself is not delayed: the enemy is already gone from the fight, only the picture stays.
         const at = clearSpot(this.map, enemy, FEEL.death.halfPx);
         const { w, h, alpha } = FEEL.death.shadow;
@@ -116,7 +142,18 @@ export class UnitRenderer {
       case "dead":
         this.fx.play("poof", hero.x, hero.y);
         break;
-      // shortcut: shots, hazards and boss phases are not pictured until the combat stream draws them.
+      case "shoot":
+        sfx.play("throw");
+        break;
+      case "impact":
+        this.fx.play("impact", event.at.x, event.at.y);
+        break;
+      case "bossPhase":
+        this.fx.play("phase", event.enemy.x, event.enemy.y);
+        if (save.settings.shake) this.scene.cameras.main.shake(FEEL.phaseShake.ms, FEEL.phaseShake.intensity, true);
+        sfx.play("roar");
+        break;
+      // Hazards are drawn from the battle's list every frame; spawns of shots are found there too.
       default:
         break;
     }
@@ -193,15 +230,92 @@ export class UnitRenderer {
       const def = BALANCE.enemies[enemy.kind];
       if (enemy.hp < def.maxHp) drawBar(this.bars, enemy.x, enemy.y, enemy.hp, battle.chunk(enemy), def.maxHp);
       const winding = battle.phase === "playing" && enemy.brain.phase === "windup";
-      const since = def.windupMs - enemy.brain.timerMs;
-      // With flashes off the warning stays lit instead of blinking.
-      const warn = winding && (!flash || Math.floor(since / FEEL.blinkMs) % 2 === 0);
+      const warn = winding && warnLit(flash, enemy.brain.timerMs);
+      image.setAlpha(enemy.invulnerable ? FEEL.invulnerableAlpha : 1);
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.
       this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null);
     }
+    this.drawShots();
+    this.drawWarnings();
+    this.drawBossBar();
     let glare = 0;
     for (const corpse of this.dying) glare = Math.max(glare, this.drawCorpse(corpse));
     this.flash.setAlpha(flash && !this.paused ? glare * FEEL.death.flashAlpha : 0);
+  }
+
+  /** Stones and orbs in flight; an image lives as long as its projectile does. */
+  private drawShots(): void {
+    const seen = ++this.drawn;
+    for (const shot of this.battle.projectiles) {
+      let entry = this.shots.get(shot.id);
+      if (!entry) this.shots.set(shot.id, (entry = { image: this.addModel(shot.model, shot.x, shot.y), seen }));
+      entry.seen = seen;
+      entry.image
+        .setPosition(shot.x, shot.y - FEEL.shotLift)
+        .setFrame(angleToStep(Math.atan2(shot.vy, shot.vx)))
+        .setDepth(shot.y);
+    }
+    for (const [id, entry] of this.shots) {
+      if (entry.seen === seen) continue;
+      entry.image.destroy();
+      this.shots.delete(id);
+    }
+  }
+
+  /**
+   * Every warned area: an outline, and a fill that grows from nothing to the whole area as the hit
+   * comes closer. It never blinks, flash setting or not.
+   */
+  private drawWarnings(): void {
+    const g = this.warnings.clear();
+    const { color, baseAlpha, fillAlpha, lineAlpha } = FEEL.hazard;
+    const seen = ++this.drawn;
+    for (const area of this.battle.hazards) {
+      this.areas.set(area.id, { area, seen });
+      const grown = Math.min(1, Math.max(0, 1 - area.leftMs / area.delayMs));
+      if (area.shape === "circle") {
+        g.fillStyle(color, baseAlpha).fillCircle(area.x, area.y, area.radius);
+        g.fillStyle(color, fillAlpha).fillCircle(area.x, area.y, area.radius * grown);
+        g.lineStyle(1, color, lineAlpha).strokeCircle(area.x, area.y, area.radius);
+        continue;
+      }
+      // The corners of the strip: the start edge, then the same edge moved along the line.
+      const [cos, sin] = [Math.cos(area.angle), Math.sin(area.angle)];
+      const [x0, y0, x1, y1] = [area.x - sin * area.radius, area.y + cos * area.radius, area.x + sin * area.radius, area.y - cos * area.radius];
+      const strip = (length: number, alpha: number): void => {
+        const [dx, dy] = [cos * length, sin * length];
+        g.fillStyle(color, alpha).fillTriangle(x0, y0, x1, y1, x1 + dx, y1 + dy).fillTriangle(x0, y0, x0 + dx, y0 + dy, x1 + dx, y1 + dy);
+      };
+      strip(area.length, baseAlpha);
+      strip(area.length * grown, fillAlpha);
+      const [dx, dy] = [cos * area.length, sin * area.length];
+      g.lineStyle(1, color, lineAlpha).lineBetween(x0, y0, x1, y1).lineBetween(x1, y1, x1 + dx, y1 + dy);
+      g.lineBetween(x1 + dx, y1 + dy, x0 + dx, y0 + dy).lineBetween(x0 + dx, y0 + dy, x0, y0);
+    }
+    for (const [id, { area, seen: last }] of this.areas) {
+      if (last === seen) continue;
+      this.areas.delete(id);
+      // One that ran out went off; one cleared by the end of the fight did not.
+      if (area.leftMs <= 0) {
+        this.fx.play("slam", area.x + Math.cos(area.angle) * area.length, area.y + Math.sin(area.angle) * area.length);
+        this.app.sfx.play("slam");
+      }
+    }
+  }
+
+  private drawBossBar(): void {
+    const boss = this.battle.enemies.find((enemy) => enemy.kind in BOSSES);
+    const name = boss ? BOSS_NAMES[boss.kind as keyof typeof BOSSES] : "";
+    this.app.hud.boss(boss ? { name, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
+  }
+
+  /** A boss falls bigger than a goblin: the whole screen shakes and its spirit goes up. */
+  private bossFalls(enemy: Enemy): void {
+    const { sfx, save } = this.app;
+    this.fx.play("phase", enemy.x, enemy.y);
+    this.fx.play("slam", enemy.x, enemy.y);
+    if (save.settings.shake) this.scene.cameras.main.shake(FEEL.bossDeathShake.ms, FEEL.bossDeathShake.intensity, true);
+    sfx.play("roar");
   }
 
   /** The doomed enemy and the stone coming down on it. Returns the strength of its screen flash. */
