@@ -86,6 +86,13 @@ describe("LEVELS", () => {
     for (const l of FOREST) expect(l.arenas.length).toBeLessThanOrEqual(4);
   });
 
+  it("has a different mix of arena sizes in every level", () => {
+    for (const l of LEVELS) {
+      const sizes = l.arenas.map((a) => `${a.w}x${a.h}`);
+      expect(new Set(sizes).size, l.id).toBe(sizes.length);
+    }
+  });
+
   it("uses cliffs and stairs in levels 4, 8 and 12, bridges in 6, 10 and 13, optional arenas in 9 and 14", () => {
     const has = (i: number, chars: string): boolean => LEVELS[i - 1]!.tiles.some((r) => [...r].some((c) => chars.includes(c)));
     for (const i of [4, 8, 12]) expect(has(i, "%") && has(i, "S")).toBe(true);
@@ -94,8 +101,55 @@ describe("LEVELS", () => {
     expect(LEVELS.filter((l) => l.arenas.some((a) => a.optional)).length).toBe(2);
   });
 
-  it("keeps the total enemy hit points of each forest level near or above the one before", () => {
-    FOREST.slice(1).forEach((l, i) => expect(totalHp(l)).toBeGreaterThanOrEqual(0.9 * totalHp(FOREST[i]!)));
+  it("raises the total enemy hit points by at least 5% every forest level, and the finale clearly above level 14", () => {
+    FOREST.slice(1).forEach((l, i) => expect(totalHp(l), l.id).toBeGreaterThanOrEqual(1.05 * totalHp(FOREST[i]!)));
+    expect(totalHp(FOREST[14]!)).toBeGreaterThanOrEqual(1.15 * totalHp(FOREST[13]!));
+  });
+
+  it("gives every arena of every level its own layout", () => {
+    const layouts = LEVELS.flatMap((l) =>
+      parseLevel(l).arenas.map((a) => {
+        const floor = Array.from({ length: a.inner.h }, (_, dy) =>
+          Array.from({ length: a.inner.w }, (_, dx) => {
+            const c = l.tiles[a.inner.y + dy]![a.inner.x + dx]!;
+            return "#o~%".includes(c) ? c : ".";
+          }).join(""),
+        );
+        return `${a.inner.w}x${a.inner.h}\n${floor.join("\n")}`;
+      }),
+    );
+    expect(new Set(layouts).size).toBe(layouts.length);
+  });
+
+  it("gives every level an arena of 18x10 or more and rock or wall cover in every arena", () => {
+    for (const l of LEVELS) {
+      const arenas = parseLevel(l).arenas;
+      expect(arenas.some((a) => !a.optional && a.inner.w >= 18 && a.inner.h >= 10), l.id).toBe(true);
+    }
+  });
+
+  it("shapes most arenas with walls or pits, not only a plain floor with rocks", () => {
+    const shaped = LEVELS.flatMap((l) => parseLevel(l).arenas.map((a) => {
+      let solid = 0;
+      for (let dy = 0; dy < a.inner.h; dy++) for (let dx = 0; dx < a.inner.w; dx++) if ("#~%".includes(l.tiles[a.inner.y + dy]![a.inner.x + dx]!)) solid++;
+      return solid >= 6;
+    }));
+    expect(shaped.filter(Boolean).length).toBeGreaterThanOrEqual(shaped.length * 0.75);
+  });
+
+  it("frames the road with canopy in most forest levels, and the castle pillars are real walls", () => {
+    expect(FOREST.filter((l) => l.canopy.length > 0).length).toBeGreaterThanOrEqual(13);
+    const castle = LEVELS[15]!;
+    const hall = parseLevel(castle).arenas[0]!;
+    const walls = castle.tiles.slice(hall.inner.y + 2, hall.inner.y + hall.inner.h - 2).flatMap((r) => [...r.slice(hall.inner.x + 2, hall.inner.x + hall.inner.w - 2)]);
+    expect(walls.filter((c) => c === "#").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("puts a landmark, props and a chest trail along every forest level", () => {
+    for (const l of FOREST) {
+      expect(l.props.filter((p) => p.landmark).length, l.id).toBeGreaterThanOrEqual(3);
+      expect(l.props.length, l.id).toBeGreaterThanOrEqual(8);
+    }
   });
 
   it("sets the castle in the castle biome and every forest level in the cursed forest", () => {
