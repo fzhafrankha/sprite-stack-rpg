@@ -52,6 +52,7 @@ export class Hud {
   private screen: HudScreen = "none";
   private shown = "";
   private coins = 0;
+  private chunkWidth = "";
 
   constructor(
     private readonly root: HTMLElement,
@@ -69,8 +70,10 @@ export class Hud {
   }
 
   set(v: { hp: number; chunk: number; maxHp: number; potions: number; coins: number; skillReadyIn: number }): void {
+    const width = `${(v.chunk / v.maxHp) * 100}%`;
+    if (width !== this.chunkWidth) this.find(".chunk").style.width = this.chunkWidth = width;
     const seconds = Math.ceil(v.skillReadyIn / 1000);
-    const next = [v.hp, v.chunk, v.maxHp, v.potions, v.coins, seconds].join();
+    const next = [v.hp, v.maxHp, v.potions, v.coins, seconds].join();
     if (next === this.shown) return;
     this.shown = next;
     this.coins = v.coins;
@@ -78,7 +81,6 @@ export class Hud {
     meter.setAttribute("aria-valuemax", String(v.maxHp));
     meter.setAttribute("aria-valuenow", String(v.hp));
     this.find(".fill").style.width = `${(v.hp / v.maxHp) * 100}%`;
-    this.find(".chunk").style.width = `${(v.chunk / v.maxHp) * 100}%`;
     this.find(".hp span").textContent = `${v.hp} / ${v.maxHp}`;
     this.find('[data-stat="coins"]').textContent = `Coins ${v.coins}`;
     this.find('[data-stat="potions"]').textContent = `Potions ${v.potions}`;

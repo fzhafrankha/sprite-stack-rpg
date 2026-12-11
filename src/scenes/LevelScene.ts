@@ -6,6 +6,7 @@ import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
+import { hopHeight } from "../game/hop";
 import { parseLevel, TILE_SIZE } from "../game/level";
 import { isPaused, nextMenu } from "../game/pause";
 import { clampDelta } from "../game/time";
@@ -32,7 +33,6 @@ interface View {
 
 interface EnemyView extends View {
   enemy: Enemy;
-  flashMs: number;
 }
 
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
@@ -49,6 +49,8 @@ export class LevelScene extends Phaser.Scene {
   private hero!: View;
   private sword!: Phaser.GameObjects.Image;
   private enemies = new Map<number, EnemyView>();
+  /** Killed enemies still showing their white flash; no body, no rules. */
+  private dying: Pick<EnemyView, "enemy" | "image">[] = [];
   private enemyBodies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
   private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
@@ -63,6 +65,7 @@ export class LevelScene extends Phaser.Scene {
   create(): void {
     // The same instance is reused on restart, so every field starts over here.
     this.enemies = new Map();
+    this.dying = [];
     this.swing = null;
     this.menuOpen = false;
     this.paused = false;
@@ -203,10 +206,12 @@ export class LevelScene extends Phaser.Scene {
     for (const event of events) this.apply(event);
 
     this.writeBody(this.hero, battle.hero);
-    for (const view of this.enemies.values()) {
-      view.flashMs -= dt;
-      this.writeBody(view, view.enemy);
-    }
+    for (const view of this.enemies.values()) this.writeBody(view, view.enemy);
+    this.dying = this.dying.filter(({ enemy, image }) => {
+      if (this.flashing(enemy)) return true;
+      image.destroy();
+      return false;
+    });
     if (battle.phase === "playing") this.playedMs += dt;
     this.fx.update(dt);
     this.numbers.update(dt);
@@ -220,7 +225,7 @@ export class LevelScene extends Phaser.Scene {
         const { enemy } = event;
         const body = this.add.zone(enemy.x, enemy.y, BODY_SIZE, BODY_SIZE);
         this.enemyBodies.add(body);
-        this.enemies.set(enemy.id, { enemy, body, image: this.addModel("goblin", enemy.x, enemy.y), flashMs: 0 });
+        this.enemies.set(enemy.id, { enemy, body, image: this.addModel("goblin", enemy.x, enemy.y) });
         this.fx.play("poof", enemy.x, enemy.y);
         break;
       }
@@ -231,8 +236,6 @@ export class LevelScene extends Phaser.Scene {
         sfx.play("swing");
         break;
       case "hit": {
-        const view = this.enemies.get(event.enemy.id);
-        if (view && save.settings.flash) view.flashMs = FEEL.hitFlashMs;
         this.fx.play("hit", event.enemy.x, event.enemy.y);
         this.numbers.show(event.amount, event.enemy.x, event.enemy.y, DEALT_NUMBER);
         sfx.play("hit");
@@ -240,8 +243,16 @@ export class LevelScene extends Phaser.Scene {
       }
       case "kill": {
         const view = this.enemies.get(event.enemy.id);
-        view?.image.destroy();
-        view?.body.destroy();
+        if (view) {
+          view.body.destroy();
+          // The death itself is not delayed: only the picture stays for the length of the flash.
+          if (this.flashing(view.enemy)) {
+            this.paint(view.image, true);
+            this.dying.push(view);
+          } else {
+            view.image.destroy();
+          }
+        }
         this.enemies.delete(event.enemy.id);
         this.fx.play("poof", event.enemy.x, event.enemy.y);
         // Saved at once, so coins survive a retry, a death or a reload.
@@ -269,14 +280,17 @@ export class LevelScene extends Phaser.Scene {
     const battle = this.battle!;
     const { hero } = battle;
     const { x, y } = (this.hero.body.body as Phaser.Physics.Arcade.Body).center;
-    const bob = this.bob(hero);
+    const lift = this.lift(hero);
+    const white = this.flashing(hero);
+    // A fatal strike still gets its flash.
+    const shown = battle.phase !== "dead" || white;
     const facing = this.swing?.aim ?? hero.facing;
     this.hero.image
-      .setPosition(x, y - bob)
+      .setPosition(x, y - lift)
       .setFrame(angleToStep(facing))
       .setDepth(y)
       .setAlpha(battle.dashing ? FEEL.dashAlpha : 1)
-      .setVisible(battle.phase !== "dead");
+      .setVisible(shown);
 
     let blade = facing + FEEL.swordRestRad;
     if (this.swing) {
@@ -287,17 +301,19 @@ export class LevelScene extends Phaser.Scene {
     const sx = x + Math.cos(side) * FEEL.handSide + Math.cos(blade) * FEEL.gripOffset;
     const sy = y + Math.sin(side) * FEEL.handSide + Math.sin(blade) * FEEL.gripOffset;
     this.sword
-      .setPosition(sx, sy - FEEL.handHeight - bob)
+      .setPosition(sx, sy - FEEL.handHeight - lift)
       .setFrame(angleToStep(blade))
       .setDepth(sy > y ? y + 0.1 : y - 0.1)
-      .setVisible(battle.phase !== "dead");
+      .setVisible(shown);
+    this.paint(this.hero.image, white);
+    this.paint(this.sword, white);
 
     const { flash } = this.app.save.settings;
     this.bars.clear();
-    for (const { enemy, body, image, flashMs } of this.enemies.values()) {
+    for (const { enemy, body, image } of this.enemies.values()) {
       const at = (body.body as Phaser.Physics.Arcade.Body).center;
       image
-        .setPosition(at.x, at.y - this.bob(enemy))
+        .setPosition(at.x, at.y - this.lift(enemy))
         .setFrame(angleToStep(enemy.facing))
         .setDepth(at.y);
       const { maxHp } = BALANCE.enemies[enemy.kind];
@@ -306,17 +322,27 @@ export class LevelScene extends Phaser.Scene {
       const since = BALANCE.enemies[enemy.kind].windupMs - enemy.ai.timerMs;
       // With flashes off the warning stays lit instead of blinking.
       const warn = winding && (!flash || Math.floor(since / FEEL.blinkMs) % 2 === 0);
-      if (warn || flashMs > 0) {
-        image.setTint(warn ? FEEL.windupTint : 0xffffff).setTintMode(Phaser.TintModes.FILL);
-      } else {
-        image.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
-      }
+      // The hit flash wins over the warning: a hit enemy is usually still in its windup.
+      this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null);
     }
   }
 
-  private bob(unit: Unit): number {
-    // Sliding from a knockback is not walking.
-    if (this.battle!.frozen(unit)) return 0;
+  private flashing(unit: Unit): boolean {
+    return this.app.save.settings.flash && this.battle!.sinceHit(unit) < FEEL.hitFlashMs;
+  }
+
+  /** Solid white while flashing, otherwise solid `fill`, otherwise the model's own colours. */
+  private paint(image: Phaser.GameObjects.Image, white: boolean, fill: number | null = null): void {
+    const color = white ? 0xffffff : fill;
+    if (color === null) image.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    else image.setTint(color).setTintMode(Phaser.TintModes.FILL);
+  }
+
+  /** How far above its feet a character is drawn: the hit hop, or the walking bob. */
+  private lift(unit: Unit): number {
+    const since = this.battle!.sinceHit(unit);
+    // Whole pixels, and no bob on top of the hop.
+    if (since < FEEL.hopMs) return Math.round(hopHeight(since, FEEL.hopPx, FEEL.hopMs));
     return unit.vx || unit.vy ? Math.round(Math.abs(Math.sin(this.playedMs / FEEL.bobMs))) * FEEL.bobPx : 0;
   }
 

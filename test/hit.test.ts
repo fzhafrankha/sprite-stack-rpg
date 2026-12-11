@@ -4,6 +4,7 @@ import { HIT } from "../src/config/hit";
 import { validateHit } from "../src/config/validate";
 import { level01 } from "../src/data/levels/level01";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
+import { hopHeight } from "../src/game/hop";
 import { parseLevel, type LevelDef } from "../src/game/level";
 
 const level = parseLevel(level01);
@@ -47,7 +48,7 @@ function swing(battle: Battle, dt = 20): BattleEvent[] {
 
 describe("hit config", () => {
   it("holds the owner's timings", () => {
-    expect([HIT.freezeMs, HIT.chunkMs]).toEqual([300, 400]);
+    expect([HIT.freezeMs, HIT.chunkMs]).toEqual([100, 400]);
   });
 
   it("rejects bad values at load", () => {
@@ -66,23 +67,25 @@ describe("freeze on an enemy", () => {
     swing(b);
     expect(b.frozen(b.enemies[0]!)).toBe(true);
     run(b, HIT.freezeMs - 20);
+    expect(b.frozen(b.enemies[0]!)).toBe(true);
     expect(b.enemies[0]!.ai).toEqual(ai);
     run(b, 20);
     expect(b.frozen(b.enemies[0]!)).toBe(false);
     expect(b.enemies[0]!.ai).toEqual({ phase: "windup", timerMs: ai.timerMs - 20 });
   });
 
-  it("does not move or turn while frozen, then chases again", () => {
+  it("only slides and does not turn while frozen, then chases again", () => {
     const b = start();
     place(b, 20);
     swing(b);
-    run(b, HIT.knockbackMs);
+    const e = b.enemies[0]!;
+    const { facing } = e;
     place(b, 0, 200);
-    const { facing } = b.enemies[0]!;
-    b.step(20, idle);
-    expect([b.enemies[0]!.vx, b.enemies[0]!.vy, b.enemies[0]!.facing]).toEqual([0, 0, facing]);
-    run(b, HIT.freezeMs);
-    expect(Math.hypot(b.enemies[0]!.vx, b.enemies[0]!.vy)).toBeCloseTo(grunt.speed);
+    run(b, HIT.freezeMs - 20);
+    expect(e.facing).toBe(facing);
+    expect(e.vy).toBeCloseTo(0); // still the slide along x, not a chase towards the hero
+    run(b, 40);
+    expect(Math.hypot(e.vx, e.vy)).toBeCloseTo(grunt.speed);
   });
 
   it("leaves the other enemies running", () => {
@@ -100,8 +103,8 @@ describe("freeze on an enemy", () => {
     place(b, 20);
     b.enemies[0]!.hp = 100; // survives both hits
     swing(b);
-    run(b, 200);
-    b.step(20, act({ skill: true })); // second hit, 220 ms after the first
+    run(b, HIT.freezeMs / 2 - 20);
+    b.step(20, act({ skill: true })); // second hit, half way through the first freeze
     run(b, HIT.freezeMs - 20);
     expect(b.frozen(b.enemies[0]!)).toBe(true);
     run(b, 20);
@@ -141,14 +144,14 @@ describe("freeze on the hero", () => {
     const b = start(2);
     place(b, grunt.attackRange);
     Object.assign(b.enemies[1]!, { x: b.hero.x, y: b.hero.y + 200 });
-    run(b, 100);
+    run(b, 60);
     Object.assign(b.enemies[1]!, { x: b.hero.x - grunt.attackRange, y: b.hero.y });
-    run(b, grunt.windupMs - 100 + 20); // the first strike lands
+    run(b, grunt.windupMs - 60 + 20); // the first strike lands
     expect(b.hero.hp).toBe(knight.maxHp - grunt.damage);
-    run(b, 100); // the second one lands
+    run(b, 60); // the second one lands inside the first freeze
     expect(b.hero.hp).toBe(knight.maxHp - 2 * grunt.damage);
     run(b, HIT.freezeMs - 40);
-    expect(b.frozen(b.hero)).toBe(true);
+    expect(b.frozen(b.hero)).toBe(true); // the first freeze alone would be over
   });
 });
 
@@ -160,7 +163,7 @@ describe("knockback", () => {
     let y = 0;
     swing(b, dt);
     const e = b.enemies[0]!;
-    for (let t = 0; t < HIT.freezeMs - dt; t += dt) {
+    while (b.frozen(e)) {
       x += (e.vx * dt) / 1000;
       y += (e.vy * dt) / 1000;
       b.step(dt, idle);
@@ -174,8 +177,10 @@ describe("knockback", () => {
     struck(b, act({ move: right })); // the grunt stands to the right
     expect(b.hero.vx).toBeLessThan(0);
     expect(b.hero.vy).toBeCloseTo(0);
-    run(b, HIT.knockbackMs, act({ move: right }));
-    expect(b.hero.vx).toBeCloseTo(0);
+    run(b, HIT.knockbackMs - 20, act({ move: right }));
+    expect(b.hero.vx).toBeLessThanOrEqual(0);
+    run(b, 20, act({ move: right }));
+    expect(b.hero.vx).toBeCloseTo(knight.speed); // slide over, control back
   });
 
   it("pushes along the attacker's facing when the two overlap", () => {
@@ -189,30 +194,38 @@ describe("knockback", () => {
 });
 
 describe("white health chunk", () => {
-  it("shows the lost part for chunkMs", () => {
+  it("shrinks linearly to the current health over chunkMs", () => {
     const b = start();
     place(b, 20);
     expect(b.chunk(b.enemies[0]!)).toBe(grunt.maxHp);
     swing(b);
     const e = b.enemies[0]!;
-    expect([e.hp, b.chunk(e)]).toEqual([grunt.maxHp - knight.attackDamage, grunt.maxHp]);
-    run(b, HIT.chunkMs - 20);
-    expect(b.chunk(e)).toBe(grunt.maxHp);
+    const lost = knight.attackDamage;
+    expect([e.hp, b.chunk(e)]).toEqual([grunt.maxHp - lost, grunt.maxHp]);
+    run(b, HIT.chunkMs / 4);
+    expect(b.chunk(e)).toBeCloseTo(e.hp + lost * 0.75);
+    run(b, HIT.chunkMs / 4);
+    expect(b.chunk(e)).toBeCloseTo(e.hp + lost * 0.5);
+    run(b, HIT.chunkMs / 2 - 20);
+    expect(b.chunk(e)).toBeGreaterThan(e.hp);
     run(b, 20);
     expect(b.chunk(e)).toBe(e.hp);
   });
 
-  it("extends the same chunk on a further hit inside the window", () => {
+  it("goes on from where it was on a further hit, then takes chunkMs again", () => {
     const b = start();
-    struck(b);
-    run(b, 100);
-    b.step(20, idle);
+    place(b, 20);
     const e = b.enemies[0]!;
-    e.ai = { phase: "windup", timerMs: 20 };
-    Object.assign(e, { x: b.hero.x + grunt.attackRange, y: b.hero.y });
-    run(b, HIT.freezeMs); // a second strike lands within 400 ms of the first
-    expect(b.hero.hp).toBe(knight.maxHp - 2 * grunt.damage);
-    expect(b.chunk(b.hero)).toBe(knight.maxHp);
+    e.hp = 100;
+    swing(b);
+    run(b, HIT.chunkMs / 2 - 20);
+    b.step(20, idle);
+    const before = b.chunk(e); // half of the first chunk is left
+    expect(before).toBeCloseTo(e.hp + knight.attackDamage / 2);
+    b.step(0, act({ skill: true }));
+    expect(b.chunk(e)).toBeCloseTo(before);
+    run(b, HIT.chunkMs / 2);
+    expect(b.chunk(e)).toBeCloseTo(e.hp + (before - e.hp) / 2);
   });
 
   it("never sits below the health after a potion", () => {
@@ -220,6 +233,7 @@ describe("white health chunk", () => {
     struck(b);
     run(b, HIT.freezeMs - 20);
     b.step(20, act({ potion: true }));
+    expect(b.hero.hp).toBe(knight.maxHp);
     expect(b.chunk(b.hero)).toBe(b.hero.hp);
   });
 
@@ -255,5 +269,38 @@ describe("damage amounts", () => {
     run(b, grunt.windupMs - 40);
     expect(run(b, 80, act({ dash: true }))).toEqual([]);
     expect([b.frozen(b.hero), b.chunk(b.hero)]).toEqual([false, knight.maxHp]);
+  });
+});
+
+describe("time since the hit", () => {
+  it("is endless before a hit, restarts on one and stands still without steps", () => {
+    const b = start();
+    place(b, 20);
+    const e = b.enemies[0]!;
+    expect(b.sinceHit(e)).toBe(Infinity);
+    swing(b);
+    expect(b.sinceHit(e)).toBe(0);
+    run(b, 60);
+    expect(b.sinceHit(e)).toBe(60);
+    expect(b.sinceHit(e)).toBe(60); // paused: no step, no time
+  });
+
+  it("keeps running for a killed enemy, so its last flash can end", () => {
+    const b = start(2);
+    place(b, 200);
+    const dead = b.enemies[0]!;
+    Object.assign(dead, { x: b.hero.x + 20, y: b.hero.y });
+    dead.hp = 1;
+    swing(b);
+    expect(b.enemies).not.toContain(dead);
+    run(b, 100);
+    expect(b.sinceHit(dead)).toBe(100);
+  });
+});
+
+describe("hop", () => {
+  it("goes up once and comes back down", () => {
+    expect([0, 75, 150, 200, Infinity].map((t) => hopHeight(t, 4, 150))).toEqual([0, 4, 0, 0, 0]);
+    expect(hopHeight(37.5, 4, 150)).toBeCloseTo(3);
   });
 });

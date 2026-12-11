@@ -21,7 +21,11 @@ export const FEEL = {
   shakeMs: 120,
   shakeIntensity: 0.008,
   flashMs: 120,
+  /** Solid white silhouette on whoever was hit. */
   hitFlashMs: 90,
+  /** The single hop of a hit sprite. */
+  hopPx: 4,
+  hopMs: 150,
   /** Damage numbers: lifetime, distance risen and starting height above the feet. */
   numberMs: 600,
   numberRisePx: 10,

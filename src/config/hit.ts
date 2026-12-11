@@ -12,7 +12,7 @@ export interface HitDef {
 
 /** What a hit does to any actor. Freeze and knockback change fights, so they are not in FEEL. */
 export const HIT: HitDef = validateHit({
-  freezeMs: 300,
+  freezeMs: 100,
   knockbackPx: 8,
   knockbackMs: 100,
   chunkMs: 400,

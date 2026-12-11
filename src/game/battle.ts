@@ -98,12 +98,19 @@ export class Battle {
 
   /** A hit actor can neither move nor act. */
   frozen(unit: Unit): boolean {
-    return this.now - unit.hitAt < HIT.freezeMs;
+    return this.sinceHit(unit) < HIT.freezeMs;
   }
 
-  /** Health the bar shows as already there: above unit.hp it is the white chunk. */
+  /** Milliseconds of play since the latest hit; Infinity if never hit. */
+  sinceHit(unit: Unit): number {
+    return this.now - unit.hitAt;
+  }
+
+  /** Where the health bar ends: above unit.hp it is the white chunk, shrinking to zero over chunkMs. */
   chunk(unit: Unit): number {
-    return this.now - unit.hitAt < HIT.chunkMs ? Math.max(unit.hp, unit.chunkHp) : unit.hp;
+    const left = Math.max(0, 1 - this.sinceHit(unit) / HIT.chunkMs);
+    // A potion can lift hp above the chunk's old top.
+    return unit.hp + Math.max(0, unit.chunkHp - unit.hp) * left;
   }
 
   step(dtMs: number, intent: Intent): BattleEvent[] {
