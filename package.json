@@ -1,0 +1,21 @@
+{
+  "name": "game-pixel-rpg",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build"
+  },
+  "dependencies": {
+    "phaser": "4.2.1",
+    "pixelfx": "github:patch-gg/pixelfx#5294518ce7c72e48b6100a744596e0acf57f2826"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "vite": "~8.4.2",
+    "vitest": "5.1.2"
+  }
+}
