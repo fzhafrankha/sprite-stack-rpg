@@ -1,4 +1,5 @@
 import type { Balance, EnemyDef, EnemyId, HeroDef, HeroId } from "../types/shared";
+import type { HitDef } from "./hit";
 
 // Records, not arrays: the compiler rejects a missing or extra key when a type changes.
 const HERO_IDS: Record<HeroId, true> = { knight: true };
@@ -26,6 +27,12 @@ const ENEMY_FIELDS: Record<keyof EnemyDef, true> = {
   coins: true,
 };
 const POTION_FIELDS: Record<keyof Balance["potion"], true> = { heal: true, maxCarry: true };
+const HIT_FIELDS: Record<keyof HitDef, true> = {
+  freezeMs: true,
+  knockbackPx: true,
+  knockbackMs: true,
+  chunkMs: true,
+};
 
 function object(value: unknown, path: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -56,4 +63,13 @@ export function validateBalance(b: unknown): Balance {
   table(root.enemies, ENEMY_IDS, ENEMY_FIELDS, "enemies");
   numbers(root.potion, POTION_FIELDS, "potion");
   return b as Balance;
+}
+
+export function validateHit(h: unknown): HitDef {
+  numbers(h, HIT_FIELDS, "hit");
+  const hit = h as HitDef;
+  if (hit.knockbackMs === 0 || hit.knockbackMs > hit.freezeMs) {
+    throw new Error(`Invalid balance: hit.knockbackMs must be above 0 and at most freezeMs, got ${hit.knockbackMs}`);
+  }
+  return hit;
 }

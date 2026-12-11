@@ -9,7 +9,7 @@ const MENU_POINTER = -1;
 
 const MARKUP = `
   <div class="stats">
-    <div class="hp" role="meter" aria-label="Health" aria-valuemin="0"><div class="fill"></div><span></span></div>
+    <div class="hp" role="meter" aria-label="Health" aria-valuemin="0"><div class="chunk"></div><div class="fill"></div><span></span></div>
     <span data-stat="coins"></span>
     <span data-stat="potions"></span>
     <span data-stat="skill"></span>
@@ -68,9 +68,9 @@ export class Hud {
     });
   }
 
-  set(v: { hp: number; maxHp: number; potions: number; coins: number; skillReadyIn: number }): void {
+  set(v: { hp: number; chunk: number; maxHp: number; potions: number; coins: number; skillReadyIn: number }): void {
     const seconds = Math.ceil(v.skillReadyIn / 1000);
-    const next = [v.hp, v.maxHp, v.potions, v.coins, seconds].join();
+    const next = [v.hp, v.chunk, v.maxHp, v.potions, v.coins, seconds].join();
     if (next === this.shown) return;
     this.shown = next;
     this.coins = v.coins;
@@ -78,6 +78,7 @@ export class Hud {
     meter.setAttribute("aria-valuemax", String(v.maxHp));
     meter.setAttribute("aria-valuenow", String(v.hp));
     this.find(".fill").style.width = `${(v.hp / v.maxHp) * 100}%`;
+    this.find(".chunk").style.width = `${(v.chunk / v.maxHp) * 100}%`;
     this.find(".hp span").textContent = `${v.hp} / ${v.maxHp}`;
     this.find('[data-stat="coins"]').textContent = `Coins ${v.coins}`;
     this.find('[data-stat="potions"]').textContent = `Potions ${v.potions}`;

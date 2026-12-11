@@ -1,4 +1,5 @@
 import { BODY_SIZE } from "../config/feel";
+import { HIT } from "../config/hit";
 import type { Balance, EnemyDef, EnemyId, HeroDef, Vec } from "../types/shared";
 import { applyDamage, Cooldown, nearestTarget, usePotion } from "./combat";
 import { stepEnemy, type EnemyState } from "./enemyAi";
@@ -22,6 +23,12 @@ export interface Unit extends Vec {
   vy: number;
   /** Radians, 0 = right. */
   facing: number;
+  /** Battle time of the latest hit taken; drives freeze, knockback and the white chunk. */
+  hitAt: number;
+  /** Unit direction of the latest knockback. */
+  knock: Vec;
+  /** Health at the top of the white chunk; only meaningful for chunkMs after hitAt. */
+  chunkHp: number;
 }
 
 export interface Hero extends Unit {
@@ -38,11 +45,18 @@ export type BattleEvent =
   | { type: "spawn"; enemy: Enemy }
   | { type: "swing"; aim: number }
   | { type: "spin"; aim: number }
-  | { type: "hit"; enemy: Enemy }
+  /** amount is the health actually lost. */
+  | { type: "hit"; enemy: Enemy; amount: number }
   | { type: "kill"; enemy: Enemy; coins: number }
-  | { type: "hurt" }
+  | { type: "hurt"; amount: number }
   | { type: "won" }
   | { type: "dead" };
+
+const unhit = (): Pick<Unit, "hitAt" | "knock" | "chunkHp"> => ({
+  hitAt: -Infinity,
+  knock: { x: 0, y: 0 },
+  chunkHp: 0,
+});
 
 /** One attempt at a level: every combat rule, no rendering. */
 export class Battle {
@@ -67,7 +81,7 @@ export class Battle {
     potions: number,
   ) {
     this.def = balance.heroes.knight;
-    this.hero = { ...level.start, hp: this.def.maxHp, potions, vx: 0, vy: 0, facing: 0 };
+    this.hero = { ...level.start, hp: this.def.maxHp, potions, vx: 0, vy: 0, facing: 0, ...unhit() };
     this.runner = new WaveRunner(waves);
     this.attackCooldown = new Cooldown(this.def.attackCooldownMs);
     this.skillCooldown = new Cooldown(this.def.skillCooldownMs);
@@ -82,12 +96,25 @@ export class Battle {
     return this.skillCooldown.remaining(this.now);
   }
 
+  /** A hit actor can neither move nor act. */
+  frozen(unit: Unit): boolean {
+    return this.now - unit.hitAt < HIT.freezeMs;
+  }
+
+  /** Health the bar shows as already there: above unit.hp it is the white chunk. */
+  chunk(unit: Unit): number {
+    return this.now - unit.hitAt < HIT.chunkMs ? Math.max(unit.hp, unit.chunkHp) : unit.hp;
+  }
+
   step(dtMs: number, intent: Intent): BattleEvent[] {
-    if (this.phase !== "playing") return [];
+    // The clock runs on after the end so the last white chunk still goes away.
     this.now += dtMs;
+    if (this.phase !== "playing") return [];
     const events: BattleEvent[] = [];
     this.stepHero(intent, events);
     this.stepEnemies(dtMs, events);
+    // Last, so a hit taken this step replaces the velocity chosen above.
+    for (const unit of [this.hero, ...this.enemies]) this.knockBack(unit, dtMs);
     if (this.hero.hp <= 0) {
       this.end("dead", events);
       return events;
@@ -98,6 +125,7 @@ export class Battle {
 
   private stepHero(intent: Intent, events: BattleEvent[]): void {
     const { hero, def } = this;
+    if (this.frozen(hero)) return;
     const moving = intent.move.x !== 0 || intent.move.y !== 0;
     if (moving) hero.facing = Math.atan2(intent.move.y, intent.move.x);
 
@@ -136,15 +164,44 @@ export class Battle {
   }
 
   private hit(enemy: Enemy, damage: number, events: BattleEvent[]): void {
-    if (enemy.hp <= 0) return;
-    enemy.hp = applyDamage(enemy.hp, damage);
-    events.push({ type: "hit", enemy });
+    const amount = this.damage(this.hero, enemy, damage);
+    if (amount === 0) return;
+    events.push({ type: "hit", enemy, amount });
     if (enemy.hp === 0) events.push({ type: "kill", enemy, coins: this.enemyDef(enemy).coins });
+  }
+
+  /** Returns the health actually lost; nothing else happens when that is zero. */
+  private damage(attacker: Unit, target: Unit, damage: number): number {
+    const hp = applyDamage(target.hp, damage);
+    const lost = target.hp - hp;
+    if (lost <= 0) return 0;
+    target.chunkHp = this.chunk(target);
+    target.hp = hp;
+    target.hitAt = this.now;
+    const dx = target.x - attacker.x;
+    const dy = target.y - attacker.y;
+    // Standing on the same spot there is no "away", so push where the attacker is looking.
+    const angle = dx || dy ? Math.atan2(dy, dx) : attacker.facing;
+    target.knock = { x: Math.cos(angle), y: Math.sin(angle) };
+    return lost;
+  }
+
+  /** A frozen unit only slides: knockbackPx over knockbackMs, whatever the frame length. */
+  private knockBack(unit: Unit, dtMs: number): void {
+    if (!this.frozen(unit)) return;
+    const left = unit.hitAt + HIT.knockbackMs - this.now;
+    // The velocity lasts one frame, so the last frame gets only the share that is left.
+    const share = left > 0 ? Math.min(1, left / dtMs) : 0;
+    const speed = (HIT.knockbackPx / HIT.knockbackMs) * 1000 * share;
+    unit.vx = unit.knock.x * speed;
+    unit.vy = unit.knock.y * speed;
   }
 
   private stepEnemies(dtMs: number, events: BattleEvent[]): void {
     const { hero } = this;
     for (const enemy of this.enemies) {
+      // Not stepping the AI keeps its timer where the hit found it.
+      if (this.frozen(enemy)) continue;
       const def = this.enemyDef(enemy);
       const dist = Math.hypot(hero.x - enemy.x, hero.y - enemy.y);
       const { state, strike, move } = stepEnemy(enemy.ai, dist, def, dtMs);
@@ -155,8 +212,8 @@ export class Battle {
       enemy.vy = way.y * def.speed;
       // The windup always ends in a strike; it lands only if the hero is still there and not dashing.
       if (strike && dist <= def.attackRange && !this.dashing && hero.hp > 0) {
-        hero.hp = applyDamage(hero.hp, def.damage);
-        events.push({ type: "hurt" });
+        const amount = this.damage(enemy, hero, def.damage);
+        if (amount > 0) events.push({ type: "hurt", amount });
       }
     }
   }
@@ -173,6 +230,7 @@ export class Battle {
         vx: 0,
         vy: 0,
         facing: Math.PI,
+        ...unhit(),
       };
       this.enemies.push(enemy);
       events.push({ type: "spawn", enemy });

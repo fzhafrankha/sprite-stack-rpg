@@ -4,6 +4,7 @@ import { BALANCE } from "../config/balance";
 import { BODY_SIZE, FEEL } from "../config/feel";
 import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
+import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
 import { parseLevel, TILE_SIZE } from "../game/level";
 import { isPaused, nextMenu } from "../game/pause";
@@ -36,10 +37,14 @@ interface EnemyView extends View {
 
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const HURT_COLOR = [150, 30, 30] as const;
+const DEALT_NUMBER = "#ffcd75";
+const TAKEN_NUMBER = "#ff5a4f";
 
 export class LevelScene extends Phaser.Scene {
   private battle: Battle | null = null;
   private fx!: FxManager;
+  private numbers!: DamageNumbers;
+  private bars!: Phaser.GameObjects.Graphics;
   private portrait!: MediaQueryList;
   private hero!: View;
   private sword!: Phaser.GameObjects.Image;
@@ -67,6 +72,8 @@ export class LevelScene extends Phaser.Scene {
     const battle = new Battle(level, level01.waves, BALANCE, this.app.save.potions);
     this.battle = battle;
     this.fx = new FxManager(this);
+    this.numbers = new DamageNumbers(this);
+    this.bars = this.add.graphics().setDepth(OVERLAY_DEPTH);
 
     const width = level.width * TILE_SIZE;
     const height = level.height * TILE_SIZE;
@@ -120,6 +127,7 @@ export class LevelScene extends Phaser.Scene {
     this.draw();
     this.app.hud.set({
       hp: battle.hero.hp,
+      chunk: battle.chunk(battle.hero),
       maxHp: BALANCE.heroes.knight.maxHp,
       potions: battle.hero.potions,
       coins: this.app.save.coins,
@@ -190,7 +198,8 @@ export class LevelScene extends Phaser.Scene {
       dash: controls.consume("dash"),
       potion: controls.consume("potion"),
     });
-    if (this.swing && (this.swing.leftMs -= dt) <= 0) this.swing = null;
+    // A frozen hero holds the sword where the hit caught it.
+    if (this.swing && !battle.frozen(battle.hero) && (this.swing.leftMs -= dt) <= 0) this.swing = null;
     for (const event of events) this.apply(event);
 
     this.writeBody(this.hero, battle.hero);
@@ -200,6 +209,7 @@ export class LevelScene extends Phaser.Scene {
     }
     if (battle.phase === "playing") this.playedMs += dt;
     this.fx.update(dt);
+    this.numbers.update(dt);
   }
 
   private apply(event: BattleEvent): void {
@@ -224,6 +234,7 @@ export class LevelScene extends Phaser.Scene {
         const view = this.enemies.get(event.enemy.id);
         if (view && save.settings.flash) view.flashMs = FEEL.hitFlashMs;
         this.fx.play("hit", event.enemy.x, event.enemy.y);
+        this.numbers.show(event.amount, event.enemy.x, event.enemy.y, DEALT_NUMBER);
         sfx.play("hit");
         break;
       }
@@ -240,6 +251,7 @@ export class LevelScene extends Phaser.Scene {
         break;
       }
       case "hurt":
+        this.numbers.show(event.amount, hero.x, hero.y, TAKEN_NUMBER);
         if (save.settings.shake) this.cameras.main.shake(FEEL.shakeMs, FEEL.shakeIntensity);
         if (save.settings.flash) this.cameras.main.flash(FEEL.flashMs, ...HURT_COLOR);
         sfx.play("hurt");
@@ -281,12 +293,15 @@ export class LevelScene extends Phaser.Scene {
       .setVisible(battle.phase !== "dead");
 
     const { flash } = this.app.save.settings;
+    this.bars.clear();
     for (const { enemy, body, image, flashMs } of this.enemies.values()) {
       const at = (body.body as Phaser.Physics.Arcade.Body).center;
       image
         .setPosition(at.x, at.y - this.bob(enemy))
         .setFrame(angleToStep(enemy.facing))
         .setDepth(at.y);
+      const { maxHp } = BALANCE.enemies[enemy.kind];
+      if (enemy.hp < maxHp) drawBar(this.bars, at.x, at.y, enemy.hp, battle.chunk(enemy), maxHp);
       const winding = battle.phase === "playing" && enemy.ai.phase === "windup";
       const since = BALANCE.enemies[enemy.kind].windupMs - enemy.ai.timerMs;
       // With flashes off the warning stays lit instead of blinking.
@@ -300,6 +315,8 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private bob(unit: Unit): number {
+    // Sliding from a knockback is not walking.
+    if (this.battle!.frozen(unit)) return 0;
     return unit.vx || unit.vy ? Math.round(Math.abs(Math.sin(this.playedMs / FEEL.bobMs))) * FEEL.bobPx : 0;
   }
 

@@ -22,4 +22,12 @@ export const FEEL = {
   shakeIntensity: 0.008,
   flashMs: 120,
   hitFlashMs: 90,
+  /** Damage numbers: lifetime, distance risen and starting height above the feet. */
+  numberMs: 600,
+  numberRisePx: 10,
+  numberLift: 26,
+  /** Enemy health bar: size and height above the feet. */
+  barW: 14,
+  barH: 2,
+  barLift: 21,
 } as const;
