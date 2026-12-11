@@ -51,7 +51,8 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
       { key: "bgForestMid", factor: 0.2, y: 90 },
       { key: "bgForestNear", factor: 0.45, y: 150 },
     ],
-    fog: 0x2b3a4a,
+    /** The bottom rows of bgForestFar, so the misty depths meet the backdrop. */
+    fog: 0x9fbfc4,
   },
   castle: {
     ground: "castleGround",
@@ -63,10 +64,30 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
       { key: "bgCastleFar", factor: 0.05, y: 0 },
       { key: "bgCastleMid", factor: 0.2, y: 90 },
     ],
+    /** The bottom rows of bgCastleFar. */
     fog: 0x3a1c24,
   },
 };
 
-/** Level buttons on mapForest, in internal pixels: forest-01 .. forest-15, then the castle. */
-// shortcut: placeholder diagonal, closer than 40 px; the map art sets the real points.
-export const MAP_NODES: Vec[] = Array.from({ length: 16 }, (_, i) => ({ x: 40 + i * 26, y: 230 - i * 12 }));
+/**
+ * Level buttons on mapForest, in internal pixels: forest-01 .. forest-15, then the castle. The road on the map
+ * art runs through these points in order: along the bottom, back along the middle, then up to the castle hill.
+ */
+export const MAP_NODES: Vec[] = [
+  { x: 38, y: 226 },
+  { x: 104, y: 238 },
+  { x: 172, y: 222 },
+  { x: 240, y: 236 },
+  { x: 308, y: 220 },
+  { x: 376, y: 232 },
+  { x: 432, y: 186 },
+  { x: 388, y: 140 },
+  { x: 320, y: 154 },
+  { x: 252, y: 136 },
+  { x: 184, y: 152 },
+  { x: 116, y: 134 },
+  { x: 54, y: 100 },
+  { x: 110, y: 54 },
+  { x: 216, y: 72 },
+  { x: 360, y: 66 },
+];
