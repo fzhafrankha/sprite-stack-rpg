@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BODY_SIZE } from "../src/config/feel";
-import { TILE_SIZE } from "../src/game/level";
+import { TILE_SIZE } from "../src/game/levelMap";
 import { gridOf, PILLARS } from "./helpers/grid";
 import { steer } from "../src/game/path";
 import type { Vec } from "../src/types/shared";

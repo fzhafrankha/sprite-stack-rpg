@@ -30,3 +30,21 @@ export function screenFor(f: {
   if (f.phase === "playing" || f.sinceEndMs < f.delayMs) return "none";
   return f.phase === "won" ? "win" : "dead";
 }
+
+/** The reasons to pause that come from the page: a portrait screen or a hidden tab. */
+export function pauseReasons(): { portrait: boolean; hidden: boolean } {
+  portraitQuery ??= window.matchMedia("(orientation: portrait)");
+  return { portrait: portraitQuery.matches, hidden: document.visibilityState === "hidden" };
+}
+let portraitQuery: MediaQueryList | null = null;
+
+/** Calls `changed` when the tab hides or shows, or the screen turns. Returns the unsubscribe. */
+export function watchPause(changed: () => void): () => void {
+  const portrait = window.matchMedia("(orientation: portrait)");
+  document.addEventListener("visibilitychange", changed);
+  portrait.addEventListener("change", changed);
+  return () => {
+    document.removeEventListener("visibilitychange", changed);
+    portrait.removeEventListener("change", changed);
+  };
+}

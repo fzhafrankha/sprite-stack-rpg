@@ -13,7 +13,6 @@ export class BootScene extends Phaser.Scene {
     for (const i of Object.values(IMAGES)) {
       this.load.spritesheet(i.key, `art/${i.key}.png`, { frameWidth: i.frameW, frameHeight: i.frameH });
     }
-    this.load.image("floor", "art/floor.png");
   }
 
   create(): void {
@@ -26,7 +25,8 @@ export class BootScene extends Phaser.Scene {
       const frames = (i.w / i.frameW) * (i.h / i.frameH);
       if (!this.fits(i.key, i.w, i.h)) placeholderStrip(this, i.key, i.frameW, i.frameH, frames);
     }
-    this.scene.start(new URLSearchParams(window.location.search).has("gallery") ? "gallery" : "level");
+    if (new URLSearchParams(window.location.search).has("gallery")) this.scene.start("gallery");
+    else this.scene.start("level", { level: 0 });
   }
 
   private fits(key: string, w: number, h: number): boolean {

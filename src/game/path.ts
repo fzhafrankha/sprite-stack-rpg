@@ -1,5 +1,5 @@
 import type { Vec } from "../types/shared";
-import { TILE_SIZE } from "./level";
+import { TILE_SIZE } from "./levelMap";
 
 /** What movement rules need to know about a map. Sizes in tiles; anything outside the map is solid. */
 export interface Grid {
