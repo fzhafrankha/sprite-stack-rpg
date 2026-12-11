@@ -1,0 +1,178 @@
+import type Phaser from "phaser";
+import { clearFrame, createFrame, createFx } from "pixelfx";
+import * as slash from "pixelfx/fx/melee/sword-slash";
+import * as spin from "pixelfx/fx/melee/spin-slash";
+import * as hit from "pixelfx/fx/impacts/hit-spark";
+import * as poof from "pixelfx/fx/spawn/poof";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Sfx } from "../src/audio/sfx";
+import { FxManager, placeFx, type FxName } from "../src/fx/FxManager";
+import { admit, MAX_FX } from "../src/fx/pool";
+
+describe("admit", () => {
+  it("drops the oldest effect past the limit", () => {
+    const live = ["a", "b"];
+    expect(admit(live, "c", 2)).toBe("a");
+    expect(live).toEqual(["b", "c"]);
+    expect(admit(live, "d", 3)).toBeNull();
+  });
+});
+
+describe("placeFx", () => {
+  const mods = { slash, spin, hit, poof };
+  const angles = [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI / 2, -2.5];
+
+  it.each(Object.keys(mods) as FxName[])("keeps every %s pixel inside its frame at any angle", (name) => {
+    for (const angle of angles) {
+      const p = placeFx(name, angle);
+      const fx = createFx(mods[name], { x: p.tx, y: p.ty, flip: p.flip, angle: p.angle });
+      const big = createFrame(600, 600, -300, -300);
+      let drawn = 0;
+      let outside = 0;
+      while (!fx.done()) {
+        fx.draw(clearFrame(big));
+        for (let i = 0; i < big.color.length; i++) {
+          if (big.color[i] === 0) continue;
+          drawn++;
+          const x = (i % big.w) + big.ox - p.left;
+          const y = Math.floor(i / big.w) + big.oy - p.top;
+          if (x < 0 || y < 0 || x >= p.w || y >= p.h) outside++;
+        }
+        fx.update(1 / 30);
+      }
+      expect(drawn).toBeGreaterThan(0);
+      expect(outside).toBe(0);
+    }
+  });
+
+  it("uses the effect's own size and origin when unrotated", () => {
+    expect(placeFx("slash", 0)).toMatchObject({ tx: 0, ty: 0, flip: false, left: -44, top: -92, w: 136, h: 104 });
+  });
+
+  it("mirrors instead of turning upside down when facing left", () => {
+    const p = placeFx("slash", Math.PI);
+    expect(p.flip).toBe(true);
+    expect(p.angle).toBeCloseTo(0);
+  });
+});
+
+function fakeScene(): { scene: Phaser.Scene; textures: Set<string>; depths: number[] } {
+  const textures = new Set<string>();
+  const depths: number[] = [];
+  const scene = {
+    textures: {
+      createCanvas: (key: string, w: number, h: number) => {
+        textures.add(key);
+        return {
+          context: {
+            createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }),
+            putImageData: () => {},
+          },
+          refresh: () => {},
+        };
+      },
+      remove: (key: string) => textures.delete(key),
+    },
+    add: {
+      image: () => {
+        const image = {
+          setOrigin: () => image,
+          setDepth: (depth: number) => {
+            depths.push(depth);
+            return image;
+          },
+          destroy: () => {},
+        };
+        return image;
+      },
+    },
+    events: { once: () => {} },
+  };
+  return { scene: scene as unknown as Phaser.Scene, textures, depths };
+}
+
+describe("FxManager", () => {
+  it("sorts by y, clamps long frames and frees the texture when the effect ends", () => {
+    const { scene, textures, depths } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("poof", 100, 120);
+    expect(depths).toEqual([120]);
+    fx.update(10_000);
+    expect(textures.size).toBe(1);
+    for (let i = 0; i < 60; i++) fx.update(1000 / 30);
+    expect(textures.size).toBe(0);
+  });
+
+  it("never holds more than MAX_FX textures and clear() frees them all", () => {
+    const { scene, textures } = fakeScene();
+    const fx = new FxManager(scene);
+    for (let i = 0; i < MAX_FX + 3; i++) fx.play("hit", i, i);
+    expect(textures.size).toBe(MAX_FX);
+    fx.clear();
+    expect(textures.size).toBe(0);
+  });
+});
+
+describe("Sfx", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubAudio(): { contexts: number; oscillators: number; resumes: number } {
+    const calls = { contexts: 0, oscillators: 0, resumes: 0 };
+    const param = { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} };
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "suspended";
+        currentTime = 0;
+        destination = {};
+        constructor() {
+          calls.contexts++;
+        }
+        resume(): Promise<void> {
+          calls.resumes++;
+          this.state = "running";
+          return Promise.resolve();
+        }
+        createOscillator(): unknown {
+          calls.oscillators++;
+          return { type: "", frequency: param, connect: (n: unknown) => n, start: () => {}, stop: () => {} };
+        }
+        createGain(): unknown {
+          return { gain: param, connect: (n: unknown) => n };
+        }
+      },
+    );
+    return calls;
+  }
+
+  it("stays silent before unlock and while muted", () => {
+    const calls = stubAudio();
+    const sfx = new Sfx();
+    sfx.play("hit");
+    expect(calls.contexts).toBe(0);
+    sfx.unlock();
+    sfx.muted = true;
+    sfx.play("hit");
+    expect(calls.oscillators).toBe(0);
+    sfx.muted = false;
+    sfx.play("win");
+    expect(calls.oscillators).toBeGreaterThan(1);
+  });
+
+  it("can be unlocked repeatedly with one context", () => {
+    const calls = stubAudio();
+    const sfx = new Sfx();
+    sfx.unlock();
+    sfx.unlock();
+    expect(calls).toMatchObject({ contexts: 1, resumes: 1 });
+  });
+
+  it("does nothing where WebAudio is missing", () => {
+    vi.stubGlobal("AudioContext", undefined);
+    const sfx = new Sfx();
+    expect(() => {
+      sfx.unlock();
+      sfx.play("swing");
+    }).not.toThrow();
+  });
+});
