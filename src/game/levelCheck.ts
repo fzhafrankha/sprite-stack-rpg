@@ -22,6 +22,8 @@ const MAX_BEAT_GAP = 40;
 const MIN_LEAD = 12;
 /** A forest level shows a landmark at least this often along the route. */
 const LANDMARK_SPACING = 40;
+/** A pine (`#`) never touches the road; a tall elder tree stays this far from it. */
+const ELDER_CLEARANCE = 3;
 const MAX_STACKED = 260;
 const MIN_CHESTS = 1;
 const MAX_CHESTS = 3;
@@ -264,6 +266,10 @@ export function checkLevel(def: LevelDef): string[] {
       const notch = [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => map.tile(g.tx + dx, g.ty + dy) === "~" && rectDistance(rect, g.tx + dx, g.ty + dy) === 0));
       if (notch) fail(`chasm beside the gate at ${g.tx},${g.ty}`);
     }
+    // Rocks, not pines, flank a gate, so the closed gate reads as a gate.
+    for (const g of a.gates) {
+      if (around(g.tx, g.ty).some((n) => map.tile(n.tx, n.ty) === "#")) fail(`tree wall beside the gate at ${g.tx},${g.ty}`);
+    }
     const core: Rect = { x: inner.x + 1, y: inner.y + 1, w: inner.w - 2, h: inner.h - 2 };
     const cover = cells.filter(({ tx, ty, c }) => SOLID.includes(c) && rectDistance(core, tx, ty) === 0).length;
     if (cover < MIN_COVER) fail(`only ${cover} cover tiles inside, needs ${MIN_COVER}`);
@@ -290,6 +296,15 @@ export function checkLevel(def: LevelDef): string[] {
     if (!inMap(p.tx, p.ty)) out.push(`prop ${i}: ${p.tx},${p.ty} is outside the map`);
     else if (ON_ROUTE.includes(map.tile(p.tx, p.ty))) out.push(`prop ${i} sits on the route or a spawn at ${p.tx},${p.ty}`);
   });
+  const everyGate = map.arenas.flatMap((a) => a.gates);
+  def.props.forEach((p, i) => {
+    const g = everyGate.find((q) => Math.max(Math.abs(q.tx - p.tx), Math.abs(q.ty - p.ty)) <= 1);
+    if (g) out.push(`prop ${i} is next to the gate at ${g.tx},${g.ty}`);
+    if (p.model === "elderTree") {
+      const d = Math.min(...lane.map((l) => Math.max(Math.abs(l.tx - p.tx), Math.abs(l.ty - p.ty))));
+      if (d < ELDER_CLEARANCE) out.push(`elderTree at ${p.tx},${p.ty} is ${d} tiles from the road, needs ${ELDER_CLEARANCE}`);
+    }
+  });
   const propAt = new Set(def.props.map((p) => key(p.tx, p.ty)));
   if (def.props.length > 0) out.push(...reach((tx, ty) => propAt.has(key(tx, ty))).map((m) => `a prop blocks: ${m}`));
   if (def.biome === "cursedForest") {
@@ -308,10 +323,20 @@ export function checkLevel(def: LevelDef): string[] {
   // Rule 12: canopy.
   def.canopy.forEach((c, i) => {
     map.arenas.forEach((a) => overlaps(c, a.rect) && out.push(`canopy ${i} covers arena ${a.index}`));
+    const road = lane.find((l) => rectDistance(c, l.tx, l.ty) <= 1);
+    if (road) out.push(`canopy ${i} covers the road at ${road.tx},${road.ty}`);
     for (const [name, p] of [["P", start], ["G", goal]] as const) {
       if (rectDistance(c, p.tx, p.ty) < CANOPY_CLEARANCE) out.push(`canopy ${i} is within ${CANOPY_CLEARANCE} tiles of ${name}`);
     }
   });
+
+  // Pines keep two tiles off the road; the castle has no flowers.
+  const pine = where((c) => c === "#").find((p) => lane.some((l) => Math.max(Math.abs(l.tx - p.tx), Math.abs(l.ty - p.ty)) <= 1));
+  if (pine) out.push(`pine at ${pine.tx},${pine.ty} touches the road`);
+  if (def.biome === "castle") {
+    const flower = where((c) => c === ",")[0];
+    if (flower) out.push(`flower at ${flower.tx},${flower.ty} in the castle`);
+  }
 
   // Rule 13: the stack-sprite budget; the same test levelLayers uses to decide which trees and rocks are drawn.
   const stacked =
