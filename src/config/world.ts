@@ -8,7 +8,9 @@ import { numbers } from "./validate";
  * decorChance: share of bare grass tiles that get a decal. gateMs: time a gate takes to rise or sink.
  * parallaxY: share of a backdrop layer's horizontal factor that it also moves vertically.
  * markerColor / markerOutline: the objective marker and its outline. markerBounce: height and bounceMs:
- * period of the bobbing marker. sparkleMs: period of a chest's twinkle.
+ * period of the bobbing marker. sparkleMs: period of a chest's twinkle. maxBakeBytes: texture memory the
+ * baked ground may use (a 96x64 map needs 6.3 MB). variantChance: share of plain tiles that get a variant frame
+ * on top of the repeated fill.
  */
 export const WORLD = {
   fadeAlpha: 0.35,
@@ -25,5 +27,7 @@ export const WORLD = {
   markerBounce: 3,
   bounceMs: 700,
   sparkleMs: 1400,
+  maxBakeBytes: 8_388_608,
+  variantChance: 0.2,
 };
 numbers(WORLD, WORLD, "world");

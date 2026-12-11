@@ -27,13 +27,20 @@ export class LevelRun {
   private timeMs = 0;
   private reached = false;
 
+  /** Pixel centres of each arena's gates, worked out once: the objective is asked for every frame. */
+  private readonly gateCentres: Vec[][];
+  private readonly required: number;
+
   /** opened: chest indexes opened in earlier runs. chestCoins: what a fresh chest pays. */
   constructor(
     private readonly map: LevelMap,
     private readonly battle: Battle,
     private readonly opened: readonly number[],
     private readonly chestCoins: number,
-  ) {}
+  ) {
+    this.gateCentres = map.arenas.map((a) => a.gates.map(({ tx, ty }) => ({ x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE })));
+    this.required = map.arenas.filter((a) => !a.optional).length;
+  }
 
   /** The arena whose gates are shut, if any. */
   get locked(): number | null {
@@ -42,7 +49,10 @@ export class LevelRun {
 
   /** Every required arena is cleared, so only the shrine is left. */
   get cleared(): boolean {
-    return this.map.arenas.every((a) => a.optional || this.beaten.has(a.index));
+    // An optional arena may be beaten too, so count only the required ones.
+    let done = 0;
+    for (const a of this.map.arenas) if (!a.optional && this.beaten.has(a.index)) done++;
+    return done >= this.required;
   }
 
   /** chests: how many were opened in this run. */
@@ -75,9 +85,13 @@ export class LevelRun {
     const next = this.map.arenas.find((a) => !a.optional && !this.beaten.has(a.index));
     if (!next) return this.map.goal;
     const { hero } = this.battle;
-    const gates = next.gates.map(({ tx, ty }) => ({ x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE }));
-    gates.sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y));
-    return gates[0] ?? null;
+    let best: Vec | null = null;
+    let bestDist = Infinity;
+    for (const gate of this.gateCentres[next.index]!) {
+      const dist = Math.hypot(gate.x - hero.x, gate.y - hero.y);
+      if (dist < bestDist) [best, bestDist] = [gate, dist];
+    }
+    return best;
   }
 
   private stepArenas(events: RunEvent[]): void {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BIOME_ART } from "../src/art/environment";
 import { cameraScroll } from "../src/render/camera";
 import { edgeArrow, objectiveText, onScreen } from "../src/render/objective";
-import { edgeProps, routeMask, scatterDecor, solidRects, tileHash } from "../src/game/geometry";
+import { bakeChunks, edgeProps, fillRuns, plainKind, routeMask, scatterDecor, solidRects, tileHash } from "../src/game/geometry";
 import { gridOf } from "./helpers/grid";
 
 const rows = (...r: string[]): { width: number; height: number; tile(tx: number, ty: number): string } => ({
@@ -126,5 +126,29 @@ describe("objective arrow", () => {
     expect(objectiveText(f)).toBe("Find the way");
     expect(objectiveText({ ...f, locked: true })).toBe("Defeat all enemies");
     expect(objectiveText({ ...f, cleared: true })).toBe("Reach the shrine");
+  });
+});
+
+describe("fillRuns and bakeChunks", () => {
+  const m = rows("#####..", "#..=.o~", "#.##E..");
+  it("classifies plain tiles: grass beside open ground, deep forest, nothing for route or chasm", () => {
+    expect([plainKind(m, 1, 1), plainKind(m, 3, 1), plainKind(m, 6, 1), plainKind(m, 4, 2), plainKind(m, 5, 1)]).toEqual(["grass", null, null, "grass", "grass"]);
+    expect(plainKind(rows("#####", "#####", "##.##", "#####", "#####"), 0, 0)).toBe("forest");
+  });
+  it("covers each plain tile exactly once, in runs of one kind", () => {
+    const runs = fillRuns(m);
+    const covered: string[] = [];
+    for (const r of runs) for (let i = 0; i < r.w; i++) covered.push(`${r.tx + i},${r.ty}`);
+    const expected: string[] = [];
+    for (let ty = 0; ty < m.height; ty++) for (let tx = 0; tx < m.width; tx++) if (plainKind(m, tx, ty)) expected.push(`${tx},${ty}`);
+    expect(covered.sort()).toEqual(expected.sort());
+    expect(runs.length).toBeLessThan(expected.length);
+  });
+  it("splits a 96x64 map into six chunks and refuses one over the texture budget", () => {
+    const chunks = bakeChunks(96 * 16, 64 * 16);
+    expect(chunks).toHaveLength(6);
+    expect(chunks.reduce((sum, c) => sum + c.w * c.h, 0)).toBe(96 * 16 * 64 * 16);
+    expect(bakeChunks(520, 16).map((c) => c.w)).toEqual([512, 8]);
+    expect(() => bakeChunks(200 * 16, 100 * 16)).toThrow(/bytes/);
   });
 });

@@ -21,6 +21,10 @@ const SIZE = 6;
 /** Arrow at the screen edge towards the objective, or a bouncing marker above it when it is on screen. */
 export class ObjectiveMarker {
   private readonly shape: Phaser.GameObjects.Graphics;
+  /** Time the marker has been shown for, so the bounce stands still while the game is paused. */
+  private clock = 0;
+  private readonly screen: Vec = { x: 0, y: 0 };
+  private readonly view = { w: 0, h: 0 };
 
   constructor(
     scene: Phaser.Scene,
@@ -30,14 +34,16 @@ export class ObjectiveMarker {
     this.shape = scene.add.graphics().setScrollFactor(0).setDepth(DEPTH.OVERLAY);
   }
 
-  /** target is null while locked in an arena or when there is nothing to point at. */
-  update(target: Vec | null, cam: Phaser.Cameras.Scene2D.Camera): void {
+  /** target is null while locked in an arena or when there is nothing to point at. dtMs is 0 while paused. */
+  update(target: Vec | null, cam: Phaser.Cameras.Scene2D.Camera, dtMs = 0): void {
     const g = this.shape.clear();
     if (!target) return;
-    const view = { w: cam.width, h: cam.height };
-    const screen = { x: target.x - cam.scrollX, y: target.y - cam.scrollY };
+    this.clock += dtMs;
+    const { view, screen } = this;
+    [view.w, view.h] = [cam.width, cam.height];
+    [screen.x, screen.y] = [target.x - cam.scrollX, target.y - cam.scrollY];
     if (onScreen(screen, view, WORLD.arrowMarginPx)) {
-      const bounce = this.reduced() ? 0 : Math.abs(Math.sin((cam.scene.time.now / WORLD.bounceMs) * Math.PI)) * WORLD.markerBounce;
+      const bounce = this.reduced() ? 0 : Math.abs(Math.sin((this.clock / WORLD.bounceMs) * Math.PI)) * WORLD.markerBounce;
       this.arrow(g, Math.round(screen.x), Math.round(screen.y - 14 - bounce), Math.PI / 2);
     } else {
       const { x, y, angle } = edgeArrow(screen, view, WORLD.arrowMarginPx);

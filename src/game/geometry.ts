@@ -96,3 +96,39 @@ export function edgeProps(map: Tiles & Partial<Pick<LevelMap, "def">>): { model:
   }
   return out;
 }
+
+/** What a tile is when it is nothing but fill: bare grass (also under an edge tree) or deep forest. */
+export function plainKind(map: Pick<LevelMap, "tile">, tx: number, ty: number): "grass" | "forest" | null {
+  const c = map.tile(tx, ty);
+  if (c === "." || c === "E") return "grass";
+  if (c !== "#" && c !== "o") return null;
+  return nextToOpen((x, y) => isWalkableChar(map.tile(x, y)), tx, ty) ? "grass" : "forest";
+}
+
+/** Horizontal runs of plain tiles, each drawn as one repeated fill instead of a stamp per tile. */
+export function fillRuns(map: Tiles): { kind: "grass" | "forest"; tx: number; ty: number; w: number }[] {
+  const runs: { kind: "grass" | "forest"; tx: number; ty: number; w: number }[] = [];
+  for (let ty = 0; ty < map.height; ty++) {
+    let open: (typeof runs)[number] | null = null;
+    for (let tx = 0; tx < map.width; tx++) {
+      const kind = plainKind(map, tx, ty);
+      if (open && kind === open.kind) open.w++;
+      else {
+        open = kind ? { kind, tx, ty, w: 1 } : null;
+        if (open) runs.push(open);
+      }
+    }
+  }
+  return runs;
+}
+
+/** The render-texture chunks of the baked ground. Throws when the map would need more texture memory than the budget. */
+export function bakeChunks(widthPx: number, heightPx: number, chunkPx = 512): Rect[] {
+  const bytes = widthPx * heightPx * 4;
+  if (bytes > WORLD.maxBakeBytes) throw new Error(`Baked ground of ${widthPx}x${heightPx} needs ${bytes} bytes, over ${WORLD.maxBakeBytes}`);
+  const chunks: Rect[] = [];
+  for (let y = 0; y < heightPx; y += chunkPx) {
+    for (let x = 0; x < widthPx; x += chunkPx) chunks.push({ x, y, w: Math.min(chunkPx, widthPx - x), h: Math.min(chunkPx, heightPx - y) });
+  }
+  return chunks;
+}

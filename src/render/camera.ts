@@ -19,20 +19,26 @@ export class LevelCamera {
   private at: Vec | null = null;
   private easing = false;
   private lockedBefore: number | null = null;
+  private readonly bounds: Rect;
+  private readonly view: { w: number; h: number };
+  /** Pixel centre of each arena, worked out once. */
+  private readonly centres: Vec[];
 
   constructor(
     private readonly camera: Phaser.Cameras.Scene2D.Camera,
-    private readonly map: LevelMap,
+    map: LevelMap,
     /** Reduced motion: the view jumps instead of easing. */
     private readonly reduced: () => boolean,
-  ) {}
+  ) {
+    this.bounds = { x: 0, y: 0, w: map.width * TILE_SIZE, h: map.height * TILE_SIZE };
+    this.view = { w: camera.width, h: camera.height };
+    this.centres = map.arenas.map(({ rect }) => ({ x: (rect.x + rect.w / 2) * TILE_SIZE, y: (rect.y + rect.h / 2) * TILE_SIZE }));
+  }
 
+  /** dtMs is 0 while paused, so nothing eases then. */
   update(hero: Vec, locked: number | null, dtMs: number): void {
-    const { map, camera } = this;
-    const arena = locked === null ? null : map.arenas[locked]!.rect;
-    const bounds = { x: 0, y: 0, w: map.width * TILE_SIZE, h: map.height * TILE_SIZE };
-    const focus = arena ? { x: (arena.x + arena.w / 2) * TILE_SIZE, y: (arena.y + arena.h / 2) * TILE_SIZE } : hero;
-    const goal = cameraScroll(focus, bounds, { w: camera.width, h: camera.height });
+    const { camera } = this;
+    const goal = cameraScroll(locked === null ? hero : this.centres[locked]!, this.bounds, this.view);
     if (locked !== this.lockedBefore) this.easing = true;
     this.lockedBefore = locked;
     const from = this.at;

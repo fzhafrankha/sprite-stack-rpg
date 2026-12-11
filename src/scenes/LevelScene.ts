@@ -3,7 +3,7 @@ import { BALANCE } from "../config/balance";
 import { ECONOMY } from "../config/shop";
 import { LEVELS } from "../data/levels";
 import { next } from "../flow/flow";
-import { Battle, type BattleEvent, type Intent } from "../game/battle";
+import { Battle, type BattleEvent, type Enemy, type Intent } from "../game/battle";
 import { END_DELAY_MS } from "../game/death";
 import { parseLevel } from "../game/levelMap";
 import { resolveHero } from "../game/loadout";
@@ -35,6 +35,8 @@ export class LevelScene extends Phaser.Scene {
   private layers!: LevelLayers;
   private marker!: ObjectiveMarker;
   private camera!: LevelCamera;
+  private lineKey = -1;
+  private line = "";
   private bodies!: LevelBodies;
   private menuOpen = false;
   private paused = false;
@@ -51,6 +53,7 @@ export class LevelScene extends Phaser.Scene {
   create(): void {
     // The same instance is reused on restart, so every field starts over here.
     this.menuOpen = this.paused = this.left = false;
+    this.lineKey = -1;
     const { save, hud, controls } = this.app;
     const def = LEVELS[this.index]!;
     this.map = parseLevel(def);
@@ -96,9 +99,10 @@ export class LevelScene extends Phaser.Scene {
     if (!this.paused) this.advance(clampDelta(delta));
     this.units.paused = this.paused;
     this.units.draw();
-    this.camera.update(battle.hero, this.run.locked, clampDelta(delta));
+    const dt = this.paused ? 0 : clampDelta(delta);
+    this.camera.update(battle.hero, this.run.locked, dt);
     this.layers.update(battle.hero);
-    this.marker.update(this.run.objective(), this.cameras.main);
+    this.marker.update(this.run.objective(), this.cameras.main, dt);
     this.showObjective();
     const { hero } = battle;
     const { maxHp } = this.stats;
@@ -172,7 +176,7 @@ export class LevelScene extends Phaser.Scene {
       case "kill":
         this.bodies.kill(event.enemy);
         // Saved at once, so coins survive a retry, a death or a reload.
-            save.coins += event.coins;
+        save.coins += event.coins;
         this.saveProgress();
         break;
       case "lock":
@@ -237,8 +241,19 @@ export class LevelScene extends Phaser.Scene {
   /** The objective line and, while a boss stands, its health bar. */
   private showObjective(): void {
     const { hud } = this.app;
-    hud.objective(objectiveText({ locked: this.run.locked !== null, cleared: this.run.cleared, biome: this.map.def.biome }));
-    const boss = this.battle!.enemies.find((e) => e.kind in BOSS_NAME);
+    hud.objective(this.objectiveLine(this.run.locked !== null, this.run.cleared));
+    let boss: Enemy | null = null;
+    for (const e of this.battle!.enemies) if (e.kind in BOSS_NAME) boss = e;
     hud.boss(boss ? { name: BOSS_NAME[boss.kind]!, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
+  }
+
+  /** The text only changes with the lock and the arenas cleared, so it is not rebuilt every frame. */
+  private objectiveLine(locked: boolean, cleared: boolean): string {
+    const key = (locked ? 1 : 0) + (cleared ? 2 : 0);
+    if (key !== this.lineKey) {
+      this.lineKey = key;
+      this.line = objectiveText({ locked, cleared, biome: this.map.def.biome });
+    }
+    return this.line;
   }
 }
