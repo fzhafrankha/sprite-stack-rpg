@@ -7,7 +7,7 @@ import { level01 } from "../data/levels/level01";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
-import { deathPose, END_DELAY_MS } from "../game/death";
+import { deathPose, deathRoom, END_DELAY_MS } from "../game/death";
 import { hopHeight } from "../game/hop";
 import { parseLevel, TILE_SIZE, type Level } from "../game/level";
 import { clearDistance } from "../game/path";
@@ -42,8 +42,9 @@ interface EnemyView extends View {
 interface Corpse {
   enemy: Enemy;
   image: Phaser.GameObjects.Image;
-  /** How far the death push goes before a wall stops it. */
+  /** How far the death push goes before a wall stops it, and the share of the tip that fits there. */
   pushPx: number;
+  tip: number;
   poofed: boolean;
 }
 
@@ -268,8 +269,9 @@ export class LevelScene extends Phaser.Scene {
           const { enemy, image } = view;
           view.body.destroy();
           // The death itself is not delayed: the enemy is already gone from the fight, only the picture stays.
-          const pushPx = clearDistance(this.level, enemy, enemy.knock, FEEL.death.knockPx, BODY_SIZE / 2);
-          this.dying.push({ enemy, image, pushPx, poofed: false });
+          const { knockPx, reachPx } = FEEL.death;
+          const room = clearDistance(this.level, enemy, enemy.knock, knockPx + reachPx, BODY_SIZE / 2);
+          this.dying.push({ enemy, image, ...deathRoom(room), poofed: false });
         }
         this.enemies.delete(event.enemy.id);
         // Saved at once, so coins survive a retry, a death or a reload.
@@ -345,7 +347,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   /** Pushed back, toppling about its feet away from the blow, then fading. */
-  private drawCorpse({ enemy, image, pushPx }: Corpse): void {
+  private drawCorpse({ enemy, image, pushPx, tip }: Corpse): void {
     const since = this.battle!.sinceHit(enemy);
     const { travel, fall, alpha } = deathPose(since);
     const { tipRad, squash, spread } = FEEL.death;
@@ -355,7 +357,7 @@ export class LevelScene extends Phaser.Scene {
       .setPosition(x, y - Math.round(hopHeight(since, FEEL.hopPx, FEEL.hopMs)))
       .setFrame(angleToStep(enemy.facing))
       .setDepth(y)
-      .setRotation(enemy.knock.x * tipRad * fall)
+      .setRotation(enemy.knock.x * tipRad * tip * fall)
       .setScale(1 + spread * fall, 1 - squash * fall)
       .setAlpha(alpha);
     this.paint(image, this.flashing(enemy));

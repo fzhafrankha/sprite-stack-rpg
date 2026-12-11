@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { FEEL } from "../src/config/feel";
 import { Battle, type Intent } from "../src/game/battle";
-import { DEATH_MS, deathPose, END_DELAY_MS } from "../src/game/death";
+import { DEATH_MS, deathPose, deathRoom, END_DELAY_MS } from "../src/game/death";
 import { parseLevel, TILE_SIZE } from "../src/game/level";
 import { clearDistance } from "../src/game/path";
 import { screenFor } from "../src/game/pause";
@@ -34,6 +34,19 @@ describe("deathPose", () => {
     expect(END_DELAY_MS).toBeGreaterThanOrEqual(Math.max(DEATH_MS, FEEL.numberMs));
     const won = { portrait: false, menu: false, phase: "won", delayMs: END_DELAY_MS } as const;
     expect(screenFor({ ...won, sinceEndMs: DEATH_MS - 1 })).toBe("none");
+  });
+});
+
+describe("deathRoom", () => {
+  const { knockPx, reachPx } = FEEL.death;
+
+  it("pushes and tips fully with open floor", () => {
+    expect(deathRoom(knockPx + reachPx)).toEqual({ pushPx: knockPx, tip: 1 });
+  });
+
+  it("gives up the tip before the push, so the head stays out of the wall", () => {
+    expect(deathRoom(knockPx + reachPx / 2)).toEqual({ pushPx: knockPx, tip: 0.5 });
+    expect(deathRoom(0)).toEqual({ pushPx: 0, tip: 0 });
   });
 });
 
