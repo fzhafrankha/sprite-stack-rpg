@@ -1,0 +1,11 @@
+import type { StackModel } from "./math";
+
+export type ModelName = "knight" | "goblin" | "sword" | "wall";
+
+/** Every stack source in public/art; each model faces +x at angle 0. */
+export const MODELS: Record<ModelName, StackModel> = {
+  knight: { key: "knight", frameW: 16, frameH: 16, slices: 20 },
+  goblin: { key: "goblin", frameW: 16, frameH: 16, slices: 14 },
+  sword: { key: "sword", frameW: 16, frameH: 16, slices: 2 },
+  wall: { key: "wall", frameW: 16, frameH: 16, slices: 10 },
+};
