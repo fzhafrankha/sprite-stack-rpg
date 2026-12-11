@@ -9,15 +9,17 @@ import { DamageNumbers, drawBar, OVERLAY_DEPTH } from "../fx/hitFeedback";
 import { Battle, type BattleEvent, type Enemy, type Intent, type Unit } from "../game/battle";
 import { END_DELAY_MS, gravePose } from "../game/death";
 import { hopHeight } from "../game/hop";
+import { resolveHero } from "../game/loadout";
 import { parseLevel, TILE_SIZE, type Level } from "../game/level";
+import { WaveRunner } from "../game/waves";
 import { clearSpot } from "../game/path";
 import { isPaused, nextMenu, screenFor } from "../game/pause";
 import { clampDelta } from "../game/time";
 import type { InputState } from "../input/InputState";
-import { nextSetting } from "../save/save";
+import { nextSetting } from "../save/settings";
 import { ANGLE_STEPS, angleToStep, bakedSize, walkPose } from "../stack/math";
 import { MODELS, type ModelName } from "../stack/models";
-import type { SaveData, Vec } from "../types/shared";
+import type { HeroStats, SaveData, Vec } from "../types/shared";
 import type { Hud } from "../ui/hud";
 
 /** Everything that outlives one attempt at the level. */
@@ -68,6 +70,8 @@ export class LevelScene extends Phaser.Scene {
   private dying: Corpse[] = [];
   private flash!: Phaser.GameObjects.Rectangle;
   private level!: Level;
+  private stats!: HeroStats;
+  private waves!: WaveRunner;
   private enemyBodies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
   private swing: { aim: number; spin: boolean; leftMs: number } | null = null;
@@ -88,7 +92,9 @@ export class LevelScene extends Phaser.Scene {
 
     const level = parseLevel(level01);
     this.level = level;
-    const battle = new Battle(level, level01.waves, BALANCE, this.app.save.potions);
+    this.stats = resolveHero(this.app.save, BALANCE);
+    this.waves = new WaveRunner(level01.waves);
+    const battle = new Battle(level, this.stats, BALANCE, this.app.save.potions);
     this.battle = battle;
     this.fx = new FxManager(this);
     this.numbers = new DamageNumbers(this);
@@ -118,8 +124,8 @@ export class LevelScene extends Phaser.Scene {
     const body = this.add.zone(battle.hero.x, battle.hero.y, BODY_SIZE, BODY_SIZE);
     this.physics.add.existing(body);
     this.physics.add.collider(body, this.walls);
-    this.hero = { body, image: this.addModel("knight", battle.hero.x, battle.hero.y) };
-    this.sword = this.addModel("sword", battle.hero.x, battle.hero.y);
+    this.hero = { body, image: this.addModel(this.stats.model, battle.hero.x, battle.hero.y) };
+    this.sword = this.addModel(this.stats.swordModel, battle.hero.x, battle.hero.y);
     this.enemyBodies = this.physics.add.group();
     this.physics.add.collider(this.enemyBodies, this.walls);
     this.cameras.main.setBounds(0, 0, width, height).startFollow(body, true);
@@ -154,7 +160,7 @@ export class LevelScene extends Phaser.Scene {
     this.app.hud.set({
       hp: battle.hero.hp,
       chunk: battle.chunk(battle.hero),
-      maxHp: BALANCE.heroes.knight.maxHp,
+      maxHp: this.stats.maxHp,
       potions: battle.hero.potions,
       coins: this.app.save.coins,
       skillReadyIn: battle.skillReadyIn(),
@@ -175,10 +181,9 @@ export class LevelScene extends Phaser.Scene {
 
   runSelfTests(): Record<string, { pass: boolean }> {
     const level = parseLevel(level01);
-    const battle = new Battle(level, level01.waves, BALANCE, 1);
-    battle.step(16, IDLE);
-    const spawned = battle.enemies.length;
-    const target = battle.enemies[0]!;
+    const battle = new Battle(level, resolveHero(this.app.save, BALANCE), BALANCE, 1);
+    const target = battle.spawn("grunt", level.spawns[0]!);
+    const spawned = battle.step(16, IDLE).some((e) => e.type === "spawn");
     const fullHp = target.hp;
     Object.assign(target, { x: battle.hero.x + 20, y: battle.hero.y });
     battle.step(16, { ...IDLE, attack: true });
@@ -189,7 +194,7 @@ export class LevelScene extends Phaser.Scene {
     battle.step(16, { ...IDLE, potion: true });
     return {
       texturesBaked: { pass: Object.values(MODELS).every((m) => this.textures.exists(`${m.key}-stack`)) },
-      firstWaveSpawns: { pass: spawned > 0 },
+      firstWaveSpawns: { pass: spawned },
       attackDamagesEnemy: { pass: wounded },
       potionCannotRevive: { pass: battle.phase === "dead" && battle.hero.hp === 0 },
     };
@@ -234,6 +239,12 @@ export class LevelScene extends Phaser.Scene {
     });
     if (this.swing && (this.swing.leftMs -= dt) <= 0) this.swing = null;
     for (const event of events) this.apply(event);
+    if (battle.phase === "playing") {
+      this.waves.next(battle.enemies.length)?.forEach((kind, i) => {
+        battle.spawn(kind, this.level.spawns[i % this.level.spawns.length]!);
+      });
+      if (this.waves.cleared) battle.finish();
+    }
 
     this.writeBodies();
     // The effects started by an impact below begin at their first frame.
@@ -264,16 +275,17 @@ export class LevelScene extends Phaser.Scene {
     switch (event.type) {
       case "spawn": {
         const { enemy } = event;
-        const body = this.add.zone(enemy.x, enemy.y, BODY_SIZE, BODY_SIZE);
+        const { bodyPx, model } = BALANCE.enemies[enemy.kind];
+        const body = this.add.zone(enemy.x, enemy.y, bodyPx, bodyPx);
         this.enemyBodies.add(body);
-        this.enemies.set(enemy.id, { enemy, body, image: this.addModel("goblin", enemy.x, enemy.y) });
+        this.enemies.set(enemy.id, { enemy, body, image: this.addModel(model, enemy.x, enemy.y) });
         this.fx.play("poof", enemy.x, enemy.y);
         break;
       }
       case "swing":
-      case "spin":
-        this.swing = { aim: event.aim, spin: event.type === "spin", leftMs: FEEL.swingMs };
-        this.fx.play(event.type === "spin" ? "spin" : "slash", hero.x, hero.y, event.aim);
+      case "skill":
+        this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
+        this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim);
         sfx.play("swing");
         break;
       case "hit": {
@@ -357,8 +369,8 @@ export class LevelScene extends Phaser.Scene {
         .setDepth(at.y);
       const { maxHp } = BALANCE.enemies[enemy.kind];
       if (enemy.hp < maxHp) drawBar(this.bars, at.x, at.y, enemy.hp, battle.chunk(enemy), maxHp);
-      const winding = battle.phase === "playing" && enemy.ai.phase === "windup";
-      const since = BALANCE.enemies[enemy.kind].windupMs - enemy.ai.timerMs;
+      const winding = battle.phase === "playing" && enemy.brain.phase === "windup";
+      const since = BALANCE.enemies[enemy.kind].windupMs - enemy.brain.timerMs;
       // With flashes off the warning stays lit instead of blinking.
       const warn = winding && (!flash || Math.floor(since / FEEL.blinkMs) % 2 === 0);
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.

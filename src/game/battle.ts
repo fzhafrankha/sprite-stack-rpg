@@ -1,10 +1,12 @@
-import { BODY_SIZE, FEEL } from "../config/feel";
+import { FEEL } from "../config/feel";
 import { HIT } from "../config/hit";
-import type { Balance, EnemyDef, EnemyId, HeroDef, Vec } from "../types/shared";
+import type { ModelName } from "../stack/models";
+import type { Balance, EnemyDef, EnemyId, HeroStats, SkillId, Vec } from "../types/shared";
 import { applyDamage, Cooldown, nearestTarget, usePotion } from "./combat";
-import { stepEnemy, type EnemyState } from "./enemyAi";
-import { WaveRunner, type Level, type LevelDef } from "./level";
-import { steer } from "./path";
+import { BRAINS } from "./enemies";
+import type { BrainState, BrainOut } from "./enemies/types";
+import { steer, type Grid } from "./path";
+import { castSkill } from "./skills";
 
 export interface Intent {
   move: Vec;
@@ -44,17 +46,39 @@ export interface Hero extends Unit {
 export interface Enemy extends Unit {
   id: number;
   kind: EnemyId;
-  ai: EnemyState;
+  brain: BrainState;
+  /** Until this battle time the enemy moves at slowMul of its speed. */
+  slowUntil: number;
+  slowMul: number;
+}
+
+/** A thrown or fired shot in flight. */
+export interface Projectile extends Vec {
+  id: number;
+  vx: number;
+  vy: number;
+  damage: number;
+  model: ModelName;
+}
+
+/** A warned area: damage lands when leftMs reaches 0, on a hero inside it. */
+export interface Hazard extends NonNullable<BrainOut["hazard"]> {
+  id: number;
+  leftMs: number;
 }
 
 export type BattleEvent =
   | { type: "spawn"; enemy: Enemy }
   | { type: "swing"; aim: number }
-  | { type: "spin"; aim: number }
+  | { type: "skill"; skill: SkillId; aim: number }
   /** amount is the health actually lost. */
   | { type: "hit"; enemy: Enemy; amount: number }
   | { type: "kill"; enemy: Enemy; coins: number }
   | { type: "hurt"; amount: number }
+  | { type: "shoot"; projectile: Projectile }
+  | { type: "impact"; at: Vec }
+  | { type: "hazard"; hazard: Hazard }
+  | { type: "bossPhase"; enemy: Enemy; phase: number }
   | { type: "won" }
   | { type: "dead" };
 
@@ -67,7 +91,19 @@ const fresh = ({ x, y }: Vec): Pick<Unit, "hitAt" | "knock" | "chunkHp" | "walke
   chunkHp: 0,
 });
 
-/** One attempt at a level: every combat rule, no rendering. */
+/** Small seeded generator (mulberry32), so the same seed replays the same fight. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** One attempt at a level: every combat rule, no rendering. Waves and the win belong to the level run. */
 export class Battle {
   readonly hero: Hero;
   enemies: Enemy[] = [];
@@ -79,24 +115,36 @@ export class Battle {
   private dashUntil = 0;
   private dashAngle = 0;
   private nextId = 0;
-  private readonly def: HeroDef;
-  private readonly runner: WaveRunner;
+  /** Events raised between steps (spawn, finish), handed out by the next step. */
+  private pending: BattleEvent[] = [];
+  private readonly shots: Projectile[] = [];
+  private readonly warnings: Hazard[] = [];
+  private readonly rng: () => number;
   private readonly attackCooldown: Cooldown;
   private readonly skillCooldown: Cooldown;
   private readonly dashCooldown: Cooldown;
 
   constructor(
-    private readonly level: Level,
-    waves: LevelDef["waves"],
+    private readonly grid: Grid & { readonly start: Vec },
+    private readonly stats: HeroStats,
     private readonly balance: Balance,
     potions: number,
+    seed = 1,
   ) {
-    this.def = balance.heroes.knight;
-    this.hero = { ...level.start, hp: this.def.maxHp, potions, vx: 0, vy: 0, facing: 0, ...fresh(level.start) };
-    this.runner = new WaveRunner(waves);
-    this.attackCooldown = new Cooldown(this.def.attackCooldownMs);
-    this.skillCooldown = new Cooldown(this.def.skillCooldownMs);
-    this.dashCooldown = new Cooldown(this.def.dashCooldownMs);
+    const { start } = grid;
+    this.hero = { ...start, hp: stats.maxHp, potions, vx: 0, vy: 0, facing: 0, ...fresh(start) };
+    this.rng = seeded(seed);
+    this.attackCooldown = new Cooldown(stats.attackCooldownMs);
+    this.skillCooldown = new Cooldown(stats.skillCooldownMs);
+    this.dashCooldown = new Cooldown(stats.dashCooldownMs);
+  }
+
+  get projectiles(): readonly Projectile[] {
+    return this.shots;
+  }
+
+  get hazards(): readonly Hazard[] {
+    return this.warnings;
   }
 
   get dashing(): boolean {
@@ -138,6 +186,31 @@ export class Battle {
     return unit.hp + Math.max(0, unit.chunkHp - unit.hp) * left;
   }
 
+  /** Adds an enemy now; its spawn event comes out of the next step. */
+  spawn(kind: EnemyId, at: Vec): Enemy {
+    const enemy: Enemy = {
+      ...at,
+      id: this.nextId++,
+      kind,
+      hp: this.balance.enemies[kind].maxHp,
+      brain: { phase: "chase", timerMs: 0, step: 0, n: 0 },
+      slowUntil: -Infinity,
+      slowMul: 1,
+      vx: 0,
+      vy: 0,
+      facing: Math.PI,
+      ...fresh(at),
+    };
+    this.enemies.push(enemy);
+    this.pending.push({ type: "spawn", enemy });
+    return enemy;
+  }
+
+  /** Ends the fight as won; the won event comes out of the next step. */
+  finish(): void {
+    if (this.phase === "playing") this.end("won", this.pending);
+  }
+
   step(dtMs: number, intent: Intent): BattleEvent[] {
     // Every timer reads the clock, so holding it holds them all.
     if (this.hitStopped) {
@@ -147,18 +220,14 @@ export class Battle {
     // The clock runs on after the end so the last white chunk still goes away.
     const before = this.now;
     this.now += dtMs;
-    if (this.phase !== "playing") return [];
-    const events: BattleEvent[] = [];
+    const events = this.pending.splice(0);
+    if (this.phase !== "playing") return events;
     for (const unit of [this.hero, ...this.enemies]) this.trackWalk(unit, before);
     this.stepHero(intent, events);
     this.stepEnemies(dtMs, events);
     // Last, so a hit taken this step replaces the velocity chosen above.
     for (const unit of [this.hero, ...this.enemies]) this.knockBack(unit, dtMs);
-    if (this.hero.hp <= 0) {
-      this.end("dead", events);
-      return events;
-    }
-    this.stepWaves(events);
+    if (this.hero.hp <= 0) this.end("dead", events);
     return events;
   }
 
@@ -172,34 +241,33 @@ export class Battle {
   }
 
   private stepHero(intent: Intent, events: BattleEvent[]): void {
-    const { hero, def } = this;
+    const { hero, stats } = this;
     const moving = intent.move.x !== 0 || intent.move.y !== 0;
     if (moving) hero.facing = Math.atan2(intent.move.y, intent.move.x);
 
     if (intent.potion) {
-      const { hp, count } = usePotion(hero.hp, def.maxHp, hero.potions, this.balance.potion.heal);
+      const { hp, count } = usePotion(hero.hp, stats.maxHp, hero.potions, this.balance.potion.heal);
       hero.hp = hp;
       hero.potions = count;
     }
     if (intent.dash && this.dashCooldown.tryUse(this.now)) {
-      this.dashUntil = this.now + def.dashMs;
+      this.dashUntil = this.now + stats.dashMs;
       this.dashAngle = hero.facing;
     }
-    hero.vx = this.dashing ? Math.cos(this.dashAngle) * def.dashSpeed : intent.move.x * def.speed;
-    hero.vy = this.dashing ? Math.sin(this.dashAngle) * def.dashSpeed : intent.move.y * def.speed;
+    hero.vx = this.dashing ? Math.cos(this.dashAngle) * stats.dashSpeed : intent.move.x * stats.speed;
+    hero.vy = this.dashing ? Math.sin(this.dashAngle) * stats.dashSpeed : intent.move.y * stats.speed;
 
     if (intent.skill && this.skillCooldown.tryUse(this.now)) {
-      events.push({ type: "spin", aim: this.aim(def.skillRadius) });
-      for (const enemy of this.enemies) {
-        if (Math.hypot(enemy.x - hero.x, enemy.y - hero.y) <= def.skillRadius) {
-          this.hit(enemy, def.skillDamage, events);
-        }
+      events.push({ type: "skill", skill: stats.skill, aim: this.aim(stats.skillRadius) });
+      for (const { enemy, damage, slowMs, slowMul } of castSkill(stats.skill, stats, hero, this.enemies)) {
+        this.hit(enemy, damage, events);
+        if (slowMs > 0) Object.assign(enemy, { slowUntil: this.now + slowMs, slowMul });
       }
     }
     if (intent.attack && this.attackCooldown.tryUse(this.now)) {
-      const target = nearestTarget(hero, this.enemies, def.attackRange);
-      events.push({ type: "swing", aim: this.aim(def.attackRange) });
-      if (target) this.hit(target, def.attackDamage, events);
+      const target = nearestTarget(hero, this.enemies, stats.attackRange);
+      events.push({ type: "swing", aim: this.aim(stats.attackRange) });
+      if (target) this.hit(target, stats.attackDamage, events);
     }
     this.enemies = this.enemies.filter((enemy) => enemy.hp > 0);
   }
@@ -250,39 +318,33 @@ export class Battle {
     for (const enemy of this.enemies) {
       const def = this.enemyDef(enemy);
       const dist = Math.hypot(hero.x - enemy.x, hero.y - enemy.y);
-      const { state, strike, move } = stepEnemy(enemy.ai, dist, def, dtMs);
-      enemy.ai = state;
+      const { state, out } = BRAINS[def.behavior](
+        {
+          self: enemy,
+          def,
+          hero,
+          dist,
+          dtMs,
+          now: this.now,
+          rng: this.rng,
+          adds: this.enemies.length - 1,
+          chase: () => steer(this.grid, enemy, hero, def.bodyPx / 2),
+        },
+        enemy.brain,
+      );
+      enemy.brain = state;
       enemy.facing = Math.atan2(hero.y - enemy.y, hero.x - enemy.x);
-      const way = move ? steer(this.level, enemy, hero, BODY_SIZE / 2) : { x: 0, y: 0 };
-      enemy.vx = way.x * def.speed;
-      enemy.vy = way.y * def.speed;
+      const slow = this.now < enemy.slowUntil ? enemy.slowMul : 1;
+      const speed = def.speed * out.speedMul * slow;
+      enemy.vx = (out.move?.x ?? 0) * speed;
+      enemy.vy = (out.move?.y ?? 0) * speed;
       // The windup always ends in a strike; it lands only if the hero is still there and not dashing.
-      if (strike && dist <= def.attackRange && !this.dashing && hero.hp > 0) {
-        const amount = this.damage(enemy, hero, def.damage);
+      if (out.strike && dist <= out.strike.reach && !this.dashing && hero.hp > 0) {
+        const amount = this.damage(enemy, hero, Math.round(out.strike.damage * this.stats.damageTakenMul));
         if (amount > 0) events.push({ type: "hurt", amount });
       }
+      // shortcut: shoot, hazard, summon, phase and invulnerable are ignored until the combat stream handles them.
     }
-  }
-
-  private stepWaves(events: BattleEvent[]): void {
-    const wave = this.runner.next(this.enemies.length);
-    wave?.forEach((kind, i) => {
-      const spawn = this.level.spawns[i % this.level.spawns.length]!;
-      const enemy: Enemy = {
-        ...spawn,
-        id: this.nextId++,
-        kind,
-        hp: this.balance.enemies[kind].maxHp,
-        ai: { phase: "chase", timerMs: 0 },
-        vx: 0,
-        vy: 0,
-        facing: Math.PI,
-        ...fresh(spawn),
-      };
-      this.enemies.push(enemy);
-      events.push({ type: "spawn", enemy });
-    });
-    if (this.runner.cleared) this.end("won", events);
   }
 
   private end(phase: "won" | "dead", events: BattleEvent[]): void {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BODY_SIZE } from "../src/config/feel";
-import { level01 } from "../src/data/levels/level01";
-import { parseLevel, TILE_SIZE } from "../src/game/level";
+import { TILE_SIZE } from "../src/game/level";
+import { gridOf, PILLARS } from "./helpers/grid";
 import { steer } from "../src/game/path";
 import type { Vec } from "../src/types/shared";
 
-const level = parseLevel(level01);
+const level = gridOf(PILLARS);
 const HALF = BODY_SIZE / 2;
 
 function blocked(x: number, y: number): boolean {

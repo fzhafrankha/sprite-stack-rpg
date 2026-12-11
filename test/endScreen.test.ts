@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
-import { level01 } from "../src/data/levels/level01";
 import { Battle, type Intent } from "../src/game/battle";
-import { parseLevel } from "../src/game/level";
+import { resolveHero } from "../src/game/loadout";
+import { DEFAULT_SAVE } from "../src/save/save";
+import { gridOf, PILLARS } from "./helpers/grid";
 import { screenFor } from "../src/game/pause";
 
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 
 describe("Battle.sinceEnd", () => {
   it("counts play time from the final blow", () => {
-    const battle = new Battle(parseLevel(level01), level01.waves, BALANCE, 1);
+    const battle = new Battle(gridOf(PILLARS), resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 1);
     battle.step(16, idle);
     expect(battle.sinceEnd()).toBeLessThan(0);
     battle.hero.hp = 0;

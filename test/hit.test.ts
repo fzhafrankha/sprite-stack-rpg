@@ -2,21 +2,22 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { HIT } from "../src/config/hit";
 import { validateHit } from "../src/config/validate";
-import { level01 } from "../src/data/levels/level01";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
 import { hopHeight } from "../src/game/hop";
-import { parseLevel, type LevelDef } from "../src/game/level";
+import { resolveHero } from "../src/game/loadout";
+import { DEFAULT_SAVE } from "../src/save/save";
+import { gridOf, PILLARS } from "./helpers/grid";
 
-const level = parseLevel(level01);
-const knight = BALANCE.heroes.knight;
+const level = gridOf(PILLARS);
+const knight = resolveHero(DEFAULT_SAVE, BALANCE);
 const grunt = BALANCE.enemies.grunt;
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const act = (over: Partial<Intent>): Intent => ({ ...idle, ...over });
 const right = { x: 1, y: 0 };
 
 function start(count = 1): Battle {
-  const waves: LevelDef["waves"] = [[{ enemy: "grunt", count }]];
-  const battle = new Battle(level, waves, BALANCE, 1);
+  const battle = new Battle(level, knight, BALANCE, 1);
+  for (let i = 0; i < count; i++) battle.spawn("grunt", level.spawns[i % level.spawns.length]!);
   battle.step(16, idle);
   return battle;
 }
@@ -117,11 +118,11 @@ describe("hit stop", () => {
     const b = start();
     place(b, grunt.attackRange);
     run(b, 200); // winding up
-    const { timerMs } = b.enemies[0]!.ai;
+    const { timerMs } = b.enemies[0]!.brain;
     swing(b);
     release(b);
     b.step(20, idle);
-    expect(b.enemies[0]!.ai).toEqual({ phase: "windup", timerMs: timerMs - 40 }); // the hit step and this one
+    expect(b.enemies[0]!.brain).toMatchObject({ phase: "windup", timerMs: timerMs - 40 }); // the hit step and this one
   });
 
   it("takes no action from a hero who was hit, but the push beats walking and dashing", () => {
@@ -130,7 +131,7 @@ describe("hit stop", () => {
     struck(b);
     release(b);
     const events = b.step(20, all);
-    expect(events.map((e) => e.type)).toContain("spin");
+    expect(events.map((e) => e.type)).toContain("skill");
     expect(events.map((e) => e.type)).toContain("swing");
     expect([b.dashing, b.hero.potions, b.hero.facing]).toEqual([true, 0, -Math.PI / 2]);
     expect(b.hero.vx).toBeLessThan(0);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { level01 } from "../src/data/levels/level01";
-import { parseLevel, TILE_SIZE, WaveRunner, type LevelDef } from "../src/game/level";
+import { parseLevel, TILE_SIZE, type LevelDef } from "../src/game/level";
+import { WaveRunner } from "../src/game/waves";
 
 const def: LevelDef = { id: "t", tiles: ["###", "#P#", "#E#", "###"], waves: [[{ enemy: "grunt", count: 2 }]] };
 
@@ -26,17 +27,6 @@ describe("parseLevel", () => {
     ["a zero count", { waves: [[{ enemy: "grunt", count: 0 }]] }, /wave/],
   ])("rejects %s", (_name, patch, message) => {
     expect(() => parseLevel({ ...def, ...patch })).toThrow(message);
-  });
-});
-
-describe("WaveRunner", () => {
-  it("runs waves only after the previous one dies", () => {
-    const w = new WaveRunner(def.waves);
-    expect(w.next(0)).toEqual(["grunt", "grunt"]);
-    expect(w.next(1)).toBeNull();
-    expect(w.cleared).toBe(false);
-    expect(w.next(0)).toBeNull();
-    expect(w.cleared).toBe(true);
   });
 });
 

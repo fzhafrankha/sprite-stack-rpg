@@ -2,20 +2,21 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { FEEL } from "../src/config/feel";
 import { HIT } from "../src/config/hit";
-import { level01 } from "../src/data/levels/level01";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
-import { parseLevel, type LevelDef } from "../src/game/level";
+import { resolveHero } from "../src/game/loadout";
+import { DEFAULT_SAVE } from "../src/save/save";
+import { gridOf, PILLARS } from "./helpers/grid";
 
-const level = parseLevel(level01);
-const knight = BALANCE.heroes.knight;
+const level = gridOf(PILLARS);
+const knight = resolveHero(DEFAULT_SAVE, BALANCE);
 const grunt = BALANCE.enemies.grunt;
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const act = (over: Partial<Intent>): Intent => ({ ...idle, ...over });
-const one: LevelDef["waves"] = [[{ enemy: "grunt", count: 1 }]];
 
-function start(waves = one, potions = 1): Battle {
-  const battle = new Battle(level, waves, BALANCE, potions);
-  battle.step(16, idle); // spawns the first wave
+function start(count = 1, potions = 1): Battle {
+  const battle = new Battle(level, knight, BALANCE, potions);
+  for (let i = 0; i < count; i++) battle.spawn("grunt", level.spawns[i % level.spawns.length]!);
+  battle.step(16, idle); // hands out the spawn events
   return battle;
 }
 
@@ -58,7 +59,7 @@ describe("Battle aim", () => {
 
 describe("Battle skill", () => {
   it("hits every enemy inside the radius and none outside", () => {
-    const b = start([[{ enemy: "grunt", count: 3 }]]);
+    const b = start(3);
     const [a, c, d] = b.enemies;
     Object.assign(a!, { x: b.hero.x + knight.skillRadius, y: b.hero.y });
     Object.assign(c!, { x: b.hero.x, y: b.hero.y - 30 });
@@ -131,24 +132,37 @@ describe("Battle potion", () => {
   });
 });
 
-describe("Battle waves", () => {
-  it("pays coins per kill, spawns the next wave, then wins", () => {
-    const b = start([[{ enemy: "grunt", count: 1 }], [{ enemy: "grunt", count: 2 }]]);
-    const kill = (): BattleEvent[] => {
-      place(b, 20);
-      for (const e of b.enemies) e.hp = 1;
-      return b.step(16, act({ skill: true }));
-    };
-    const first = kill();
-    expect(types(first)).toEqual(["spin", "hit", "kill", "spawn", "spawn"]);
-    expect(first[2]).toMatchObject({ coins: grunt.coins });
-    // Strikes on the way stop the clock, so wait for the cooldown itself.
-    while (b.skillReadyIn() > 0 || b.hitStopped) b.step(20, idle);
-    // Out of reach again so the strikes during the cooldown cannot matter.
-    b.hero.hp = knight.maxHp;
-    expect(types(kill())).toEqual(["spin", "hit", "kill", "hit", "kill", "won"]);
+describe("Battle spawn and finish", () => {
+  it("pays coins per kill and announces a spawn on the next step", () => {
+    const b = start();
+    place(b, 20);
+    b.enemies[0]!.hp = 1;
+    const kill = b.step(16, act({ skill: true }));
+    expect(types(kill)).toEqual(["skill", "hit", "kill"]);
+    expect(kill[2]).toMatchObject({ coins: grunt.coins });
+    const added = b.spawn("grunt", level.spawns[0]!);
+    expect(b.enemies).toContain(added);
+    while (b.hitStopped) b.step(20, idle);
+    expect(b.step(16, idle)[0]).toEqual({ type: "spawn", enemy: added });
+  });
+
+  it("wins on finish, says so once, and then takes no more actions", () => {
+    const b = start();
+    place(b, 200);
+    b.finish();
     expect(b.phase).toBe("won");
+    expect(b.sinceEnd()).toBe(0);
+    expect(types(b.step(16, act({ attack: true })))).toEqual(["won"]);
     expect(b.step(16, act({ attack: true }))).toEqual([]);
+  });
+
+  it("multiplies damage taken by the hero's damageTakenMul", () => {
+    const b = new Battle(level, { ...knight, damageTakenMul: 0.5 }, BALANCE, 1);
+    b.spawn("grunt", level.spawns[0]!);
+    b.step(16, idle);
+    place(b, grunt.attackRange);
+    run(b, grunt.windupMs + 40);
+    expect(b.hero.hp).toBe(knight.maxHp - grunt.damage / 2);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Vec } from "../types/shared";
-import { TILE_SIZE, type Level } from "./level";
+import { TILE_SIZE } from "./level";
 
 /** What movement rules need to know about a map. Sizes in tiles; anything outside the map is solid. */
 export interface Grid {
@@ -18,7 +18,7 @@ const NEIGHBOURS = [
 ] as const;
 
 /** Unit direction for a body of half-width `half` walking from `from` to `to` around walls. */
-export function steer(level: Level, from: Vec, to: Vec, half: number): Vec {
+export function steer(level: Grid, from: Vec, to: Vec, half: number): Vec {
   const aim = clearLine(level, from, to, half) ? to : (nextTile(level, from, to) ?? to);
   const x = aim.x - from.x;
   const y = aim.y - from.y;
@@ -26,7 +26,7 @@ export function steer(level: Level, from: Vec, to: Vec, half: number): Vec {
   return { x: x / length, y: y / length };
 }
 
-function clearLine(level: Level, from: Vec, to: Vec, half: number): boolean {
+function clearLine(level: Grid, from: Vec, to: Vec, half: number): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SAMPLE_PX));
   for (let i = 0; i <= steps; i++) {
     const x = from.x + ((to.x - from.x) * i) / steps;
@@ -37,7 +37,7 @@ function clearLine(level: Level, from: Vec, to: Vec, half: number): boolean {
 }
 
 /** Whether a body of half-width `half` centred at (x, y) overlaps a wall. */
-function blocked(level: Level, x: number, y: number, half: number): boolean {
+function blocked(level: Grid, x: number, y: number, half: number): boolean {
   const edges = [-half, half - 0.01];
   return edges.some((dx) =>
     edges.some((dy) => level.solid(Math.floor((x + dx) / TILE_SIZE), Math.floor((y + dy) / TILE_SIZE))),
@@ -45,7 +45,7 @@ function blocked(level: Level, x: number, y: number, half: number): boolean {
 }
 
 /** The spot nearest `from`, at most `half` away on each axis, where a box of half-width `half` is clear of walls. */
-export function clearSpot(level: Level, from: Vec, half: number): Vec {
+export function clearSpot(level: Grid, from: Vec, half: number): Vec {
   // Shortest shifts first: 0, -1, 1, -2, 2...
   const shifts = Array.from({ length: 2 * half + 1 }, (_, i) => (i % 2 ? -(i + 1) / 2 : i / 2));
   for (const dy of shifts) {
@@ -57,7 +57,7 @@ export function clearSpot(level: Level, from: Vec, half: number): Vec {
 }
 
 /** Centre of the neighbouring tile that is one step closer to the target (breadth-first from the target). */
-function nextTile(level: Level, from: Vec, to: Vec): Vec | null {
+function nextTile(level: Grid, from: Vec, to: Vec): Vec | null {
   const sx = Math.floor(from.x / TILE_SIZE);
   const sy = Math.floor(from.y / TILE_SIZE);
   const queue: [number, number][] = [[Math.floor(to.x / TILE_SIZE), Math.floor(to.y / TILE_SIZE)]];

@@ -1,23 +1,36 @@
-import type { Balance, EnemyDef, EnemyId, HeroDef, HeroId } from "../types/shared";
+import { MODELS } from "../stack/models";
+import type { Balance, Behavior, EnemyDef, EnemyId, HeroDef, HeroId, SkillId } from "../types/shared";
 import type { HitDef } from "./hit";
 
 // Records, not arrays: the compiler rejects a missing or extra key when a type changes.
-const HERO_IDS: Record<HeroId, true> = { knight: true };
-const ENEMY_IDS: Record<EnemyId, true> = { grunt: true };
-const HERO_FIELDS: Record<keyof HeroDef, true> = {
+const HERO_IDS: Record<HeroId, true> = { knight: true, warden: true };
+const ENEMY_IDS: Record<EnemyId, true> = {
+  grunt: true,
+  slinger: true,
+  brute: true,
+  runner: true,
+  goblinKing: true,
+  monsterLord: true,
+};
+const BEHAVIORS: Record<Behavior, true> = {
+  melee: true,
+  ranged: true,
+  slam: true,
+  lunge: true,
+  goblinKing: true,
+  monsterLord: true,
+};
+const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true };
+const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {
   maxHp: true,
   speed: true,
-  attackDamage: true,
   attackRange: true,
   attackCooldownMs: true,
   dashSpeed: true,
   dashMs: true,
   dashCooldownMs: true,
-  skillDamage: true,
-  skillRadius: true,
-  skillCooldownMs: true,
 };
-const ENEMY_FIELDS: Record<keyof EnemyDef, true> = {
+const ENEMY_FIELDS: Record<Exclude<keyof EnemyDef, "behavior" | "model">, true> = {
   maxHp: true,
   speed: true,
   damage: true,
@@ -25,6 +38,12 @@ const ENEMY_FIELDS: Record<keyof EnemyDef, true> = {
   windupMs: true,
   cooldownMs: true,
   coins: true,
+  bodyPx: true,
+  knockbackMul: true,
+  keepAwayPx: true,
+  projectileSpeed: true,
+  aoeRadius: true,
+  lungeSpeed: true,
 };
 const POTION_FIELDS: Record<keyof Balance["potion"], true> = { heal: true, maxCarry: true, start: true };
 const HIT_FIELDS: Record<keyof HitDef, true> = {
@@ -34,14 +53,15 @@ const HIT_FIELDS: Record<keyof HitDef, true> = {
   chunkMs: true,
 };
 
-function object(value: unknown, path: string): Record<string, unknown> {
+export function object(value: unknown, path: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`Invalid balance: ${path} must be an object`);
   }
   return value as Record<string, unknown>;
 }
 
-function numbers(value: unknown, fields: object, path: string): void {
+/** Every key of `fields` must be a finite number >= 0 in `value`; maxHp must be above 0. */
+export function numbers(value: unknown, fields: object, path: string): void {
   const record = object(value, path);
   for (const key of Object.keys(fields)) {
     const n = record[key];
@@ -52,20 +72,64 @@ function numbers(value: unknown, fields: object, path: string): void {
   }
 }
 
-function table(value: unknown, ids: object, fields: object, path: string): void {
+/** `value` must be one of the keys of `allowed`. */
+export function oneOf<K extends string>(value: unknown, allowed: Record<K, unknown>, path: string): K {
+  if (typeof value !== "string" || !Object.hasOwn(allowed, value)) {
+    throw new Error(`Invalid balance: ${path} is ${String(value)}`);
+  }
+  return value as K;
+}
+
+function table(value: unknown, ids: object, check: (entry: unknown, path: string) => void, path: string): void {
   const record = object(value, path);
-  for (const id of Object.keys(ids)) numbers(record[id], fields, `${path}.${id}`);
+  for (const id of Object.keys(ids)) check(record[id], `${path}.${id}`);
+}
+
+export function validateHeroes(h: unknown): Record<HeroId, HeroDef> {
+  table(
+    h,
+    HERO_IDS,
+    (entry, path) => {
+      numbers(entry, HERO_FIELDS, path);
+      const hero = object(entry, path);
+      oneOf(hero.skill, SKILL_IDS, `${path}.skill`);
+      oneOf(hero.model, MODELS, `${path}.model`);
+    },
+    "heroes",
+  );
+  return h as Record<HeroId, HeroDef>;
+}
+
+export function validateEnemies(e: unknown): Record<EnemyId, EnemyDef> {
+  table(
+    e,
+    ENEMY_IDS,
+    (entry, path) => {
+      numbers(entry, ENEMY_FIELDS, path);
+      const enemy = object(entry, path);
+      oneOf(enemy.behavior, BEHAVIORS, `${path}.behavior`);
+      oneOf(enemy.model, MODELS, `${path}.model`);
+      if (enemy.bodyPx === 0) throw new Error(`Invalid balance: ${path}.bodyPx must be above 0`);
+    },
+    "enemies",
+  );
+  return e as Record<EnemyId, EnemyDef>;
+}
+
+export function validatePotion(p: unknown): Balance["potion"] {
+  numbers(p, POTION_FIELDS, "potion");
+  const potion = p as Balance["potion"];
+  if (potion.start > potion.maxCarry) {
+    throw new Error(`Invalid balance: potion.start must be at most maxCarry, got ${potion.start}`);
+  }
+  return potion;
 }
 
 export function validateBalance(b: unknown): Balance {
   const root = object(b, "balance");
-  table(root.heroes, HERO_IDS, HERO_FIELDS, "heroes");
-  table(root.enemies, ENEMY_IDS, ENEMY_FIELDS, "enemies");
-  numbers(root.potion, POTION_FIELDS, "potion");
-  const { potion } = b as Balance;
-  if (potion.start > potion.maxCarry) {
-    throw new Error(`Invalid balance: potion.start must be at most maxCarry, got ${potion.start}`);
-  }
+  validateHeroes(root.heroes);
+  validateEnemies(root.enemies);
+  validatePotion(root.potion);
   return b as Balance;
 }
 

@@ -1,25 +1,33 @@
+import type { ModelName } from "../stack/models";
+import type { LevelId } from "./level";
+
 export interface Vec {
   x: number;
   y: number;
 }
 
-export type HeroId = "knight";
-export type EnemyId = "grunt";
+export type HeroId = "knight" | "warden";
+export type EnemyId = "grunt" | "slinger" | "brute" | "runner" | "goblinKing" | "monsterLord";
+export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "goblinKing" | "monsterLord";
+export type SwordId = "iron" | "thorn" | "kingsbane";
+export type SkillId = "spinSlash" | "frostNova";
+/** Upgrade level of a sword, armor or skill; 0 is the base. */
+export type Tier = 0 | 1 | 2 | 3;
 
+/** A hero before the sword, armor and skill upgrades are added. */
 export interface HeroDef {
   maxHp: number;
   speed: number;
-  attackDamage: number;
   attackRange: number;
   attackCooldownMs: number;
   dashSpeed: number;
   dashMs: number;
   dashCooldownMs: number;
-  skillDamage: number;
-  skillRadius: number;
-  skillCooldownMs: number;
+  skill: SkillId;
+  model: ModelName;
 }
 
+/** Fields a behaviour does not use are 0. */
 export interface EnemyDef {
   maxHp: number;
   speed: number;
@@ -28,6 +36,31 @@ export interface EnemyDef {
   windupMs: number;
   cooldownMs: number;
   coins: number;
+  behavior: Behavior;
+  model: ModelName;
+  /** Side of the square physics body at the feet. */
+  bodyPx: number;
+  /** Share of the normal knockback it takes; 0 stands firm. */
+  knockbackMul: number;
+  keepAwayPx: number;
+  projectileSpeed: number;
+  aoeRadius: number;
+  lungeSpeed: number;
+}
+
+/** A hero with the save's sword, armor and skill tier applied: what a battle uses. */
+export interface HeroStats extends HeroDef {
+  id: HeroId;
+  attackDamage: number;
+  swordModel: ModelName;
+  skillDamage: number;
+  skillRadius: number;
+  skillCooldownMs: number;
+  /** Slow put on enemies by the skill; slowMs 0 means none. */
+  slowMs: number;
+  slowMul: number;
+  /** Every hit on the hero is multiplied by this (armor, assist mode). */
+  damageTakenMul: number;
 }
 
 export interface Balance {
@@ -38,14 +71,35 @@ export interface Balance {
 
 export type ControlsMode = "auto" | "always" | "never";
 
+export interface Settings {
+  controls: ControlsMode;
+  muted: boolean;
+  music: boolean;
+  shake: boolean;
+  flash: boolean;
+  reducedMotion: boolean;
+  textScale: 100 | 125 | 150;
+  /** Assist mode: the hero takes less damage. */
+  assist: boolean;
+}
+
 export interface SaveData {
-  version: 1;
+  version: 2;
   coins: number;
   potions: number;
-  settings: {
-    controls: ControlsMode;
-    muted: boolean;
-    shake: boolean;
-    flash: boolean;
+  hero: HeroId;
+  heroes: HeroId[];
+  sword: SwordId;
+  swords: Partial<Record<SwordId, Tier>>;
+  armor: Tier;
+  skills: Record<HeroId, Tier>;
+  settings: Settings;
+  progress: {
+    /** How many levels are open, 1..16. */
+    unlocked: number;
+    cleared: LevelId[];
+    /** Chest indexes already opened, per level. */
+    chests: Partial<Record<LevelId, number[]>>;
+    finished: boolean;
   };
 }

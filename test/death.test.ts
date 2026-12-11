@@ -3,7 +3,9 @@ import { BALANCE } from "../src/config/balance";
 import { FEEL } from "../src/config/feel";
 import { Battle, type Intent } from "../src/game/battle";
 import { DEATH_MS, END_DELAY_MS, gravePose } from "../src/game/death";
-import { parseLevel } from "../src/game/level";
+import { resolveHero } from "../src/game/loadout";
+import { DEFAULT_SAVE } from "../src/save/save";
+import { gridOf } from "./helpers/grid";
 import { clearSpot } from "../src/game/path";
 import { screenFor } from "../src/game/pause";
 
@@ -50,11 +52,7 @@ describe("gravePose", () => {
 
 describe("clearSpot", () => {
   // Open floor 3 tiles wide and 2 high: x 16..64, y 16..48.
-  const level = parseLevel({
-    id: "t",
-    tiles: ["#####", "#P.E#", "#...#", "#####"],
-    waves: [[{ enemy: "grunt", count: 1 }]],
-  });
+  const level = gridOf(["#####", "#P.E#", "#...#", "#####"]);
 
   it("leaves a spot on open floor alone", () => {
     expect(clearSpot(level, { x: 40, y: 32 }, halfPx)).toEqual({ x: 40, y: 32 });
@@ -69,16 +67,16 @@ describe("clearSpot", () => {
 });
 
 describe("a killing blow", () => {
-  it("removes the enemy and brings the next wave in the same step", () => {
-    const wave = [{ enemy: "grunt", count: 1 } as const];
-    const level = parseLevel({ id: "t", tiles: ["#####", "#P.E#", "#####"], waves: [wave, wave] });
-    const battle = new Battle(level, [wave, wave], BALANCE, 1);
+  it("removes the enemy in the same step", () => {
+    const level = gridOf(["#####", "#P.E#", "#####"]);
+    const battle = new Battle(level, resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 1);
     const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
+    battle.spawn("grunt", level.spawns[0]!);
     battle.step(16, idle);
     const first = battle.enemies[0]!;
     Object.assign(first, { hp: 1, x: battle.hero.x + 10 });
     const events = battle.step(16, { ...idle, attack: true });
-    expect(events.map((e) => e.type)).toEqual(["swing", "hit", "kill", "spawn"]);
+    expect(events.map((e) => e.type)).toEqual(["swing", "hit", "kill"]);
     expect(battle.enemies).not.toContain(first);
   });
 });
