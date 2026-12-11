@@ -137,12 +137,13 @@ describe("LEVELS", () => {
     expect(shaped.filter(Boolean).length).toBeGreaterThanOrEqual(shaped.length * 0.75);
   });
 
-  it("frames the road with canopy in most forest levels, and the castle pillars are real walls", () => {
+  it("frames the road with canopy in most forest levels, and the castle pillars are real rock tiles without flowers", () => {
     expect(FOREST.filter((l) => l.canopy.length > 0).length).toBeGreaterThanOrEqual(13);
     const castle = LEVELS[15]!;
     const hall = parseLevel(castle).arenas[0]!;
     const walls = castle.tiles.slice(hall.inner.y + 2, hall.inner.y + hall.inner.h - 2).flatMap((r) => [...r.slice(hall.inner.x + 2, hall.inner.x + hall.inner.w - 2)]);
-    expect(walls.filter((c) => c === "#").length).toBeGreaterThanOrEqual(4);
+    expect(walls.filter((c) => c === "o").length).toBeGreaterThanOrEqual(4);
+    expect(castle.tiles.some((r) => r.includes(","))).toBe(false);
   });
 
   it("puts a landmark, props and a chest trail along every forest level", () => {
@@ -155,5 +156,14 @@ describe("LEVELS", () => {
   it("sets the castle in the castle biome and every forest level in the cursed forest", () => {
     expect(FOREST.every((l) => l.biome === "cursedForest")).toBe(true);
     expect(LEVELS[15]!.biome).toBe("castle");
+  });
+});
+
+describe("the look of every road", () => {
+  it("keeps pines, canopy, props and elder trees off the road and the gates readable", () => {
+    for (const l of LEVELS) {
+      const msgs = checkLevel(l).filter((m) => /pine|canopy|tree wall|next to the gate|elderTree/.test(m));
+      expect(msgs, l.id).toEqual([]);
+    }
   });
 });
