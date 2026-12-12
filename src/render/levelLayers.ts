@@ -21,7 +21,7 @@ export interface LevelLayers {
 }
 
 /** First frame of each kind of tile in the ground atlas (see ENVIRONMENT_IMAGES). */
-const FRAME = { base: 0, flowers: 4, forest: 6, path: 8, cliffFace: 24, stairs: 26, bridge: 28, lip: 30 } as const;
+export const FRAME = { base: 0, flowers: 4, forest: 6, path: 8, cliffFace: 24, stairs: 26, bridge: 28, lip: 30 } as const;
 const CHUNK_PX = 512;
 const TRAIL_ALPHA = 0.45;
 const ROUTE = "=PGD";
@@ -115,9 +115,10 @@ function bakeGround(scene: Phaser.Scene, map: LevelMap, art: BiomeArt): () => vo
       rt.clear();
       // A cliff face hangs from the tile above it and is two tiles tall, so the row two above this chunk can reach in.
       // It goes under the ground, so a chasm one tile deep does not show a long face.
+      // Bridges get none: the chasm stays open under the planks.
       for (let ty = ty0 - 2; ty < ty1; ty++) {
         for (let tx = tx0; tx < tx1; tx++) {
-          if (walkable(tx, ty) && map.tile(tx, ty + 1) === "~") put(art.cliff, tileHash(tx, ty, 1) % 3, tx, ty + 1);
+          if (onGround(tx, ty) && map.tile(tx, ty + 1) === "~") put(art.cliff, tileHash(tx, ty, 1) % 3, tx, ty + 1);
         }
       }
       // Runs of bare grass and deep forest: one stamp each.

@@ -33,6 +33,8 @@ export interface CutsceneDef {
   /** How far the backdrop drifts over the whole scene, in pixels (the camera follows the action). */
   pan: number;
   actors: CutActor[];
+  /** A chasm cut into the ground strip from `x`, and the planks that bridge it, left to right. */
+  gorge?: { x: number; w: number; planks: Pick<CutActor, "keys">[] };
   /** The caption shown from `t` until the next one. */
   captions: { t: number; text: string }[];
 }
@@ -49,6 +51,8 @@ export const CUTSCENE = {
   moveEpsilonPx: 0.2,
   /** Distance covered by one walking pose. */
   posePx: 4,
+  /** Width of one bridge plank: a ground tile. */
+  plankPx: 16,
 } as const;
 
 const E = 0;
@@ -96,7 +100,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       prop("totem", 420, 186),
       { model: "brute", keys: keys([0, 150, 202, E], [4000, 440, 202, E], [4600, 470, 202, E, 0, 0]) },
       { model: "cage", keys: keys([0, 112, 202, E], [4000, 402, 202, E], [4600, 432, 202, E, 0, 0]) },
-      { model: "beloved", keys: keys([0, 112, 203, E], [4000, 402, 203, E], [4600, 432, 203, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 112, 201, E], [4000, 402, 201, E], [4600, 432, 201, E, 0, 0]) },
       { model: "knight", keys: keys([2800, -20, 206, E], [5000, 200, 206, E]) },
     ],
     captions: [
@@ -110,15 +114,15 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     biome: "cursedForest",
     durationMs: 5600,
     pan: 20,
+    gorge: {
+      x: 240,
+      w: 80,
+      // They give way one after another once the two are across.
+      planks: [248, 264, 280, 296, 312].map((x, i) => ({
+        keys: keys([0, x, 200, E], [2900 + i * 250, x, 200, E], [3500 + i * 250, x, 200, E, -40, 0]),
+      })),
+    },
     actors: [
-      ...[250, 266, 282, 298, 314].map(
-        (x, i): CutActor => ({
-          model: "wall",
-          // The bridge is walked on.
-          depth: CUTSCENE.groundY,
-          keys: keys([0, x, 204, E, 0, 1], [2900 + i * 250, x, 204, E, 0, 1], [3500 + i * 250, x, 204, E, -14, 0]),
-        }),
-      ),
       { model: "slinger", keys: keys([0, 110, 196, E], [2800, 430, 196, E], [3300, 450, 196, E, 0, 0]) },
       { model: "beloved", keys: keys([0, 90, 198, E], [2800, 410, 198, E], [3300, 430, 198, E, 0, 0]) },
       { model: "knight", keys: keys([3400, -20, 200, E], [4600, 120, 200, E]) },
@@ -165,7 +169,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { model: "monsterLord", keys: keys([0, 300, 200, W], [1500, 300, 200, W], [2300, 300, 200, W + TURN * 2, 10], [3200, 300, 200, W + TURN * 3, 0, 0]) },
       { model: "knight", keys: keys([0, -20, 202, E], [1500, 160, 202, E], [5200, 160, 202, E], [6300, 280, 202, E], [7200, 280, 202, E], [10_200, 540, 202, E]) },
       { model: "cage", keys: keys([0, 390, 202, S, 0, 1], [3600, 390, 202, S, 0, 1], [4400, 390, 202, S, 6, 0]) },
-      { model: "beloved", keys: keys([0, 390, 202, W], [4400, 390, 202, W], [6000, 310, 202, W], [6300, 310, 202, E], [7200, 310, 202, E], [10_200, 560, 202, E]) },
+      { model: "beloved", keys: keys([0, 390, 201, W], [4400, 390, 201, W], [6000, 310, 201, W], [6300, 310, 201, E], [7200, 310, 201, E], [10_200, 560, 201, E]) },
     ],
     captions: [
       { t: 0, text: "The Monster Lord falls." },
@@ -183,7 +187,7 @@ export const depthOf = (actor: CutActor, at: { y: number }): number => actor.dep
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /** Where an actor is at time `t`; null while it has not appeared yet. */
-export function actorAt(actor: CutActor, t: number): { x: number; y: number; facing: number; z: number; a: number } | null {
+export function actorAt(actor: Pick<CutActor, "keys">, t: number): { x: number; y: number; facing: number; z: number; a: number } | null {
   const { keys: ks } = actor;
   const first = ks[0]!;
   if (t < first.t) return null;

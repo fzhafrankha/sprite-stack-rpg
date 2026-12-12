@@ -1,13 +1,15 @@
 import Phaser from "phaser";
 import { BIOME_ART } from "../art/environment";
-import { actorAt, captionAt, CUTSCENE, CUTSCENES, CutscenePlayer, depthOf, walkedAt, type CutActor } from "../data/cutscenes";
+import { actorAt, captionAt, CUTSCENE, CUTSCENES, CutscenePlayer, depthOf, walkedAt, type CutActor, type CutsceneDef } from "../data/cutscenes";
 import { next } from "../flow/flow";
 import { clampDelta } from "../game/time";
 import { DEPTH } from "../render/depth";
+import { FRAME } from "../render/levelLayers";
 import { ANGLE_STEPS, angleToStep, bakedSize, poseCount, walkPose } from "../stack/math";
 import { MODELS } from "../stack/models";
 import type { App } from "../types/app";
 import type { Screen } from "../types/flow";
+import type { BiomeArt } from "../types/level";
 import { addBackdrop, type ParallaxLayer } from "./MenuScene";
 
 /** Keys that skip a scene. */
@@ -19,6 +21,7 @@ export class CutsceneScene extends Phaser.Scene {
   private player: CutscenePlayer | null = null;
   private layers: ParallaxLayer[] = [];
   private actors: Phaser.GameObjects.Image[] = [];
+  private planks: Phaser.GameObjects.Image[] = [];
   private caption: HTMLElement | null = null;
   private skipButton: HTMLButtonElement | null = null;
   private shownCaption = "";
@@ -44,11 +47,7 @@ export class CutsceneScene extends Phaser.Scene {
     this.player = new CutscenePlayer(def, () => this.finish());
     this.layers = addBackdrop(this, def.biome);
     const art = BIOME_ART[def.biome];
-    const { width, height } = this.scale;
-    this.add
-      .tileSprite(0, CUTSCENE.groundY, width, height - CUTSCENE.groundY, art.ground, 0)
-      .setOrigin(0, 0)
-      .setDepth(DEPTH.GROUND);
+    this.buildGround(def, art);
     this.actors = def.actors.map((actor) =>
       this.add
         .image(0, 0, `${actor.model}-stack`, 0)
@@ -73,9 +72,40 @@ export class CutsceneScene extends Phaser.Scene {
     const drift = this.reduced ? 0 : (def.pan * t) / def.durationMs;
     for (const { sprite, factor } of this.layers) sprite.tilePositionX = drift * factor;
     def.actors.forEach((actor, i) => this.place(this.actors[i]!, actor, t));
+    def.gorge?.planks.forEach((plank, i) => {
+      const at = actorAt(plank, t)!;
+      this.planks[i]!.setPosition(Math.round(at.x), Math.round(at.y - at.z)).setAlpha(at.a);
+    });
     if (this.skipButton && t >= CUTSCENE.skipGraceMs) this.skipButton.removeAttribute("aria-disabled");
     const text = captionAt(def, t);
     if (text !== this.shownCaption && this.caption) this.caption.textContent = this.shownCaption = text;
+  }
+
+  /** The ground strip and, in a scene that has one, the gorge cut into it and the planks over it. */
+  private buildGround({ gorge }: CutsceneDef, art: BiomeArt): void {
+    const { width, height } = this.scale;
+    const { groundY } = CUTSCENE;
+    const deep = height - groundY;
+    const strip = (key: string, x: number, w: number, h: number): void => {
+      this.add.tileSprite(x, groundY, w, h, key, 0).setOrigin(0, 0).setDepth(DEPTH.GROUND);
+    };
+    const fill = (x: number, w: number, color: number): void => {
+      this.add.rectangle(x, groundY, w, deep, color).setOrigin(0, 0).setDepth(DEPTH.GROUND);
+    };
+    this.planks = [];
+    if (!gorge) {
+      strip(art.ground, 0, width, deep);
+      return;
+    }
+    const end = gorge.x + gorge.w;
+    strip(art.ground, 0, gorge.x, deep);
+    strip(art.ground, end, width - end, deep);
+    // The dark below, the far wall at its top and an earth edge down each side.
+    fill(gorge.x, gorge.w, 0x1a1423);
+    strip(art.cliff, gorge.x, gorge.w, CUTSCENE.plankPx);
+    fill(gorge.x, 3, 0x6b3f2a);
+    fill(end - 3, 3, 0x6b3f2a);
+    this.planks = gorge.planks.map(() => this.add.image(0, 0, art.ground, FRAME.bridge).setDepth(groundY));
   }
 
   private place(image: Phaser.GameObjects.Image, actor: CutActor, t: number): void {

@@ -24,14 +24,38 @@ describe("cutscene staging", () => {
     }
   });
 
-  it("draws a caged prisoner over the cage, not hidden inside it", () => {
+  it("draws the bars of the open cage over the caged prisoner, so she reads as inside it", () => {
     for (const def of Object.values(CUTSCENES)) {
       const cage = def.actors.find((a) => a.model === "cage");
       if (!cage) continue;
       const her = def.actors.find((a) => a.model === "beloved")!;
       // Ties draw in list order.
       const over = depths(her)[0]! - depths(cage)[0]! || def.actors.indexOf(her) - def.actors.indexOf(cage);
-      expect(over, def.id).toBeGreaterThan(0);
+      expect(over, def.id).toBeLessThan(0);
     }
+  });
+});
+
+describe("kidnap3 gorge", () => {
+  const def = CUTSCENES.kidnap3;
+  const { gorge } = def;
+
+  it("is spanned by planks from lip to lip", () => {
+    expect(gorge).toBeDefined();
+    const xs = gorge!.planks.map((p) => p.keys[0]!.x);
+    expect(xs).toEqual(xs.map((_, i) => gorge!.x + CUTSCENE.plankPx * (i + 0.5)));
+    expect(xs.length * CUTSCENE.plankPx).toBe(gorge!.w);
+  });
+
+  it("only lets a walker over it on a plank that is still up, then drops them all", () => {
+    for (let t = 0; t <= def.durationMs; t += 50) {
+      for (const actor of def.actors) {
+        const at = actorAt(actor, t);
+        if (!at || at.a === 0 || at.x < gorge!.x || at.x >= gorge!.x + gorge!.w) continue;
+        const plank = gorge!.planks[Math.floor((at.x - gorge!.x) / CUTSCENE.plankPx)]!;
+        expect(actorAt(plank, t)!.z, `${actor.model} at ${t} ms`).toBe(0);
+      }
+    }
+    for (const plank of gorge!.planks) expect(actorAt(plank, def.durationMs)!.a).toBe(0);
   });
 });

@@ -58,7 +58,8 @@ export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
 export function trackFor(s: Screen): TrackId | null {
   switch (s.kind) {
     case "level":
-      return s.level === LAST_LEVEL ? "castle" : s.level === KING_LEVEL ? "boss" : "forest";
+      // The boss track is LevelScene's: it starts when the boss arena locks.
+      return s.level === LAST_LEVEL ? "castle" : "forest";
     case "cutscene":
       return s.id === "ending" ? "ending" : s.id === "toCastle" ? "castle" : null;
     case "ending":

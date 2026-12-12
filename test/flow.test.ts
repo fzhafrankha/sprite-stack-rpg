@@ -124,7 +124,7 @@ describe("trackFor", () => {
     expect(trackFor({ kind: "map" })).toBe("title");
     expect(trackFor({ kind: "level", level: 0 })).toBe("forest");
     expect(trackFor({ kind: "level", level: 13 })).toBe("forest");
-    expect(trackFor({ kind: "level", level: 14 })).toBe("boss");
+    expect(trackFor({ kind: "level", level: 14 })).toBe("forest");
     expect(trackFor({ kind: "level", level: 15 })).toBe("castle");
     expect(trackFor({ kind: "ending" })).toBe("ending");
     expect(trackFor({ kind: "cutscene", id: "ending", then: { kind: "ending" } })).toBe("ending");

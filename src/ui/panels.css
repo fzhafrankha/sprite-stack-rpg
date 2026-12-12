@@ -101,8 +101,19 @@
   margin-top: 8px;
 }
 
+/* Stuck to the bottom of the panel, so leaving never needs a scroll; the shadow hides the offers passing under it. */
 #screen .shop .back {
-  width: min(20em, 100%);
+  position: sticky;
+  bottom: 8px;
+  flex: none;
+  /* As wide as the offers, so nothing peeks out beside it. */
+  width: min(40em, 100%);
+  box-shadow: 0 0 0 8px #0a0a12;
+}
+
+/* Keeps a focused offer from scrolling in behind the stuck button. */
+#screen .screen.shop {
+  scroll-padding-bottom: calc(max(48px, 3em) + 24px);
 }
 
 /* Motion only fades in a panel; reduced motion turns every transition and animation off. */
