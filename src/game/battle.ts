@@ -117,6 +117,8 @@ export class Battle {
   readonly hero: Hero;
   enemies: Enemy[] = [];
   phase: Phase = "playing";
+  /** Every hit on the hero is multiplied by this. Writable: assist mode can be switched mid-level. */
+  damageTakenMul: number;
   /** Milliseconds actually played; it stands still while nobody calls step(). */
   private now = 0;
   private endedAt = Infinity;
@@ -144,6 +146,7 @@ export class Battle {
     const { start } = grid;
     this.hero = { ...start, hp: stats.maxHp, potions, vx: 0, vy: 0, facing: 0, ...fresh(start) };
     this.rng = seeded(seed);
+    this.damageTakenMul = stats.damageTakenMul;
     this.attackCooldown = new Cooldown(stats.attackCooldownMs);
     this.skillCooldown = new Cooldown(stats.skillCooldownMs);
     this.dashCooldown = new Cooldown(stats.dashCooldownMs);
@@ -387,7 +390,7 @@ export class Battle {
     const { hero } = this;
     if (this.dashing || hero.hp <= 0) return;
     const attacker = { x: from.x, y: from.y, facing: from.facing ?? 0 };
-    const amount = this.damage(attacker, hero, Math.round(damage * this.stats.damageTakenMul));
+    const amount = this.damage(attacker, hero, Math.round(damage * this.damageTakenMul));
     if (amount > 0) events.push({ type: "hurt", amount });
   }
 

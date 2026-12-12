@@ -137,7 +137,11 @@ export class LevelScene extends Phaser.Scene {
       this.paused = paused;
       this.app.controls.reset();
       if (paused) this.physics.world.pause();
-      else this.physics.world.resume();
+      else {
+        this.physics.world.resume();
+        // The pause menu can switch assist mode.
+        this.battle!.damageTakenMul = resolveHero(this.app.save, BALANCE).damageTakenMul;
+      }
     }
     // The end of a level is the router's screen, so only rotate and pause are shown here.
     const screen = screenFor({ portrait, menu: this.menuOpen, phase: "playing", sinceEndMs: 0, delayMs: 0 });
