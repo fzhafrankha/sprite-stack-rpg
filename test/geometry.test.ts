@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BIOME_ART } from "../src/art/environment";
+import { castle } from "../src/data/levels/castle";
 import { cameraScroll } from "../src/render/camera";
 import { edgeArrow, objectiveText, onScreen } from "../src/render/objective";
 import { bakeChunks, edgeProps, fillRuns, plainKind, routeMask, scatterDecor, solidRects, tileHash } from "../src/game/geometry";
@@ -69,6 +70,16 @@ describe("scatterDecor", () => {
       expect(".,").toContain(big.tile(tx, ty));
       expect(Number.isInteger(frame) && frame >= 0 && frame < 14).toBe(true);
     }
+  });
+  const framesIn = (biome: "cursedForest" | "castle"): number[] => {
+    const decor = scatterDecor({ ...big, def: { ...castle, biome } }, 9);
+    return [...new Set(decor.map((d) => d.frame))].sort((a, b) => a - b);
+  };
+  it("puts no grass tuft or root on castle stone", () => {
+    expect(framesIn("castle")).toEqual([8, 9, 12, 13]);
+  });
+  it("uses the whole sheet in the forest", () => {
+    expect(framesIn("cursedForest")).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
 });
 
