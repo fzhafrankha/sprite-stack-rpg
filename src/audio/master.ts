@@ -20,6 +20,9 @@ export function openMaster(): Master | null {
   if (master) return master;
   if (typeof AudioContext === "undefined") return null;
   try {
+    // iOS mutes Web Audio while the ring switch is silent unless the page asks for playback.
+    const session = (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession;
+    if (session) session.type = "playback";
     const context = new AudioContext();
     const compressor = context.createDynamicsCompressor();
     compressor.threshold.value = MASTER.threshold;

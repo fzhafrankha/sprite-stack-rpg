@@ -17,7 +17,7 @@ Monster Lord waits for a duel, one on one.
   Side trails lead to chests.
 - When you step into an arena its gates close, and monsters arrive in waves. Beat every wave and
   the gates open again.
-- Reach the shrine at the end of the route to clear the level. Kills and chests pay coins.
+- Reach the shrine at the end of the route (the cage in the castle) to clear the level. Kills and chests pay coins.
 - Spend coins in the shop on potions, swords, armor, skill upgrades and a second hero.
 - A monster turns red before it strikes, so move away or dash. Bosses show a warning before every attack.
 - Your progress, coins, purchases and settings are saved in the browser.
@@ -80,7 +80,7 @@ Level 15 (Goblin King) -> walk to the castle -> Results -> Castle (Monster Lord)
 - A scene plays the first time a level is cleared; replays go straight to the results. The ending plays on the first clear of the castle.
 - Scenes can be skipped with the Skip button or Escape, Enter or Space.
 - The shop opens from the map, the results and the death screen.
-- Each part of the game has its own music: title and map, the forest, the Goblin King, the castle
+- Each part of the game has its own music: title and map, the forest, the boss fights, the castle
   and the ending.
 
 ## How it is put together
