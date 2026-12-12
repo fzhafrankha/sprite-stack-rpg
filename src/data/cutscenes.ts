@@ -53,6 +53,9 @@ export const CUTSCENE = {
   posePx: 4,
   /** Width of one bridge plank: a ground tile. */
   plankPx: 16,
+  gorgeDark: 0x1a1423,
+  gorgeEdge: 0x6b3f2a,
+  gorgeEdgePx: 3,
 } as const;
 
 const E = 0;

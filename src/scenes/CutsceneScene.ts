@@ -101,10 +101,10 @@ export class CutsceneScene extends Phaser.Scene {
     strip(art.ground, 0, gorge.x, deep);
     strip(art.ground, end, width - end, deep);
     // The dark below, the far wall at its top and an earth edge down each side.
-    fill(gorge.x, gorge.w, 0x1a1423);
+    fill(gorge.x, gorge.w, CUTSCENE.gorgeDark);
     strip(art.cliff, gorge.x, gorge.w, CUTSCENE.plankPx);
-    fill(gorge.x, 3, 0x6b3f2a);
-    fill(end - 3, 3, 0x6b3f2a);
+    fill(gorge.x, CUTSCENE.gorgeEdgePx, CUTSCENE.gorgeEdge);
+    fill(end - CUTSCENE.gorgeEdgePx, CUTSCENE.gorgeEdgePx, CUTSCENE.gorgeEdge);
     this.planks = gorge.planks.map(() => this.add.image(0, 0, art.ground, FRAME.bridge).setDepth(groundY));
   }
 
