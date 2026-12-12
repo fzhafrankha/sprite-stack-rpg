@@ -48,6 +48,48 @@ To build and then serve the built game, also to other devices on your network:
 npm run build && npx vite preview --host
 ```
 
+## Deploy to Cloudflare Workers
+
+The game is a static site, so Workers can serve `dist/` as static assets with no server code.
+You need a Cloudflare account; the free plan is enough.
+
+1. Create `wrangler.jsonc` in the project root:
+
+   ```jsonc
+   {
+     "name": "sprite-stack-rpg",
+     "compatibility_date": "2026-12-01",
+     "assets": { "directory": "./dist" }
+   }
+   ```
+
+   The name becomes part of the address:
+   `https://sprite-stack-rpg.<your-subdomain>.workers.dev`.
+
+2. Sign in once, then build and deploy:
+
+   ```sh
+   npx wrangler@4 login
+   npm run build
+   npx wrangler@4 deploy --dry-run   # optional check, uploads nothing
+   npx wrangler@4 deploy
+   ```
+
+   The last command prints the public address. To publish an update, build and deploy again.
+
+### Deploy on every push
+
+1. Commit `wrangler.jsonc` and push the repository to GitHub.
+2. In the Cloudflare dashboard, open Workers & Pages and import the repository.
+3. Use `npm run build` as the build command and `npx wrangler deploy` as the deploy command.
+4. Keep the Worker name in the dashboard the same as `name` in `wrangler.jsonc`.
+
+The build image ships a Node.js version that this project supports. To pin another one, set the
+`NODE_VERSION` build variable.
+
+Static asset requests are free. The free plan allows 20,000 files of up to 25 MiB each, far above
+the size of this build.
+
 ## Controls
 
 | Action     | Keyboard             | Touch                  |
