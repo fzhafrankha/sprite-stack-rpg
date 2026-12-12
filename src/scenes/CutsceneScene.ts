@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { BIOME_ART } from "../art/environment";
-import { actorAt, captionAt, CUTSCENE, CUTSCENES, CutscenePlayer, walkedAt, type CutActor } from "../data/cutscenes";
+import { actorAt, captionAt, CUTSCENE, CUTSCENES, CutscenePlayer, depthOf, walkedAt, type CutActor } from "../data/cutscenes";
 import { next } from "../flow/flow";
 import { clampDelta } from "../game/time";
 import { DEPTH } from "../render/depth";
@@ -88,7 +88,7 @@ export class CutsceneScene extends Phaser.Scene {
     image
       .setPosition(Math.round(at.x), Math.round(at.y - at.z))
       .setFrame(pose * ANGLE_STEPS + angleToStep(at.facing))
-      .setDepth(at.y)
+      .setDepth(depthOf(actor, at))
       .setAlpha(at.a);
   }
 

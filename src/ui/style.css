@@ -103,7 +103,7 @@ body {
   inset: 0;
   z-index: 20;
   pointer-events: none;
-  font: 600 14px system-ui, sans-serif;
+  font: 600 calc(14px * var(--text-scale, 1)) system-ui, sans-serif;
   color: #f4f4f4;
   text-shadow: 0 1px 2px #000;
 }
@@ -120,7 +120,7 @@ body {
 #hud .hp {
   position: relative;
   width: min(160px, 30vw);
-  height: 18px;
+  height: calc(18px * var(--text-scale, 1));
   border: 2px solid rgb(255 255 255 / 55%);
   background: rgb(26 28 44 / 80%);
 }
@@ -143,8 +143,8 @@ body {
 #hud .hp span {
   position: absolute;
   inset: 0;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: calc(18px * var(--text-scale, 1));
   text-align: center;
 }
 
@@ -229,7 +229,7 @@ body {
 
 #hud .boss span {
   position: absolute;
-  inset: -18px 0 auto;
+  inset: calc(-1.3em - 2px) 0 auto;
   text-align: center;
 }
 

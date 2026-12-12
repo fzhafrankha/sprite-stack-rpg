@@ -18,6 +18,11 @@ export function iconElement(doc: Document, frame: number): HTMLElement {
   return icon;
 }
 
+/** "Buy Potion"; an upgrade is already named "Upgrade ...", so its verb is not said twice. */
+export function actionPhrase({ verb, name }: Pick<Offer, "verb" | "name">): string {
+  return name.startsWith(`${verb} `) ? name : `${verb} ${name}`;
+}
+
 /** The shop panel in root. Returns what removes it. */
 export function openShop(root: HTMLElement, app: App, close: () => void): () => void {
   const doc = root.ownerDocument;
@@ -75,7 +80,7 @@ export function openShop(root: HTMLElement, app: App, close: () => void): () => 
       app.save = result.save;
       app.persist();
       app.sfx.play("buy");
-      note.textContent = `${offer.verb} ${offer.name}: done.`;
+      note.textContent = `${actionPhrase(offer)}: done.`;
     } else {
       app.sfx.play("deny");
       note.textContent = `${offer.name}: ${offer.blocked ?? "cannot do that now"}.`;
@@ -101,7 +106,7 @@ export function openShop(root: HTMLElement, app: App, close: () => void): () => 
       const button = el("button", row, "buy");
       button.type = "button";
       button.textContent = offer.price > 0 ? `${offer.verb}: ${offer.price} coins` : offer.verb;
-      button.setAttribute("aria-label", offer.price > 0 ? `${offer.verb} ${offer.name} for ${offer.price} coins` : `${offer.verb} ${offer.name}`);
+      button.setAttribute("aria-label", offer.price > 0 ? `${actionPhrase(offer)} for ${offer.price} coins` : actionPhrase(offer));
       // Not `disabled`: a refused button stays reachable by keyboard, and pressing it says why.
       if (offer.blocked) {
         button.setAttribute("aria-disabled", "true");

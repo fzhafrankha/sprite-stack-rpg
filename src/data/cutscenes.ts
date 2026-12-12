@@ -21,6 +21,8 @@ export interface CutActor {
   model: ModelName;
   /** Multiplies the model's colours, so a dark value makes a silhouette. */
   tint?: number;
+  /** Fixed draw depth, for something walked on; left out, the actor sorts by its ground y. */
+  depth?: number;
   keys: CutKey[];
 }
 
@@ -59,7 +61,7 @@ type Row = [t: number, x: number, y: number, facing: number, z?: number, a?: num
 const keys = (...rows: Row[]): CutKey[] => rows.map(([t, x, y, facing, z, a]) => ({ t, x, y, facing, z, a }));
 /** An actor that stays put. */
 const prop = (model: ModelName, x: number, y: number, facing = S): CutActor => ({ model, keys: keys([0, x, y, facing]) });
-/** Trees along the bottom of the scene sort in front of anything walking behind them. */
+/** A row of trees behind the walkers, so it never hides the story. */
 const treeLine = (xs: number[], y: number): CutActor[] =>
   xs.map((x, i) => prop(i % 2 ? "treePine" : "treeOak", x, y));
 
@@ -71,7 +73,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     durationMs: 5000,
     pan: 40,
     actors: [
-      ...treeLine([350, 380, 410, 440], 218),
+      ...treeLine([350, 380, 410, 440], 186),
       { model: "runner", keys: keys([0, 190, 196, E], [3400, 400, 196, E], [3800, 420, 196, E, 0, 0]) },
       { model: "runner", keys: keys([0, 190, 208, E], [3400, 400, 208, E], [3800, 420, 208, E, 0, 0]) },
       // Dragged backwards, reaching for the knight.
@@ -90,11 +92,11 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     durationMs: 5200,
     pan: 50,
     actors: [
-      prop("treePine", 60, 222),
-      prop("totem", 420, 214),
+      prop("treePine", 60, 188),
+      prop("totem", 420, 186),
       { model: "brute", keys: keys([0, 150, 202, E], [4000, 440, 202, E], [4600, 470, 202, E, 0, 0]) },
       { model: "cage", keys: keys([0, 112, 202, E], [4000, 402, 202, E], [4600, 432, 202, E, 0, 0]) },
-      { model: "beloved", keys: keys([0, 112, 201, E], [4000, 402, 201, E], [4600, 432, 201, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 112, 203, E], [4000, 402, 203, E], [4600, 432, 203, E, 0, 0]) },
       { model: "knight", keys: keys([2800, -20, 206, E], [5000, 200, 206, E]) },
     ],
     captions: [
@@ -112,6 +114,8 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       ...[250, 266, 282, 298, 314].map(
         (x, i): CutActor => ({
           model: "wall",
+          // The bridge is walked on.
+          depth: CUTSCENE.groundY,
           keys: keys([0, x, 204, E, 0, 1], [2900 + i * 250, x, 204, E, 0, 1], [3500 + i * 250, x, 204, E, -14, 0]),
         }),
       ),
@@ -131,7 +135,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     durationMs: 6000,
     pan: 0,
     actors: [
-      ...treeLine([40, 440], 222),
+      ...treeLine([40, 440], 188),
       { model: "knight", keys: keys([0, 150, 202, E], [4200, 150, 202, E], [5400, 250, 202, E]) },
       { model: "goblinKing", keys: keys([0, 240, 200, W], [1000, 240, 200, W], [1700, 240, 200, W + TURN * 2, 8], [2500, 240, 200, W + TURN * 3, 0, 0]) },
       { model: "beloved", keys: keys([1800, 330, 202, W], [3900, 330, 202, W], [4100, 330, 202, E], [5500, 560, 202, E]) },
@@ -154,10 +158,10 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     durationMs: 11_000,
     pan: 0,
     actors: [
-      prop("pillar", 60, 196),
-      prop("pillar", 430, 196),
-      prop("torch", 120, 214),
-      prop("torch", 370, 214),
+      prop("pillar", 60, 188),
+      prop("pillar", 430, 188),
+      prop("torch", 120, 190),
+      prop("torch", 370, 190),
       { model: "monsterLord", keys: keys([0, 300, 200, W], [1500, 300, 200, W], [2300, 300, 200, W + TURN * 2, 10], [3200, 300, 200, W + TURN * 3, 0, 0]) },
       { model: "knight", keys: keys([0, -20, 202, E], [1500, 160, 202, E], [5200, 160, 202, E], [6300, 280, 202, E], [7200, 280, 202, E], [10_200, 540, 202, E]) },
       { model: "cage", keys: keys([0, 390, 202, S, 0, 1], [3600, 390, 202, S, 0, 1], [4400, 390, 202, S, 6, 0]) },
@@ -172,6 +176,9 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     ],
   },
 };
+
+/** Where an actor sorts among the others. */
+export const depthOf = (actor: CutActor, at: { y: number }): number => actor.depth ?? at.y;
 
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
