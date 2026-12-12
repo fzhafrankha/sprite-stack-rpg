@@ -7,14 +7,13 @@ import { DamageNumbers, drawBar, OVERLAY_DEPTH, warnLit } from "../fx/hitFeedbac
 import type { Battle, BattleEvent, Enemy, Hazard, Unit } from "../game/battle";
 import { gravePose } from "../game/death";
 import { hopHeight } from "../game/hop";
-import { resolveHero } from "../game/loadout";
 import { clearSpot } from "../game/path";
 import { DEPTH } from "./depth";
 import { ANGLE_STEPS, angleToStep, bakedSize, walkPose } from "../stack/math";
 import { MODELS, type ModelName } from "../stack/models";
 import type { App } from "../types/app";
 import type { LevelMap } from "../types/level";
-import type { HeroStats, Vec } from "../types/shared";
+import type { Vec } from "../types/shared";
 
 /** A killed enemy still being pictured: no body, no rules. */
 interface Corpse {
@@ -39,7 +38,6 @@ const GRAVE_STEP = angleToStep(Math.PI / 2);
 export class UnitRenderer {
   /** Set by the scene: a pause must not leave the screen flash tinting the menu. */
   paused = false;
-  private readonly stats: HeroStats;
   private readonly fx: FxManager;
   private readonly numbers: DamageNumbers;
   private readonly bars: Phaser.GameObjects.Graphics;
@@ -63,7 +61,6 @@ export class UnitRenderer {
     private readonly battle: Battle,
     private readonly map: LevelMap,
   ) {
-    this.stats = resolveHero(app.save, BALANCE);
     this.fx = new FxManager(scene);
     this.numbers = new DamageNumbers(scene);
     this.bars = scene.add.graphics().setDepth(OVERLAY_DEPTH);
@@ -79,8 +76,8 @@ export class UnitRenderer {
       .setDepth(OVERLAY_DEPTH + 2)
       .setAlpha(0);
     const { x, y } = battle.hero;
-    this.hero = this.addModel(this.stats.model, x, y);
-    this.sword = this.addModel(this.stats.swordModel, x, y);
+    this.hero = this.addModel(battle.stats.model, x, y);
+    this.sword = this.addModel(battle.stats.swordModel, x, y);
   }
 
   apply(event: BattleEvent): void {

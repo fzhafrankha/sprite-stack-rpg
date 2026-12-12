@@ -5,7 +5,7 @@ import { screenFor } from "../src/game/pause";
 import type { HeroStats } from "../src/types/shared";
 import { gridOf, PILLARS } from "./helpers/grid";
 
-// Inline, so this rule test does not move when the shop and loadout streams retune the hero.
+// Inline, so this rule test does not move when the hero is retuned.
 const HERO: HeroStats = {
   id: "knight",
   maxHp: 100,

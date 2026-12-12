@@ -126,8 +126,9 @@ export class FxManager {
   /**
    * (x, y) is the point on the ground; angle aims the effect, 0 being to the right.
    * depth is for an effect drawn above the ground point it belongs to.
+   * Returns what removes the effect early; a looping one otherwise stays until clear().
    */
-  play(name: FxName, x: number, y: number, angle = 0, depth = y): void {
+  play(name: FxName, x: number, y: number, angle = 0, depth = y): () => void {
     const { mod, behind, keep = false, stagger = false } = EFFECTS[name];
     const place = placeFx(name, angle);
     const passes: [Layer["side"], number][] = behind
@@ -165,6 +166,14 @@ export class FxManager {
 
     const evicted = admit(this.live, entry, MAX_FX, (other) => other.keep);
     if (evicted) this.dispose(evicted);
+
+    return () => {
+      // Already ended, evicted or cleared: there is nothing left to free.
+      const at = this.live.indexOf(entry);
+      if (at < 0) return;
+      this.live.splice(at, 1);
+      this.dispose(entry);
+    };
   }
 
   update(dtMs: number): void {

@@ -2,7 +2,7 @@ import { MODELS } from "../stack/models";
 import type { LevelDef, LevelMap, Rect } from "../types/level";
 import { isWalkableChar, MAIN_ROUTE, parseLevel, SIDE_ROUTE, TILE_SIZE } from "./levelMap";
 
-// The design rules R1-R10 of the release plan, as numbers. Balance numbers live in src/config; these are level-design limits.
+// The level design rules R1-R10, as numbers. Balance numbers live in src/config; these are level-design limits.
 const ROUTE_MAX = 220;
 const MAX_FILL = 0.55;
 const MAX_STEPS_FROM_ROUTE = 5;

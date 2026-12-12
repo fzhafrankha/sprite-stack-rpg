@@ -18,7 +18,6 @@ import { MODELS } from "./stack/models";
 import type { App } from "./types/app";
 import type { Screen } from "./types/flow";
 import { Hud } from "./ui/hud";
-import { openSettings } from "./ui/settings";
 
 declare global {
   interface Window {
@@ -58,7 +57,7 @@ const app: App = {
   hud: new Hud(element("hud"), controls),
   // app.save, not save: the shop may hand back a new save object.
   persist: () => writeSave(storage, app.save),
-  go: (screen) => route(screen),
+  go: (screen) => router.go(screen),
 };
 const level = new LevelScene(app);
 
@@ -89,16 +88,13 @@ window.__omGame = {
     ...battleSelfTests(parseLevel(LEVELS[0]!), app.save),
   }),
 };
-const route = createRouter(game, app);
+const router = createRouter(game, app);
 if (import.meta.env.DEV) {
   window.__omGame.dev = { go: app.go, win: () => level.devWin(), teleport: (x, y) => level.devTeleport(x, y) };
 }
 
 // Shown by the router once a level starts.
 app.hud.visible(false);
-const screenRoot = element("screen");
-app.hud.onSettings = () => {
-  const close = openSettings(screenRoot, app, () => close());
-};
+app.hud.onSettings = router.settings;
 
 bindControls(element("controls"), controls, () => app.save.settings.controls);

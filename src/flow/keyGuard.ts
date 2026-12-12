@@ -42,8 +42,8 @@ export class KeyGuard {
   }
 }
 
-/** Wires one guard to the page: key tracking on the window, and a click filter on `root`. Returns the guard. */
-export function installKeyGuard(root: HTMLElement): KeyGuard {
+/** Wires one guard to the page: key tracking on the window, and a click filter on each root. Returns the guard. */
+export function installKeyGuard(...roots: HTMLElement[]): KeyGuard {
   const guard = new KeyGuard();
   window.addEventListener("keydown", (e) => guard.keydown(e.code), { capture: true });
   window.addEventListener(
@@ -57,15 +57,12 @@ export function installKeyGuard(root: HTMLElement): KeyGuard {
   );
   window.addEventListener("blur", () => guard.clear());
   // Capture on the root: the button's own listener never runs.
-  root.addEventListener(
-    "click",
-    (e) => {
-      if (guard.blocks(e.detail)) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-    },
-    { capture: true },
-  );
+  const filter = (e: MouseEvent): void => {
+    if (guard.blocks(e.detail)) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+  for (const root of roots) root.addEventListener("click", filter, { capture: true });
   return guard;
 }

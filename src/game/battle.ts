@@ -136,7 +136,7 @@ export class Battle {
 
   constructor(
     private readonly grid: Grid & { readonly start: Vec },
-    private readonly stats: HeroStats,
+    readonly stats: Readonly<HeroStats>,
     private readonly balance: Balance,
     potions: number,
     seed = 1,

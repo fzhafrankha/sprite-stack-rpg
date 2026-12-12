@@ -3,7 +3,7 @@ import type { ModelName } from "../stack/models";
 import type { EnemyId, Vec } from "./shared";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
-/** forest-01 .. forest-15 and the castle; parseLevel does not check the number range. */
+/** forest-01 .. forest-15 and the castle; parseLevel rejects the numbers the type lets through. */
 export type LevelId = `forest-${"0" | "1"}${Digit}` | "castle";
 export type BiomeId = "cursedForest" | "castle";
 

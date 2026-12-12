@@ -2,19 +2,57 @@ import type Phaser from "phaser";
 import type { App } from "../types/app";
 import type { Screen } from "../types/flow";
 import { renderScreen } from "../ui/screens";
+import { openSettings } from "../ui/settings";
 import { trackFor } from "./flow";
 import { installKeyGuard } from "./keyGuard";
 
 /** Scenes that show a screen; exactly one runs at a time. */
 const SCENES = ["level", "menu", "cutscene"] as const;
 
-/** Returns the function behind app.go: it swaps the Phaser scene and the HTML screen, and picks the music. */
-export function createRouter(game: Phaser.Game, app: App): (s: Screen) => void {
+export interface Router {
+  /** Behind app.go: swaps the Phaser scene and the HTML screen, and picks the music. */
+  go(screen: Screen): void;
+  /** Opens the settings panel over the pause menu. The level stays frozen and gets no key until it closes. */
+  settings(): void;
+}
+
+export function createRouter(game: Phaser.Game, app: App): Router {
   const root = document.getElementById("screen");
-  if (!root) throw new Error("Missing #screen element");
-  const guard = installKeyGuard(root);
+  const hud = document.getElementById("hud");
+  if (!root || !hud) throw new Error("Missing #screen or #hud element");
+  const guard = installKeyGuard(root, hud);
   let close = (): void => {};
-  return (screen) => {
+  let closeSettings: (() => void) | null = null;
+  let queued: Screen | null = null;
+  let routing = false;
+
+  const settings = (): void => {
+    if (closeSettings) return;
+    guard.arm();
+    game.scene.pause("level");
+    // Capture on the window, so no listener added after this one, the controls included, sees the key.
+    const onKey = (e: KeyboardEvent): void => {
+      e.stopImmediatePropagation();
+      if (e.key === "Escape" && !e.repeat) closeSettings?.();
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    const remove = openSettings(root, app, () => closeSettings?.());
+    // The pause menu under the panel takes no focus and no press.
+    hud.inert = true;
+    closeSettings = () => {
+      closeSettings = null;
+      window.removeEventListener("keydown", onKey, { capture: true });
+      // Before remove(), which gives the focus back to the pause menu.
+      hud.inert = false;
+      remove();
+      guard.arm();
+      app.controls.reset();
+      game.scene.resume("level");
+    };
+  };
+
+  const show = (screen: Screen): void => {
+    closeSettings?.();
     close();
     // Keys still held from the screen before must not press this screen's buttons.
     guard.arm();
@@ -33,4 +71,23 @@ export function createRouter(game: Phaser.Game, app: App): (s: Screen) => void {
     else game.scene.start(screen.kind === "cutscene" ? "cutscene" : "menu", { screen });
     close = renderScreen(root, screen, app);
   };
+
+  const go = (screen: Screen): void => {
+    // A scene may leave from inside its own create(), while show() is still running:
+    // that screen waits for this one to be up, so its panel and scene are the ones torn down.
+    queued = screen;
+    if (routing) return;
+    routing = true;
+    try {
+      while (queued) {
+        const following: Screen = queued;
+        queued = null;
+        show(following);
+      }
+    } finally {
+      routing = false;
+    }
+  };
+
+  return { go, settings };
 }

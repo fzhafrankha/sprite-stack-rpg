@@ -33,6 +33,14 @@ const centre = (tx: number, ty: number): { x: number; y: number } => ({
 });
 
 describe("parseLevel", () => {
+  it.each(["forest-01", "forest-15", "castle"] as const)("accepts the level id %s", (id) => {
+    expect(() => parseLevel({ ...def, id })).not.toThrow();
+  });
+
+  it.each(["forest-00", "forest-16", "forest-19"] as const)("rejects the level id %s", (id) => {
+    expect(() => parseLevel({ ...def, id })).toThrow("unknown level id");
+  });
+
   it("reads size, start, goal, chests and solid tiles", () => {
     const m = parseLevel(def);
     expect([m.width, m.height, m.start, m.goal, m.chests]).toEqual([16, 12, centre(1, 5), centre(15, 5), [centre(2, 7)]]);

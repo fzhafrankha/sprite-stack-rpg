@@ -210,6 +210,21 @@ describe("FxManager", () => {
     expect(textures.has(strike!)).toBe(true);
   });
 
+  it("stops a looping effect on request, once, and frees its slot", () => {
+    const { scene, textures, counts } = fakeScene();
+    const fx = new FxManager(scene);
+    const stop = fx.play("beam", 0, 0);
+    for (let i = 0; i < 300; i++) fx.update(1000 / 30);
+    expect(textures.size).toBe(1);
+    stop();
+    stop();
+    expect(textures.size).toBe(0);
+    expect(counts.destroys).toBe(1);
+    // Nothing is left behind to push a newer effect out early.
+    for (let i = 0; i < MAX_FX; i++) fx.play("hit", i, i);
+    expect(textures.size).toBe(MAX_FX);
+  });
+
   it("can sort an effect at another depth than where it is drawn", () => {
     const { scene, depths } = fakeScene();
     new FxManager(scene).play("bolt", 100, 103, 0, 121);
