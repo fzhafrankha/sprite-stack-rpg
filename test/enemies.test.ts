@@ -253,6 +253,23 @@ describe("runner", () => {
     expect(sim.closing()).toBeLessThan(0);
   });
 
+  // From touching distance out to the farthest it starts a lunge from: reach plus the length of the dash.
+  it.each([20, 30, 40, 44, 46, 47, 48])("hits a hero standing %i px away exactly once per lunge", (dx) => {
+    const sim = new Sim("runner", dx);
+    const events = sim.run(def.windupMs + COMBAT.lungeMs + 300);
+    expect(events.filter((e) => e.type === "hurt")).toHaveLength(1);
+    expect(sim.battle.hero.hp).toBe(HERO.maxHp - def.damage);
+  });
+
+  it("misses a hero who steps aside once the dash is under way", () => {
+    const sim = new Sim("runner", 46);
+    for (let i = 0; i < 100 && sim.enemy.brain.phase !== "lunge"; i++) sim.run(DT);
+    expect(sim.enemy.brain.phase).toBe("lunge");
+    sim.battle.hero.y += 30;
+    sim.run(COMBAT.lungeMs + 200);
+    expect(sim.battle.hero.hp).toBe(HERO.maxHp);
+  });
+
   it("misses a hero who walks away during the windup", () => {
     const sim = new Sim("runner", 30);
     sim.run(DT);

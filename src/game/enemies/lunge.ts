@@ -2,6 +2,9 @@ import { COMBAT } from "../../config/enemies";
 import { toward } from "./common";
 import type { Brain, BrainState } from "./types";
 
+/** The windup starts this much inside the dash's full length, so a hero who stands still is surely reached. */
+const SLACK_PX = 1;
+
 const to = (s: BrainState, phase: string, timerMs: number): BrainState => ({ ...s, phase, timerMs });
 
 /**
@@ -21,12 +24,13 @@ export const lunge: Brain = (ctx, s) => {
   if (s.phase === "lunge") {
     const angle = s.n / 1000;
     const hit = dist <= reach;
-    const timerMs = s.timerMs - dtMs;
-    const state = hit || timerMs <= 0 ? to(s, "recover", def.cooldownMs) : { ...s, timerMs };
+    // The timer runs out one step before the dash is over: that step only looks at where the last move landed.
+    const over = s.timerMs <= 0;
+    const state = hit || over ? to(s, "recover", def.cooldownMs) : { ...s, timerMs: s.timerMs - dtMs };
     return {
       state,
       out: {
-        move: { x: Math.cos(angle), y: Math.sin(angle) },
+        move: over ? null : { x: Math.cos(angle), y: Math.sin(angle) },
         speedMul: def.lungeSpeed / def.speed,
         ...(hit && { strike: { reach, damage: def.damage } }),
       },
@@ -40,7 +44,7 @@ export const lunge: Brain = (ctx, s) => {
   const path = ctx.chase();
   const dir = toward(ctx);
   // The windup starts only with a clear line: the path runs straight at the hero only when nothing stands between.
-  if (dist <= reach + dashPx && path.x * dir.x + path.y * dir.y > 0.999) {
+  if (dist <= reach + dashPx - SLACK_PX && path.x * dir.x + path.y * dir.y > 0.999) {
     return { state: to(s, "windup", def.windupMs), out: { move: null, speedMul: 1 } };
   }
   return { state: s, out: { move: path, speedMul: 1 } };
