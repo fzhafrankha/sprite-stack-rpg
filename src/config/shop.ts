@@ -76,7 +76,7 @@ export const PRICES: { heroes: Record<HeroId, number>; skillUpgrade: UpgradeCost
 export const POTION = { ...validatePotion({ heal: 40, maxCarry: 3, start: 1 }), price: 15 };
 
 /** A chest pays chestCoins + chestCoinsPerLevel x level index. Assist mode multiplies damage taken. */
-export const ECONOMY = { chestCoins: 20, chestCoinsPerLevel: 4, assistDamageMul: 0.5 };
+export const ECONOMY = { chestCoins: 8, chestCoinsPerLevel: 2, assistDamageMul: 0.5 };
 
 const list = (value: readonly number[], length: number, path: string): void => {
   if (value.length !== length) throw new Error(`Invalid balance: ${path} needs ${length} values`);
