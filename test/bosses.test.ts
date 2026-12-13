@@ -83,7 +83,7 @@ class Sim {
 
 /** A hero that outlasts any number of hits, so a long fight can be watched. */
 const TANK: HeroStats = { ...HERO, maxHp: 1_000_000 };
-type Kind = "goblinKing" | "frostGiant" | "monsterLord" | "sandTyrant";
+type Kind = "goblinKing" | "frostGiant" | "sandTyrant" | "boneLich" | "monsterLord";
 
 const types = (events: BattleEvent[]): string[] => events.map((e) => e.type);
 /** Hazards raised in a log, as a compact description. */
@@ -176,7 +176,7 @@ describe("Goblin King", () => {
 });
 
 describe("every boss damage is warned", () => {
-  it.each(["goblinKing", "frostGiant", "monsterLord"] as const)("%s: a hazard of at least 600 ms, or a shot after a windup of at least 600 ms", (kind) => {
+  it.each(["goblinKing", "frostGiant", "boneLich", "monsterLord"] as const)("%s: a hazard of at least 600 ms, or a shot after a windup of at least 600 ms", (kind) => {
     // Phase 3 has every attack and the shortest windups.
     const sim = boss(kind, 0.2);
     const warned: { at: number; ms: number; damage: number }[] = [];
@@ -262,7 +262,7 @@ describe("Monster Lord", () => {
   });
 });
 
-describe.each(["goblinKing", "frostGiant", "monsterLord"] as const)("%s phases", (kind) => {
+describe.each(["goblinKing", "frostGiant", "boneLich", "monsterLord"] as const)("%s phases", (kind) => {
   it("cannot be taken through a phase by one burst", () => {
     const sim = new Sim(kind, 20, OPEN, { ...TANK, attackDamage: 100_000, attackCooldownMs: 100 });
     const lord = sim.enemy;
