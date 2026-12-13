@@ -10,7 +10,7 @@ export const NO_GEAR = {
   skillBurnMs: 0,
   skillHeal: 0,
   skillShieldMs: 0,
-  resist: { cold: 1, poison: 1, burn: 1 },
+  resist: { cold: 1, heat: 1, poison: 1, burn: 1 },
   coinMul: 1,
   slideMul: 1,
 } as const satisfies Partial<HeroStats>;
@@ -26,7 +26,7 @@ export function resolveHero(save: SaveData, balance: Balance): HeroStats {
   const skillTier = save.skills[save.hero];
   const worn = save.wornArmor === null ? null : ARMORS[save.wornArmor];
   const acc: Partial<AccessoryDef> = save.accessory === null ? {} : ACCESSORIES[save.accessory];
-  const resist: Record<ResistId, number> = { cold: 1, poison: 1, burn: 1 };
+  const resist: Record<ResistId, number> = { cold: 1, heat: 1, poison: 1, burn: 1 };
   if (worn) resist[worn.resist] *= worn.resistMul;
   if (acc.resist !== undefined) resist[acc.resist] *= acc.resistMul ?? 1;
   return {

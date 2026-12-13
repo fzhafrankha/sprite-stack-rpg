@@ -5,6 +5,9 @@ import { numbers } from "./validate";
  * poison / burn: how long one dose lasts, how often it ticks and what a tick deals. slow: how long and how much
  * of the hero's speed is left. cold: share of the meter gained per second outside a campfire's ring and lost
  * per second inside it; at a full meter the hero moves at speedMul and takes damage every tickMs.
+ * heat: the cold meter's twin in the desert, drained by an oasis or shade.
+ * quicksand: the hero's speed goes from speedMul down to sunkSpeedMul over sinkMs; fully sunk he takes damage
+ * every tickMs. Out of it he rises in riseMs.
  * ice: share of the way to the wanted velocity the hero covers per 60 Hz frame on an ice patch (1 grips as normal).
  */
 export const STATUS = {
@@ -12,9 +15,18 @@ export const STATUS = {
   burn: { durationMs: 2000, tickMs: 400, damage: 3 },
   slow: { durationMs: 1500, speedMul: 0.6 },
   cold: { buildPerSec: 0.04, warmPerSec: 0.5, speedMul: 0.7, tickMs: 1000, damage: 2 },
+  heat: { buildPerSec: 0.035, coolPerSec: 0.4, speedMul: 0.75, tickMs: 1000, damage: 3 },
+  quicksand: { speedMul: 0.55, sunkSpeedMul: 0.35, sinkMs: 1800, riseMs: 600, tickMs: 800, damage: 4 },
   ice: { grip: 0.08 },
 };
 for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`);
+
+/**
+ * Sandstorm gusts: calm, then warnMs of warning, then blowMs of pushing the hero at pushPxPerSec, at the end
+ * of every everyMs. The direction swaps each gust.
+ */
+export const STORM = { everyMs: 11_000, warnMs: 1200, blowMs: 2200, pushPxPerSec: 38 };
+numbers(STORM, STORM, "storm");
 
 /**
  * Statuses on enemies, left by a sword or a skill for the time the source gives.

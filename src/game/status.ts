@@ -8,9 +8,13 @@ import { NO_GEAR } from "./loadout";
 export interface StatusEnv {
   ambient: StatusId | null;
   zones: readonly ZoneDef[];
+  /** Zone kinds that drain the ambient meter. */
+  relief: readonly ZoneKind[];
+  /** The sandstorm's gusts push the hero. */
+  storm: boolean;
 }
 
-export const NO_STATUS_ENV: StatusEnv = { ambient: null, zones: [] };
+export const NO_STATUS_ENV: StatusEnv = { ambient: null, zones: [], relief: [], storm: false };
 
 /** What the battle applies to the hero this step. */
 export interface StatusStep {
@@ -23,7 +27,7 @@ export interface StatusStep {
 }
 
 /** Text the HUD shows for each status, in the order it lists them. */
-export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing" };
+export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing", heat: "Overheating" };
 const ORDER = Object.keys(STATUS_LABEL) as StatusId[];
 /** A HUD bar moves in this many notches, so the list is rebuilt only when one is crossed. */
 const NOTCHES = 20;
@@ -41,6 +45,8 @@ export class HeroStatus {
   private cold = 0;
   /** Time left of a hot drink: the meter stays empty. */
   private warmMs = 0;
+  /** The battle clock the sandstorm runs on. */
+  private clock = 0;
   private readonly out: StatusStep = { damage: 0, speedMul: 1, slide: 0 };
   private readonly notches: number[] = ORDER.map(() => 0);
   private list: StatusView[] = [];
@@ -50,6 +56,10 @@ export class HeroStatus {
     readonly env: StatusEnv = NO_STATUS_ENV,
     private readonly resist: Readonly<Record<ResistId, number>> = NO_GEAR.resist,
   ) {}
+
+  get clockMs(): number {
+    return this.clock;
+  }
 
   get warmLeftMs(): number {
     return Math.max(0, this.warmMs);
@@ -72,7 +82,8 @@ export class HeroStatus {
 
   /** Adds or refreshes a status: from a hit (the ice shaman's shard slows) or a zone. */
   apply(id: StatusId): void {
-    if (id === "cold") return;
+    // The two ambient meters only build on their own.
+    if (id === "cold" || id === "heat") return;
     // A fresh dose starts its own rhythm; a refreshed one keeps it.
     if (id !== "slow" && this.left[id] <= 0) this.since[id] = 0;
     this.left[id] = STATUS[id].durationMs;
@@ -90,6 +101,7 @@ export class HeroStatus {
     out.damage = 0;
     out.speedMul = 1;
     out.slide = 0;
+    this.clock += dtMs;
     if (this.inZone(at, "cursedPool")) this.apply("poison");
     if (this.inZone(at, "brazierFire")) this.apply("burn");
     if (this.inZone(at, "icePatch")) out.slide = 1 - STATUS.ice.grip;
@@ -109,7 +121,8 @@ export class HeroStatus {
     let changed = false;
     for (let i = 0; i < ORDER.length; i++) {
       const id = ORDER[i]!;
-      const level = id === "cold" ? this.cold : Math.max(0, this.left[id]) / STATUS[id].durationMs;
+      // Placeholder: the heat meter never builds yet.
+      const level = id === "cold" ? this.cold : id === "heat" ? 0 : Math.max(0, this.left[id]) / STATUS[id].durationMs;
       // The tolerance keeps a meter summed in small steps from showing one notch too many.
       const notch = Math.ceil(level * NOTCHES - 1e-6);
       if (notch !== this.notches[i]) {
@@ -135,7 +148,7 @@ export class HeroStatus {
 
   private chill(dtMs: number, at: Vec): void {
     const { buildPerSec, warmPerSec, speedMul, tickMs, damage } = STATUS.cold;
-    const rate = this.inZone(at, "campfire") ? -warmPerSec : buildPerSec * this.resist.cold;
+    const rate = this.env.relief.some((kind) => this.inZone(at, kind)) ? -warmPerSec : buildPerSec * this.resist.cold;
     this.cold = Math.min(1, Math.max(0, this.cold + (rate * dtMs) / 1000));
     if (this.cold < 1 - 1e-9) {
       this.since.cold = 0;

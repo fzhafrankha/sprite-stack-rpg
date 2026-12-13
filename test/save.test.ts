@@ -193,3 +193,17 @@ describe("saves from before the shop expansion", () => {
     expect([d.coins, d.armors, d.wornArmor, d.items, d.item, d.accessories, d.accessory]).toEqual([9, ["coldArmor"], null, { bomb: ITEMS.bomb.maxCarry }, null, [], null]);
   });
 });
+
+describe("saves from before the Scorched Desert", () => {
+  it.each([false, true])("opens the desert next and keeps everything earned (castle cleared: %s)", (finished) => {
+    const cleared = [...LEVELS.filter((l) => l.biome === "cursedForest" || l.biome === "frozenPeaks").map((l) => l.id), ...(finished ? ["castle"] : [])];
+    // Before the desert, 36 open levels meant forest, peaks and the castle.
+    const raw = { version: 2, coins: 500, progress: { unlocked: 36, cleared, chests: { "peaks-20": [0] }, finished } };
+    const d = loadSave(stored(JSON.stringify(raw)));
+    const open = LEVELS.slice(0, d.progress.unlocked).map((l) => l.id);
+    expect(open.at(-1)).toBe("desert-01");
+    expect(open).not.toContain("castle");
+    expect(d.progress).toEqual(raw.progress);
+    expect(d.coins).toBe(500);
+  });
+});

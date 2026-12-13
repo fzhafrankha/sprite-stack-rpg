@@ -5,7 +5,8 @@ import type { Settings } from "../types/shared";
 import type { WeatherId } from "../types/status";
 
 export interface Weather {
-  update(dtMs: number): void;
+  /** stormMs: the battle clock, so the sandstorm's streaks can follow stormAt() with the push. */
+  update(dtMs: number, stormMs?: number): void;
   destroy(): void;
 }
 

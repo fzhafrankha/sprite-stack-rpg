@@ -17,6 +17,7 @@ const STATUS_ICON: Record<StatusId, string> = {
   burn: "M9 1c1 4 4 5 4 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3C6 6 7 3 9 1Z",
   slow: "M2 2h12L8 8ZM2 8h12l-6 6Z",
   cold: "M7 1h2v5l4-3 1 2-4 3 4 3-1 2-4-3v5H7v-5l-4 3-1-2 4-3-4-3 1-2 4 3Z",
+  heat: "M8 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM7 0h2v3H7ZM7 13h2v3H7ZM0 7h3v2H0ZM13 7h3v2h-3Z",
 };
 
 /** What the status list currently shows. */

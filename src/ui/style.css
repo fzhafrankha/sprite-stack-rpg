@@ -195,6 +195,10 @@ body {
   --status: #ffcd75;
 }
 
+#hud .status li[data-status="heat"] {
+  --status: #f4a53a;
+}
+
 #hud .status li[data-status="cold"] {
   --status: #73eff7;
 }

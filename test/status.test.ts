@@ -13,8 +13,8 @@ const DT = 16;
 /** Feet in tile (1,1), inside every test zone, and in tile (6,1), outside it. */
 const IN: Vec = { x: 24, y: 24 };
 const OUT: Vec = { x: 104, y: 24 };
-const zone = (kind: ZoneKind): StatusEnv => ({ ambient: null, zones: [{ kind, x: 1, y: 1, w: 2, h: 2 }] });
-const PEAKS: StatusEnv = { ambient: "cold", zones: [{ kind: "campfire", x: 1, y: 1, w: 2, h: 2 }] };
+const zone = (kind: ZoneKind): StatusEnv => ({ ambient: null, relief: [], storm: false, zones: [{ kind, x: 1, y: 1, w: 2, h: 2 }] });
+const PEAKS: StatusEnv = { ambient: "cold", relief: ["campfire"], storm: false, zones: [{ kind: "campfire", x: 1, y: 1, w: 2, h: 2 }] };
 
 /** Runs ms of play and returns the summed damage and the last step's speed and slide. */
 function run(status: HeroStatus, ms: number, at: Vec): { damage: number; speedMul: number; slide: number } {
@@ -108,7 +108,7 @@ describe("cold", () => {
 
 describe("views", () => {
   it("keep one order, name each status in text, and are the same list until something changes", () => {
-    const status = new HeroStatus({ ambient: "cold", zones: [] });
+    const status = new HeroStatus({ ambient: "cold", relief: ["campfire"], storm: false, zones: [] });
     status.apply("slow");
     status.apply("burn");
     status.apply("poison");
@@ -122,7 +122,7 @@ describe("views", () => {
   });
 
   it("are empty after clear", () => {
-    const status = new HeroStatus({ ambient: "cold", zones: [] });
+    const status = new HeroStatus({ ambient: "cold", relief: ["campfire"], storm: false, zones: [] });
     status.apply("poison");
     run(status, 1000, OUT);
     status.clear();
@@ -136,7 +136,7 @@ describe("in the battle", () => {
   const hero = resolveHero(DEFAULT_SAVE, BALANCE);
   const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
   const right: Intent = { ...idle, move: { x: 1, y: 0 } };
-  const under = (kind: ZoneKind): StatusEnv => ({ ambient: null, zones: [{ kind, x: 0, y: 0, w: 30, h: 9 }] });
+  const under = (kind: ZoneKind): StatusEnv => ({ ambient: null, relief: [], storm: false, zones: [{ kind, x: 0, y: 0, w: 30, h: 9 }] });
   const fight = (env?: StatusEnv): Battle => new Battle(OPEN, hero, BALANCE, 0, 1, env);
   const step = (battle: Battle, ms: number, intent: Intent = idle): BattleEvent[] => {
     const out: BattleEvent[] = [];

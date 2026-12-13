@@ -95,7 +95,8 @@ function botDamage(level: number): { damage: number; status: number; seconds: nu
   const hero = gear(level);
   const map = MAPS[level - 1]!;
   // The biome's ambient status is on for the whole fight: the bot never looks for a campfire mid-arena.
-  const env = { ambient: biomeOf(map.def.biome).ambient, zones: [] };
+  const { ambient, relief } = biomeOf(map.def.biome);
+  const env = { ambient, relief, storm: false, zones: [] };
   const battle = new Battle(FLOOR, { ...hero, maxHp: 1_000_000 }, BALANCE, 0, level, env);
   let damage = 0;
   /** Damage over time, which no dodge avoids. */

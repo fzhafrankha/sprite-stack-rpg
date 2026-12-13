@@ -19,9 +19,14 @@ export type EnemyId =
   | "yeti"
   | "snowWolf"
   | "frostGiant"
+  | "sandRaider"
+  | "scorpion"
+  | "dustMage"
+  | "mummy"
+  | "sandTyrant"
   | "monsterLord";
 /** Enemies with a BOSSES entry; their behaviour is "boss" and their attacks are data. */
-export type BossId = "goblinKing" | "frostGiant" | "monsterLord";
+export type BossId = "goblinKing" | "frostGiant" | "sandTyrant" | "monsterLord";
 export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "boss";
 export type SwordId = "iron" | "thorn" | "kingsbane" | "ember" | "frost" | "venom";
 export type SkillId = "spinSlash" | "frostNova" | "fireRing" | "holyShield";
@@ -34,7 +39,7 @@ export type AccessoryId = "swiftBoots" | "coinRing" | "iceCleats" | "warmCharm" 
 export type ResistId = Exclude<StatusId, "slow">;
 /** What a sword's hit leaves on an enemy, for `ms`. */
 export interface SwordEffect {
-  status: Exclude<StatusId, "cold">;
+  status: Exclude<StatusId, "cold" | "heat">;
   ms: number;
 }
 /** Upgrade level of a sword, armor or skill; 0 is the base. */

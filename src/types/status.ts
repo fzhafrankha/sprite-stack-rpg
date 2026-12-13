@@ -2,18 +2,23 @@ import type { Rect } from "./level";
 
 /**
  * Lasting effects on the hero. poison and burn hurt over time; slow lowers speed; cold builds up while the
- * hero is out in the peaks and, once full, slows and hurts until a campfire warms it away.
+ * hero is out in the peaks and, once full, slows and hurts until a campfire warms it away. heat does the same
+ * in the desert until an oasis or shade cools it.
  */
-export type StatusId = "poison" | "burn" | "slow" | "cold";
+export type StatusId = "poison" | "burn" | "slow" | "cold" | "heat";
 
 /**
  * Ground areas a level marks out, each telegraphed by its own ground art: a cursed pool poisons, brazier fire
- * burns, an ice patch makes the hero slide, a campfire's ring warms the cold away.
+ * burns, an ice patch makes the hero slide, a campfire's ring warms the cold away, quicksand slows and sinks,
+ * an oasis or a patch of shade cools the heat.
  */
-export type ZoneKind = "cursedPool" | "brazierFire" | "icePatch" | "campfire";
+export type ZoneKind = "cursedPool" | "brazierFire" | "icePatch" | "campfire" | "quicksand" | "oasis" | "shade";
 
-/** Weather drawn over a biome's levels: looks only, never a rule. */
-export type WeatherId = "spores" | "snow" | "embers";
+/**
+ * Weather drawn over a biome's levels. Looks only, except the sandstorm: its gusts also push the hero, on the
+ * timing of game/storm.ts.
+ */
+export type WeatherId = "spores" | "snow" | "embers" | "sandstorm";
 
 /** A zone in tiles. */
 export interface ZoneDef extends Rect {
@@ -24,6 +29,6 @@ export interface ZoneDef extends Rect {
 export interface StatusView {
   id: StatusId;
   label: string;
-  /** 0..1: cold's build-up, or the share of the effect's time left. */
+  /** 0..1: cold's or heat's build-up, or the share of the effect's time left. */
   level: number;
 }

@@ -117,6 +117,7 @@ export const WEATHER = {
     spores: { frame: 1, count: 22, vx: 5, vy: -5, sway: 7, alpha: 0.6, flicker: false },
     snow: { frame: 0, count: 36, vx: -9, vy: 28, sway: 6, alpha: 0.75, flicker: false },
     embers: { frame: 2, count: 26, vx: 4, vy: -20, sway: 5, alpha: 0.8, flicker: true },
+    sandstorm: { frame: 4, count: 30, vx: 40, vy: 6, sway: 3, alpha: 0.7, flicker: false },
   },
   gust: { frame: 3, count: 4, everyMs: 7000, ms: 2000, vx: 300 },
 } as const;

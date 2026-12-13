@@ -35,10 +35,10 @@ const CANOPY_CLEARANCE = 3;
 const LANDMARK_RANGE = 3;
 const MIN_SPAWNS = 2;
 const SOLID = "#o~%";
-/** In a biome with an ambient status, a campfire lies on the road at most this many tiles before each required gate. */
+/** In a biome with an ambient status, one of its relief zones (the peaks' campfire) lies on the road at most this many tiles before each required gate. */
 const CAMPFIRE_GAP = 24;
 /** The prop a zone kind is drawn around. */
-const ZONE_PROPS: Partial<Record<ZoneKind, ModelName>> = { campfire: "campfire", brazierFire: "brazier" };
+const ZONE_PROPS: Partial<Record<ZoneKind, ModelName>> = { campfire: "campfire", brazierFire: "brazier", oasis: "well", shade: "awning" };
 /** Tiles no zone may cover: spawns, P, G and gates. */
 const NO_ZONE = "EPGDd";
 const INNER = { minW: 8, maxW: 26, minH: 6, maxH: 13 };
@@ -366,14 +366,14 @@ export function checkLevel(def: LevelDef): string[] {
   // Ice only slides, so it may lie across the road, except inside a boss fight.
   const bossFloors = map.arenas.filter((a) => a.waves.some((w) => w.some((e) => e.enemy in BOSSES))).map((a) => a.inner);
   const harms = (z: ZoneDef, tx: number, ty: number): boolean =>
-    z.kind !== "campfire" && within(z, tx, ty) && (z.kind !== "icePatch" || bossFloors.some((f) => within(f, tx, ty)));
+    !biome.relief.includes(z.kind) && within(z, tx, ty) && (z.kind !== "icePatch" || bossFloors.some((f) => within(f, tx, ty)));
   if (!flood([start], (tx, ty) => zones.some((z) => harms(z, tx, ty))).has(key(goal.tx, goal.ty))) out.push("hazard zones cut the way from P to G");
   if (biome.ambient && chainOk) {
-    const fires = zones.filter((z) => z.kind === "campfire");
+    const shelters = zones.filter((z) => biome.relief.includes(z.kind));
     for (const a of required) {
       const gate = Math.min(...a.gates.map((g) => chain.findIndex((p) => p.tx === g.tx && p.ty === g.ty)));
-      const warm = chain.slice(Math.max(0, gate - CAMPFIRE_GAP), gate).some((p) => fires.some((z) => within(z, p.tx, p.ty)));
-      if (!warm) out.push(`arena ${a.index}: no campfire in the ${CAMPFIRE_GAP} route tiles before its gate`);
+      const warm = chain.slice(Math.max(0, gate - CAMPFIRE_GAP), gate).some((p) => shelters.some((z) => within(z, p.tx, p.ty)));
+      if (!warm) out.push(`arena ${a.index}: no ${biome.relief.join(" or ")} in the ${CAMPFIRE_GAP} route tiles before its gate`);
     }
   }
 

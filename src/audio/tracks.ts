@@ -131,6 +131,9 @@ export const TRACKS: Record<TrackId, Track> = {
     ],
   ]),
 
+  // Stand-in: one drone until the desert song is written.
+  desert: track(90, 32, [["triangle", 0.35, 0.5, seq(8, "D3", "D#3", "D3", "A2")]]),
+
   // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
   boss: track(144, 32, [
     // Triangle, not sine, so a phone speaker gets harmonics; a short high click on the beat carries the attack.

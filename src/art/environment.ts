@@ -25,6 +25,12 @@ export const ENVIRONMENT_MODELS = {
   cairn: { key: "cairn", frameW: 16, frameH: 16, slices: 26 },
   campfire: { key: "campfire", frameW: 16, frameH: 16, slices: 8 },
   brazier: { key: "brazier", frameW: 16, frameH: 16, slices: 12 },
+  cactus: { key: "cactus", frameW: 16, frameH: 16, slices: 28 },
+  palm: { key: "palm", frameW: 16, frameH: 16, slices: 28 },
+  sandRock: { key: "sandRock", frameW: 16, frameH: 16, slices: 10 },
+  obelisk: { key: "obelisk", frameW: 16, frameH: 16, slices: 26 },
+  well: { key: "well", frameW: 16, frameH: 16, slices: 8 },
+  awning: { key: "awning", frameW: 16, frameH: 16, slices: 12 },
 } as const satisfies Record<string, StackModel>;
 
 /**
@@ -50,10 +56,16 @@ export const ENVIRONMENT_IMAGES = {
   bgPeaksNear: { key: "bgPeaksNear", frameW: 512, frameH: 120, w: 512, h: 120 },
   mapPeaks: { key: "mapPeaks", frameW: 480, frameH: 270, w: 480, h: 270 },
   mapCastle: { key: "mapCastle", frameW: 480, frameH: 270, w: 480, h: 270 },
+  desertGround: { key: "desertGround", frameW: 16, frameH: 16, w: 128, h: 64 },
+  sandCliff: { key: "sandCliff", frameW: 16, frameH: 32, w: 48, h: 32 },
+  bgDesertFar: { key: "bgDesertFar", frameW: 480, frameH: 270, w: 480, h: 270 },
+  bgDesertMid: { key: "bgDesertMid", frameW: 512, frameH: 180, w: 512, h: 180 },
+  bgDesertNear: { key: "bgDesertNear", frameW: 512, frameH: 120, w: 512, h: 120 },
+  mapDesert: { key: "mapDesert", frameW: 480, frameH: 270, w: 480, h: 270 },
   /** Ground marks of the hazard zones, one frame per ZoneKind in ZONE_FRAMES order. */
-  zones: { key: "zones", frameW: 16, frameH: 16, w: 64, h: 16 },
-  /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak. */
-  weather: { key: "weather", frameW: 8, frameH: 8, w: 32, h: 8 },
+  zones: { key: "zones", frameW: 16, frameH: 16, w: 112, h: 16 },
+  /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak, 4 sand grain. */
+  weather: { key: "weather", frameW: 8, frameH: 8, w: 40, h: 8 },
 } as const satisfies Record<string, ImageDef>;
 
 export const BIOME_ART: Record<BiomeId, BiomeArt> = {
@@ -92,6 +104,24 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
     caged: false,
     aligned: false,
     /** Bones and dead twigs; the rest are flowers, grass and cursed orbs. */
+    decals: [8, 9, 10, 11],
+  },
+  scorchedDesert: {
+    ground: "desertGround",
+    cliff: "sandCliff",
+    trees: ["cactus", "palm"],
+    boulder: "sandRock",
+    gate: "gate",
+    parallax: [
+      { key: "bgDesertFar", factor: 0.05, y: 0 },
+      { key: "bgDesertMid", factor: 0.2, y: 90 },
+      { key: "bgDesertNear", factor: 0.45, y: 150 },
+    ],
+    /** The bottom rows of bgDesertFar. */
+    fog: 0x4f6a92,
+    goal: "shrine",
+    caged: false,
+    aligned: false,
     decals: [8, 9, 10, 11],
   },
   castle: {
@@ -143,6 +173,31 @@ export const MAP_PAGES: Record<BiomeId, { image: string; nodes: Vec[] }> = {
   },
   frozenPeaks: {
     image: "mapPeaks",
+    nodes: [
+      { x: 46, y: 232 },
+      { x: 130, y: 240 },
+      { x: 214, y: 230 },
+      { x: 298, y: 240 },
+      { x: 382, y: 232 },
+      { x: 440, y: 208 },
+      { x: 368, y: 184 },
+      { x: 284, y: 192 },
+      { x: 200, y: 180 },
+      { x: 116, y: 190 },
+      { x: 46, y: 160 },
+      { x: 124, y: 134 },
+      { x: 208, y: 136 },
+      { x: 292, y: 130 },
+      { x: 376, y: 140 },
+      { x: 440, y: 110 },
+      { x: 366, y: 84 },
+      { x: 282, y: 90 },
+      { x: 198, y: 80 },
+      { x: 114, y: 86 },
+    ],
+  },
+  scorchedDesert: {
+    image: "mapDesert",
     nodes: [
       { x: 46, y: 232 },
       { x: 130, y: 240 },

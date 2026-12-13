@@ -64,7 +64,7 @@ describe("own everything", () => {
 describe("god mode", () => {
   it("stops hits and status damage", () => {
     const grid = gridOf(PILLARS);
-    const env = { ambient: "cold" as const, zones: [] };
+    const env = { ambient: "cold" as const, relief: [], storm: false, zones: [] };
     const fight = (god: boolean): number => {
       const battle = new Battle(grid, resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 0, 1, env);
       battle.god = god;

@@ -15,7 +15,7 @@ const level = gridOf(PILLARS);
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const act = (over: Partial<Intent>): Intent => ({ ...idle, ...over });
 const hero = (patch: Partial<SaveData> = {}): ReturnType<typeof resolveHero> => resolveHero({ ...DEFAULT_SAVE, ...patch }, BALANCE);
-const COLD = { ambient: "cold", zones: [] } as const;
+const COLD = { ambient: "cold", relief: [], storm: false, zones: [] } as const;
 
 function start(patch: Partial<SaveData> = {}, item: ItemId | null = null, count = 2, cold = false): Battle {
   return new Battle(level, hero(patch), BALANCE, 0, 1, cold ? COLD : undefined, item && { id: item, count });
@@ -215,7 +215,7 @@ describe("resistances", () => {
   });
 
   it("ice cleats never slip", () => {
-    const ice = { ambient: null, zones: [{ kind: "icePatch" as const, x: 0, y: 0, w: 30, h: 17 }] };
+    const ice = { ambient: null, relief: [], storm: false, zones: [{ kind: "icePatch" as const, x: 0, y: 0, w: 30, h: 17 }] };
     const b = new Battle(level, hero({ accessory: "iceCleats", accessories: ["iceCleats"] }), BALANCE, 0, 1, ice);
     b.step(16, act({ move: { x: 1, y: 0 } }));
     expect(b.hero.vx).toBe(hero().speed);

@@ -6,8 +6,8 @@ import type { StatusId, WeatherId, ZoneDef, ZoneKind } from "./status";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 /** `<prefix>-NN` per biome, and the castle; parseLevel rejects any id that is not in LEVELS. */
-export type LevelId = `forest-${"0" | "1"}${Digit}` | `peaks-${"0" | "1" | "2"}${Digit}` | "castle";
-export type BiomeId = "cursedForest" | "frozenPeaks" | "castle";
+export type LevelId = `forest-${"0" | "1"}${Digit}` | `peaks-${"0" | "1" | "2"}${Digit}` | `desert-${"0" | "1" | "2"}${Digit}` | "castle";
+export type BiomeId = "cursedForest" | "frozenPeaks" | "scorchedDesert" | "castle";
 
 /** One stretch of the journey: its levels in play order and what the game shows and plays there. */
 export interface BiomeDef {
@@ -23,8 +23,10 @@ export interface BiomeDef {
   kidnaps: readonly CutsceneId[];
   /** The HUD line once every arena is cleared. */
   objective: string;
-  /** A status the biome itself puts on the hero (the peaks' cold); null for none. */
+  /** A status the biome itself puts on the hero (the peaks' cold, the desert's heat); null for none. */
   ambient: StatusId | null;
+  /** The zone kinds that drain the ambient status while the hero stands in them; empty without one. */
+  relief: readonly ZoneKind[];
   weather: WeatherId | null;
   /** The zone kinds its levels may mark out. */
   zones: readonly ZoneKind[];

@@ -164,7 +164,7 @@ const ordinal = (n: number): string => `${n}${["th", "st", "nd", "rd"][n % 100 >
 const percent = (mul: number): number => Math.round(Math.abs(1 - mul) * 100);
 const seconds = (ms: number): string => `${ms / 1000} s`;
 
-const RESIST_NAMES: Record<ResistId, string> = { cold: "cold", poison: "poison", burn: "burn" };
+const RESIST_NAMES: Record<ResistId, string> = { cold: "cold", poison: "poison", burn: "burn", heat: "heat" };
 
 const HIT_EFFECTS: Record<SwordEffect["status"], string> = { burn: "Burns", poison: "Poisons", slow: "Slows" };
 

@@ -195,7 +195,7 @@ for (const [id, sword] of Object.entries(SWORDS)) {
     numbers(sword.onHit, { ms: true }, `swords.${id}.onHit`);
   }
 }
-const RESISTS: Record<ResistId, true> = { cold: true, poison: true, burn: true };
+const RESISTS: Record<ResistId, true> = { cold: true, poison: true, burn: true, heat: true };
 /** A multiplier that only ever helps the hero: 0..1. */
 const share = (n: number, path: string): void => {
   if (!(n >= 0 && n <= 1)) throw new Error(`Invalid balance: ${path} must be 0..1, got ${n}`);

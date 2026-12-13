@@ -34,6 +34,26 @@ import { peaks17 } from "./peaks17";
 import { peaks18 } from "./peaks18";
 import { peaks19 } from "./peaks19";
 import { peaks20 } from "./peaks20";
+import { desert01 } from "./desert01";
+import { desert02 } from "./desert02";
+import { desert03 } from "./desert03";
+import { desert04 } from "./desert04";
+import { desert05 } from "./desert05";
+import { desert06 } from "./desert06";
+import { desert07 } from "./desert07";
+import { desert08 } from "./desert08";
+import { desert09 } from "./desert09";
+import { desert10 } from "./desert10";
+import { desert11 } from "./desert11";
+import { desert12 } from "./desert12";
+import { desert13 } from "./desert13";
+import { desert14 } from "./desert14";
+import { desert15 } from "./desert15";
+import { desert16 } from "./desert16";
+import { desert17 } from "./desert17";
+import { desert18 } from "./desert18";
+import { desert19 } from "./desert19";
+import { desert20 } from "./desert20";
 import { castle } from "./castle";
 
 /** The journey in play order. A new biome is a new entry here (before the castle), its level files and its art. */
@@ -51,6 +71,7 @@ export const BIOMES: readonly BiomeDef[] = [
     kidnaps: ["kidnap1", "kidnap2", "kidnap3"],
     objective: "Reach the shrine",
     ambient: null,
+    relief: [],
     weather: "spores",
     zones: ["cursedPool"],
     landmarks: true,
@@ -70,8 +91,29 @@ export const BIOMES: readonly BiomeDef[] = [
     kidnaps: ["peaksKidnap1", "peaksKidnap2", "peaksKidnap3"],
     objective: "Reach the shrine",
     ambient: "cold",
+    relief: ["campfire"],
     weather: "snow",
     zones: ["icePatch", "campfire"],
+    landmarks: true,
+    flowers: false,
+  },
+  {
+    id: "scorchedDesert",
+    name: "Scorched Desert",
+    levels: [
+      desert01, desert02, desert03, desert04, desert05,
+      desert06, desert07, desert08, desert09, desert10,
+      desert11, desert12, desert13, desert14, desert15,
+      desert16, desert17, desert18, desert19, desert20,
+    ],
+    track: "desert",
+    intro: "toDesert",
+    kidnaps: ["desertKidnap1", "desertKidnap2", "desertKidnap3"],
+    objective: "Reach the shrine",
+    ambient: "heat",
+    relief: ["oasis", "shade"],
+    weather: "sandstorm",
+    zones: ["quicksand", "oasis", "shade"],
     landmarks: true,
     flowers: false,
   },
@@ -84,6 +126,7 @@ export const BIOMES: readonly BiomeDef[] = [
     kidnaps: [],
     objective: "Reach the cage",
     ambient: null,
+    relief: [],
     weather: "embers",
     zones: ["brazierFire"],
     landmarks: false,

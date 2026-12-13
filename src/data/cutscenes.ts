@@ -240,6 +240,54 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { t: 4200, text: "The knight must find another way." },
     ],
   },
+  desertKidnap1: {
+    id: "desertKidnap1",
+    biome: "scorchedDesert",
+    durationMs: 5000,
+    pan: 40,
+    actors: [
+      prop("cactus", 395, 186),
+      { model: "sandRaider", keys: keys([0, 190, 200, E], [3400, 400, 200, E], [3800, 420, 200, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 214, 202, W], [3400, 424, 202, W], [3800, 444, 202, W, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "Sand raiders drag his wife across the dunes." },
+      { t: 3000, text: "The knight follows their tracks." },
+    ],
+  },
+  desertKidnap2: {
+    id: "desertKidnap2",
+    biome: "scorchedDesert",
+    durationMs: 5000,
+    pan: 40,
+    actors: [
+      prop("cactus", 395, 186),
+      { model: "mummy", keys: keys([0, 190, 200, E], [3400, 400, 200, E], [3800, 420, 200, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 214, 202, W], [3400, 424, 202, W], [3800, 444, 202, W, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "A mummy hauls her cage past a ruined well." },
+      { t: 3000, text: "The knight follows their tracks." },
+    ],
+  },
+  desertKidnap3: {
+    id: "desertKidnap3",
+    biome: "scorchedDesert",
+    durationMs: 5000,
+    pan: 40,
+    actors: [
+      prop("cactus", 395, 186),
+      { model: "dustMage", keys: keys([0, 190, 200, E], [3400, 400, 200, E], [3800, 420, 200, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 214, 202, W], [3400, 424, 202, W], [3800, 444, 202, W, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "A dust mage leads her into the storm." },
+      { t: 3000, text: "The knight follows their tracks." },
+    ],
+  },
   toPeaks: {
     id: "toPeaks",
     biome: "cursedForest",
@@ -264,8 +312,8 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { t: 4100, text: "The Monster Lord carries his wife off to the frozen peaks." },
     ],
   },
-  toCastle: {
-    id: "toCastle",
+  toDesert: {
+    id: "toDesert",
     biome: "frozenPeaks",
     durationMs: 6000,
     pan: 30,
@@ -284,6 +332,28 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     captions: [
       { t: 0, text: "The Frost Giant falls." },
       { t: 2200, text: "The Monster Lord has his wife locked in an iron cage." },
+      { t: 4000, text: "He hauls it out into the burning desert." },
+    ],
+  },
+  // Stand-in: the Sand Tyrant falls and the cage goes on to the castle.
+  toCastle: {
+    id: "toCastle",
+    biome: "scorchedDesert",
+    durationMs: 6000,
+    pan: 30,
+    actors: [
+      prop("cactus", 40, 188),
+      prop("palm", 96, 186),
+      prop("obelisk", 440, 188),
+      { model: "sandTyrant", keys: keys([0, 230, 200, W], [800, 230, 200, W], [1300, 230, 200, W, 10], [2200, 230, 200, W, -30, 0]) },
+      { model: "monsterLord", keys: keys([0, 420, 198, W], [3200, 420, 198, W], [3400, 420, 198, E], [5600, 590, 198, E]) },
+      { model: "cage", keys: keys([0, 360, 202, E], [3400, 360, 202, E], [5600, 530, 202, E]) },
+      { model: "beloved", keys: keys([0, 360, 201, W], [3400, 360, 201, W], [5600, 530, 201, W]) },
+      { model: "knight", keys: keys([0, 130, 202, E], [3600, 130, 202, E], [6000, 330, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "The Sand Tyrant falls." },
+      { t: 2200, text: "The Monster Lord still holds the cage." },
       { t: 4000, text: "He hauls it to his castle. Nothing will stop the knight." },
     ],
   },

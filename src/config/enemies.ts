@@ -6,7 +6,7 @@ import { numbers, object, oneOf, validateEnemies } from "./validate";
 const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 };
 
 /** What each throws, where it is not a stone. */
-export const SHOT_MODELS: Partial<Record<EnemyId, ModelName>> = { iceShaman: "iceShard", frostGiant: "snowball" };
+export const SHOT_MODELS: Partial<Record<EnemyId, ModelName>> = { iceShaman: "iceShard", frostGiant: "snowball", dustMage: "sandBolt", sandTyrant: "sandBolt" };
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
   grunt: {
@@ -159,6 +159,83 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
     bodyPx: 18,
     knockbackMul: 0,
   },
+  // Scorched Desert. Damage and coins are stand-ins until the balance pass.
+  sandRaider: {
+    ...BASE,
+    maxHp: 60,
+    speed: 50,
+    damage: 10,
+    attackRange: 18,
+    windupMs: 500,
+    cooldownMs: 1200,
+    coins: 1,
+    behavior: "melee",
+    model: "sandRaider",
+    bodyPx: 10,
+    knockbackMul: 1,
+  },
+  scorpion: {
+    ...BASE,
+    maxHp: 32,
+    speed: 88,
+    damage: 7,
+    attackRange: 16,
+    windupMs: 350,
+    cooldownMs: 900,
+    coins: 1,
+    behavior: "lunge",
+    model: "scorpion",
+    bodyPx: 10,
+    knockbackMul: 1,
+    inflicts: "poison",
+    lungeSpeed: 200,
+  },
+  dustMage: {
+    ...BASE,
+    maxHp: 40,
+    speed: 40,
+    damage: 7,
+    attackRange: 110,
+    windupMs: 650,
+    cooldownMs: 1800,
+    coins: 1,
+    behavior: "ranged",
+    model: "dustMage",
+    bodyPx: 10,
+    knockbackMul: 1,
+    inflicts: "slow",
+    keepAwayPx: 70,
+    projectileSpeed: 120,
+  },
+  mummy: {
+    ...BASE,
+    maxHp: 180,
+    speed: 28,
+    damage: 18,
+    attackRange: 24,
+    windupMs: 900,
+    cooldownMs: 1800,
+    coins: 1,
+    behavior: "slam",
+    model: "mummy",
+    bodyPx: 16,
+    knockbackMul: 0.25,
+    aoeRadius: 32,
+  },
+  sandTyrant: {
+    ...BASE,
+    maxHp: 4500,
+    speed: 40,
+    damage: 20,
+    attackRange: 24,
+    windupMs: 800,
+    cooldownMs: 1400,
+    coins: 20,
+    behavior: "boss",
+    model: "sandTyrant",
+    bodyPx: 18,
+    knockbackMul: 0,
+  },
   monsterLord: {
     ...BASE,
     maxHp: 5400,
@@ -245,6 +322,22 @@ export const BOSSES: Record<BossId, BossDef> = validateBosses({
   // Ice spike lines (shockLine), avalanche circles (fireField), snowball throws (volley).
   frostGiant: {
     name: "Frost Giant",
+    phases: [
+      { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["slam", "volley"] },
+      { hpBelow: 0.66, windupMul: 1, speedMul: 1, attacks: ["slam", "volley", "shockLine"] },
+      { hpBelow: 0.33, windupMul: 0.8, speedMul: 1.1, attacks: ["slam", "volley", "shockLine", "fireField"] },
+    ],
+    attacks: {
+      slam: { ...ATTACK, cooldownMs: 2000, damage: 18, radius: 36 },
+      volley: { ...ATTACK, cooldownMs: 2000, damage: 9, count: 3, speed: 120 },
+      shockLine: { ...ATTACK, windupMs: 850, cooldownMs: 1900, damage: 20, radius: 8, length: 160 },
+      fireField: { ...ATTACK, windupMs: 900, cooldownMs: 2100, damage: 16, radius: 20, count: 3, maxAlive: 4 },
+    },
+    invulnerableMs: 1500,
+  },
+  // Stand-in: the Frost Giant's pattern.
+  sandTyrant: {
+    name: "Sand Tyrant",
     phases: [
       { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["slam", "volley"] },
       { hpBelow: 0.66, windupMul: 1, speedMul: 1, attacks: ["slam", "volley", "shockLine"] },

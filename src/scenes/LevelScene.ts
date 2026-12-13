@@ -74,7 +74,7 @@ export class LevelScene extends Phaser.Scene {
       solid: (tx: number, ty: number): boolean => this.map.solid(tx, ty) || props.has(ty * this.map.width + tx),
     };
     const biome = biomeOf(def.biome);
-    const env = { ambient: biome.ambient, zones: def.zones ?? [] };
+    const env = { ambient: biome.ambient, zones: def.zones ?? [], relief: biome.relief, storm: biome.weather === "sandstorm" };
     const slot = save.item && { id: save.item, count: save.items[save.item] ?? 0 };
     const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions, undefined, env, slot));
     battle.god = this.god;
@@ -118,7 +118,7 @@ export class LevelScene extends Phaser.Scene {
     this.camera.update(battle.hero, this.run.locked, dt);
     this.layers.update(battle.hero);
     // Weather freezes with the fight during hit stop.
-    this.weather.update(battle.hitStopped ? 0 : dt);
+    this.weather.update(battle.hitStopped ? 0 : dt, battle.status.clockMs);
     this.marker.update(this.run.objective(), this.cameras.main, dt);
     this.showObjective();
     const { hero } = battle;
