@@ -1,5 +1,6 @@
-import { ARMOR, HEROES, POTION, PRICES, SKILLS, SWORDS } from "../config/shop";
-import type { HeroId, SaveData, SwordId, Tier } from "../types/shared";
+import { ACCESSORIES, ARMOR, ARMORS, HEROES, ITEMS, POTION, PRICES, SKILLS, SWORDS } from "../config/shop";
+import { ICON } from "../art/characters";
+import type { AccessoryId, ArmorId, HeroId, ItemId, SaveData, SkillId, SwordId, Tier } from "../types/shared";
 
 export type ShopReason = "coins" | "full" | "owned" | "max" | "locked" | "order";
 export type ShopResult = { ok: true; save: SaveData } | { ok: false; reason: ShopReason };
@@ -16,8 +17,9 @@ function pay(save: SaveData, price: number, change: (copy: SaveData) => void): S
   return { ok: true, save: copy };
 }
 
-/** A sword is sold once the level after `unlockLevel` is open. */
-const swordOpen = (save: SaveData, id: SwordId): boolean => save.progress.unlocked > SWORDS[id].unlockLevel;
+/** Gear is sold once the level after its `unlockLevel` is open. */
+const isOpen = (save: SaveData, unlockLevel: number): boolean => save.progress.unlocked > unlockLevel;
+const swordOpen = (save: SaveData, id: SwordId): boolean => isOpen(save, SWORDS[id].unlockLevel);
 
 export function buyPotion(save: SaveData): ShopResult {
   if (save.potions >= POTION.maxCarry) return refuse("full");
@@ -68,6 +70,52 @@ export function upgradeSkill(save: SaveData, hero: HeroId): ShopResult {
   return pay(save, PRICES.skillUpgrade[tier], (s) => void (s.skills[hero] = (tier + 1) as Tier));
 }
 
+/** A resistance armor; it is worn at once only through wearArmor. */
+export function buyArmorPiece(save: SaveData, id: ArmorId): ShopResult {
+  if (save.armors.includes(id)) return refuse("owned");
+  if (!isOpen(save, ARMORS[id].unlockLevel)) return refuse("locked");
+  return pay(save, ARMORS[id].price, (s) => void s.armors.push(id));
+}
+
+/** null wears the tiered armor again. */
+export function wearArmor(save: SaveData, id: ArmorId | null): ShopResult {
+  if (id !== null && !save.armors.includes(id)) return refuse("locked");
+  if (save.wornArmor === id) return refuse("owned");
+  return pay(save, 0, (s) => void (s.wornArmor = id));
+}
+
+/** Buys `count` of an item up to its carry cap; the first item bought fills an empty item slot. */
+export function buyItem(save: SaveData, id: ItemId, count = 1): ShopResult {
+  const def = ITEMS[id];
+  if (!isOpen(save, def.unlockLevel)) return refuse("locked");
+  const have = save.items[id] ?? 0;
+  if (!Number.isSafeInteger(count) || count < 1 || have + count > def.maxCarry) return refuse("full");
+  return pay(save, def.price * count, (s) => {
+    s.items[id] = have + count;
+    s.item ??= id;
+  });
+}
+
+/** Puts a carried item in the item slot. */
+export function equipItem(save: SaveData, id: ItemId): ShopResult {
+  if ((save.items[id] ?? 0) < 1) return refuse("locked");
+  if (save.item === id) return refuse("owned");
+  return pay(save, 0, (s) => void (s.item = id));
+}
+
+export function buyAccessory(save: SaveData, id: AccessoryId): ShopResult {
+  if (save.accessories.includes(id)) return refuse("owned");
+  if (!isOpen(save, ACCESSORIES[id].unlockLevel)) return refuse("locked");
+  return pay(save, ACCESSORIES[id].price, (s) => void s.accessories.push(id));
+}
+
+/** One accessory slot: equipping one takes the other off. */
+export function equipAccessory(save: SaveData, id: AccessoryId): ShopResult {
+  if (!save.accessories.includes(id)) return refuse("locked");
+  if (save.accessory === id) return refuse("owned");
+  return pay(save, 0, (s) => void (s.accessory = id));
+}
+
 export type ShopTab = "items" | "swords" | "armor" | "heroes";
 export const SHOP_TABS: readonly ShopTab[] = ["items", "swords", "armor", "heroes"];
 
@@ -87,14 +135,22 @@ export interface Offer {
   run: (save: SaveData) => ShopResult;
 }
 
-const NAMES = {
-  sword: { iron: "Iron Sword", thorn: "Thorn Sword", kingsbane: "Kingsbane" },
-  hero: { knight: "Knight", warden: "Frost Warden" },
-  skill: { spinSlash: "Spin Slash", frostNova: "Frost Nova" },
-} as const;
-
-/** Frames of the icons image, in the order the art lists them. */
-const ICON = { coin: 0, potion: 1, sword: { iron: 2, thorn: 3, kingsbane: 4 }, armor: [5, 6, 7], hero: { knight: 8, warden: 9 }, skill: { spinSlash: 10, frostNova: 11 } } as const;
+/** What the player reads for each id; the HUD reads these too. */
+export const NAMES: {
+  sword: Record<SwordId, string>;
+  hero: Record<HeroId, string>;
+  skill: Record<SkillId, string>;
+  armor: Record<ArmorId, string>;
+  item: Record<ItemId, string>;
+  accessory: Record<AccessoryId, string>;
+} = {
+  sword: { iron: "Iron Sword", thorn: "Thorn Sword", kingsbane: "Kingsbane", ember: "Ember Sword", frost: "Frost Sword", venom: "Venom Sword" },
+  hero: { knight: "Knight", warden: "Frost Warden", flameDancer: "Flame Dancer", paladin: "Paladin" },
+  skill: { spinSlash: "Spin Slash", frostNova: "Frost Nova", fireRing: "Fire Ring", holyShield: "Holy Shield" },
+  armor: { coldArmor: "Fur Mantle", poisonArmor: "Herbal Mail", fireArmor: "Ashen Plate" },
+  item: { antidote: "Antidote", hotDrink: "Hot Drink", bomb: "Bomb", tonic: "Strength Tonic" },
+  accessory: { swiftBoots: "Swift Boots", coinRing: "Coin Ring", iceCleats: "Ice Cleats", warmCharm: "Warm Charm", lifeAmulet: "Life Amulet" },
+};
 
 const VERBS: Record<string, string> = { equip: "Equip", upgrade: "Upgrade", skill: "Upgrade", pick: "Play as" };
 
@@ -161,7 +217,7 @@ export function shopOffers(save: SaveData, tab: ShopTab): Offer[] {
       return ([1, 2, 3] as const).map((tier) =>
         make(
           `armor-${tier}`,
-          ICON.armor[tier - 1]!,
+          ICON.armorTier[tier - 1]!,
           `Armor ${tier}`,
           `You take ${percent(ARMOR.damageTakenMul[tier]!)}% less damage`,
           ARMOR.price[tier - 1]!,

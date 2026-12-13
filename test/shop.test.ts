@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ARMOR, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
+import { ACCESSORIES, ARMOR, ARMORS, ITEMS, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
 import {
+  buyAccessory,
   buyArmor,
+  buyArmorPiece,
+  buyItem,
+  equipAccessory,
+  equipItem,
+  wearArmor,
   buyHero,
   buyPotion,
   buySword,
@@ -171,9 +177,74 @@ describe("shop offers", () => {
 
   it("offers equip and upgrade for an owned sword and the skill of an owned hero", () => {
     const save = ok(buyHero(rich(5000, late), "warden"));
-    expect(shopOffers(save, "swords").map((o) => o.id)).toEqual(["equip-iron", "upgrade-iron", "buy-thorn", "buy-kingsbane"]);
-    expect(shopOffers(save, "heroes").map((o) => o.id)).toEqual(["pick-knight", "skill-knight", "pick-warden", "skill-warden"]);
+    expect(shopOffers(save, "swords").map((o) => o.id)).toEqual(["equip-iron", "upgrade-iron", "buy-thorn", "buy-kingsbane", "buy-venom", "buy-ember", "buy-frost"]);
+    expect(shopOffers(save, "heroes").map((o) => o.id)).toEqual(["pick-knight", "skill-knight", "pick-warden", "skill-warden", "buy-flameDancer", "buy-paladin"]);
     expect(shopOffers(rich(0), "armor")).toHaveLength(3);
     expect(SKILLS.frostNova.slowMul).toBe(0.5);
+  });
+});
+
+/** A save with every level open. */
+const open = (coins: number, patch: Partial<SaveData> = {}): SaveData => rich(coins, { progress: { ...DEFAULT_SAVE.progress, unlocked: 99 }, ...patch });
+
+describe("resistance armors", () => {
+  it("buys once after its unlock level, and wearing is a separate choice", () => {
+    expect(reason(buyArmorPiece(rich(10_000), "coldArmor"))).toBe("locked");
+    const bought = ok(buyArmorPiece(open(1000), "coldArmor"));
+    expect([bought.coins, bought.armors, bought.wornArmor]).toEqual([1000 - ARMORS.coldArmor.price, ["coldArmor"], null]);
+    expect(reason(buyArmorPiece(bought, "coldArmor"))).toBe("owned");
+    expect(reason(buyArmorPiece(open(ARMORS.fireArmor.price - 1), "fireArmor"))).toBe("coins");
+  });
+
+  it("wears an owned armor and takes it off for the tiered one, keeping the tier", () => {
+    const owner = open(0, { armor: 2, armors: ["poisonArmor"] });
+    expect(reason(wearArmor(owner, "coldArmor"))).toBe("locked");
+    const worn = ok(wearArmor(owner, "poisonArmor"));
+    expect([worn.wornArmor, worn.armor]).toEqual(["poisonArmor", 2]);
+    expect(reason(wearArmor(worn, "poisonArmor"))).toBe("owned");
+    expect(ok(wearArmor(worn, null)).wornArmor).toBeNull();
+    expect(reason(wearArmor(owner, null))).toBe("owned");
+  });
+});
+
+describe("items", () => {
+  it("buys in numbers up to the carry cap and fills an empty slot", () => {
+    const first = ok(buyItem(open(1000), "bomb", 2));
+    expect([first.coins, first.items, first.item]).toEqual([1000 - 2 * ITEMS.bomb.price, { bomb: 2 }, "bomb"]);
+    const second = ok(buyItem(first, "antidote"));
+    expect([second.items, second.item]).toEqual([{ bomb: 2, antidote: 1 }, "bomb"]);
+    expect(reason(buyItem(first, "bomb", ITEMS.bomb.maxCarry - 1))).toBe("full");
+    expect(reason(buyItem(open(1000), "bomb", 0))).toBe("full");
+    expect(reason(buyItem(open(ITEMS.tonic.price * 2 - 1), "tonic", 2))).toBe("coins");
+    expect(reason(buyItem(rich(1000), "hotDrink"))).toBe("locked");
+  });
+
+  it("equips only a carried item", () => {
+    const save = open(0, { items: { bomb: 1, tonic: 0 }, item: "bomb" });
+    expect(reason(equipItem(save, "tonic"))).toBe("locked");
+    expect(reason(equipItem(save, "bomb"))).toBe("owned");
+    expect(ok(equipItem(open(0, { items: { antidote: 2 }, item: "bomb" }), "antidote")).item).toBe("antidote");
+  });
+});
+
+describe("accessories", () => {
+  it("buys once after its unlock level, then equips into the one slot", () => {
+    expect(reason(buyAccessory(rich(10_000), "iceCleats"))).toBe("locked");
+    const boots = ok(buyAccessory(open(1000), "swiftBoots"));
+    expect([boots.coins, boots.accessories, boots.accessory]).toEqual([1000 - ACCESSORIES.swiftBoots.price, ["swiftBoots"], null]);
+    expect(reason(buyAccessory(boots, "swiftBoots"))).toBe("owned");
+    expect(reason(equipAccessory(boots, "coinRing"))).toBe("locked");
+    const worn = ok(equipAccessory(ok(buyAccessory(ok(equipAccessory(boots, "swiftBoots")), "coinRing")), "coinRing"));
+    expect([worn.accessory, worn.accessories]).toEqual(["coinRing", ["swiftBoots", "coinRing"]]);
+  });
+});
+
+describe("new swords and heroes", () => {
+  it("sells the new swords and heroes through the existing rules", () => {
+    expect(reason(buySword(rich(10_000), "frost"))).toBe("locked");
+    expect(ok(buySword(open(1000), "venom")).swords.venom).toBe(0);
+    const paladin = ok(buyHero(rich(PRICES.heroes.paladin), "paladin"));
+    expect([paladin.heroes, paladin.coins]).toEqual([["knight", "paladin"], 0]);
+    expect(ok(upgradeSkill(open(1000, { heroes: ["knight", "flameDancer"] }), "flameDancer")).skills.flameDancer).toBe(1);
   });
 });
