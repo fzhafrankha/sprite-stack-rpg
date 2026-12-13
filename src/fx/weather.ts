@@ -15,6 +15,26 @@ export interface Weather {
 /** Spreads the particles evenly without a random source. */
 const spread = (i: number, step: number): number => (i * step) % 1;
 
+/** How one kind of particle moves and shines. */
+interface Drift {
+  vx: number;
+  vy: number;
+  sway: number;
+  alpha: number;
+  flicker: boolean;
+}
+
+interface Speck {
+  image: Phaser.GameObjects.Image;
+  look: Drift;
+  /** How far off the screen it may go before it wraps. */
+  pad: number;
+  x: number;
+  y: number;
+  /** Its own pace and sway, 0..1. */
+  own: number;
+}
+
 /**
  * The biome's weather over a level, screen-fixed above the world. It reads the settings every frame, so the
  * flash and reducedMotion choices apply at once: reducedMotion leaves a few still specks (and still storm
@@ -43,14 +63,13 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
       .setVisible(false);
 
   /** `count` particles that drift alike. */
-  const drift = (count: number, look: { vx: number; vy: number; sway: number; alpha: number; flicker: boolean }, pad: number, make: () => Phaser.GameObjects.Image) =>
+  const drift = (count: number, look: Drift, pad: number, make: () => Phaser.GameObjects.Image): Speck[] =>
     Array.from({ length: count }, (_, i) => ({
       image: make(),
       look,
       pad,
       x: spread(i + 1, 0.618034) * spanX - margin,
       y: spread(i + 1, 0.754877) * spanY - margin,
-      /** Its own pace and sway, 0..1. */
       own: spread(i + 1, 0.569840),
     }));
   const { mist } = WEATHER;
