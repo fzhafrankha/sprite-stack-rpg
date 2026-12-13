@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StatusView } from "../src/types/status";
-import { statusChange, type StatusShown } from "../src/ui/hud";
+import { InputState } from "../src/input/InputState";
+import { Hud, statusChange, type StatusShown } from "../src/ui/hud";
 
 const view = (id: StatusView["id"], level: number): StatusView => ({ id, label: id, level });
 
@@ -15,5 +16,60 @@ describe("HUD status diff", () => {
     expect(statusChange(shown, [view("cold", 0.6), view("slow", 1)])).toBe("list");
     expect(statusChange(shown, [view("slow", 1), view("cold", 0.6)])).toBe("list");
     expect(statusChange(shown, [])).toBe("list");
+  });
+});
+
+/** Just enough of an element for the chips; a selector always finds the same child. */
+class Node {
+  children: Node[] = [];
+  private readonly found = new Map<string, Node>();
+  readonly attrs: Record<string, string> = {};
+  readonly dataset: Record<string, string> = {};
+  readonly style: Record<string, string> = {};
+  readonly ownerDocument = { createElement: (): Node => new Node() };
+  textContent = "";
+  innerHTML = "";
+  addEventListener(): void {}
+  appendChild(child: Node): Node {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(): void {
+    this.children = [];
+  }
+  setAttribute(name: string, value: string): void {
+    this.attrs[name] = value;
+  }
+  querySelector(selector: string): Node {
+    const node = this.found.get(selector) ?? new Node();
+    this.found.set(selector, node);
+    return node;
+  }
+}
+
+describe("HUD status chips", () => {
+  const root = new Node();
+  const hud = new Hud(root as unknown as HTMLElement, new InputState());
+  const list = root.querySelector(".status");
+  const meter = (i: number): Node => list.children[i]!.querySelector('[role="meter"]');
+
+  it("builds a named chip with a bar, then only moves the bar, and clears", () => {
+    hud.status([view("cold", 0.5)]);
+    const chip = list.children[0]!;
+    expect(chip.dataset.status).toBe("cold");
+    expect(chip.querySelector("span").textContent).toBe("cold");
+    expect(meter(0).attrs).toMatchObject({ "aria-label": "cold", "aria-valuenow": "50" });
+    expect(meter(0).querySelector(".fill").style.width).toBe("50%");
+
+    hud.status([view("cold", 0.75)]);
+    expect(list.children[0]).toBe(chip);
+    expect(meter(0).attrs["aria-valuenow"]).toBe("75");
+
+    hud.status([view("cold", 0.75), view("slow", 1)]);
+    expect(list.children.map((c) => c.dataset.status)).toEqual(["cold", "slow"]);
+    expect(meter(1).attrs["aria-valuenow"]).toBe("100");
+
+    hud.status([]);
+    expect(list.children).toEqual([]);
   });
 });
