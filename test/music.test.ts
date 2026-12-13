@@ -46,6 +46,16 @@ describe("tracks", () => {
   });
 });
 
+describe("peaks song", () => {
+  it("is a full song, not a drone, with a loop about as long as the others", () => {
+    const { voices, lengthBeats, bpm } = TRACKS.peaks;
+    expect(voices.length).toBeGreaterThanOrEqual(3);
+    const seconds = (lengthBeats * 60) / bpm;
+    expect(seconds).toBeGreaterThanOrEqual(20);
+    expect(seconds).toBeLessThanOrEqual(30);
+  });
+});
+
 describe("notesBetween", () => {
   const loop = (id: TrackId): Track => TRACKS[id];
 

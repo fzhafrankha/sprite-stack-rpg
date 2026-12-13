@@ -114,10 +114,24 @@ export const TRACKS: Record<TrackId, Track> = {
     ],
   ]),
 
-  // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
-  // Stand-in until the peaks song is written: a slow cold drone.
-  peaks: track(84, 32, [["triangle", 0.6, 0.03, seq(8, "D3", "A2", "Bb2", "F2")]]),
+  // B minor, wide and cold: a thin pad, a slow bass, icy chimes and a high tune with room around it.
+  peaks: track(84, 32, [
+    ["triangle", 0.35, 0.5, seq(4, "D4", "B3", "G3", "A3", "D4", "F#4", "B3", "A#3")],
+    ["triangle", 0.65, 0.03, "B2:3 .:1  G2:3 .:1  E2:3 .:1  F#2:3 .:1  B2:3 .:1  D2:3 .:1  G2:3 .:1  F#2:3 .:1"],
+    [
+      "square", 0.07, 0.005,
+      [
+        ["F#5", "B5", "D6"], ["D5", "G5", "B5"], ["E5", "G5", "B5"], ["C#5", "F#5", "A5"],
+        ["F#5", "B5", "D6"], ["F#5", "A5", "D6"], ["D5", "G5", "B5"], ["C#5", "F#5", "A#5"],
+      ].map(([a, b, c]) => `${a}:0.5 .:0.5 ${b}:0.5 .:1.5 ${c}:0.5 .:0.5`).join(" "),
+    ],
+    [
+      "sine", 0.5, 0.08,
+      "F#5:3 E5:1  D5:4  .:2 E5:1 G5:1  F#5:3 .:1  B5:2 A5:2  F#5:3 E5:1  D5:2 B4:2  C#5:3 .:1",
+    ],
+  ]),
 
+  // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
   boss: track(144, 32, [
     // Triangle, not sine, so a phone speaker gets harmonics; a short high click on the beat carries the attack.
     ["triangle", 0.9, 0.001, times(32, "E2:0.5 .:0.5")],
