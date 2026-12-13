@@ -140,7 +140,9 @@ export class UnitRenderer {
         }
         this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
         this.swingStarted = true;
-        this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim, hero.y, this.look());
+        // The spin goes all the way round, so its trail stays level and only mirrors.
+        if (event.type === "skill") this.fx.play("spin", hero.x, hero.y, Math.cos(event.aim) < 0 ? Math.PI : 0, hero.y, this.look());
+        else this.fx.play("slash", hero.x, hero.y, event.aim, hero.y, this.look());
         sfx.play("swing");
         break;
       case "hit":
@@ -390,6 +392,11 @@ export class UnitRenderer {
     this.above.clear();
     const edges = this.dark || this.show.covering ? this.above : g;
     this.drawWindups(edges);
+    if (this.show.covering) {
+      const { w, h, lift, color, alpha } = FEEL.skillShow.backing;
+      const { x, y } = this.battle.hero;
+      g.fillStyle(color, alpha).fillEllipse(x, y - lift, w, h);
+    }
     const { color, baseAlpha, fillAlpha, lineAlpha } = FEEL.hazard;
     const seen = ++this.drawn;
     for (const area of this.battle.hazards) {

@@ -87,6 +87,9 @@ interface FxSpec {
 /** Stands in for the library's dummy, which some modules would otherwise light or paint white. */
 const NOBODY = { mask: { w: 0, h: 0, data: new Uint8Array(0) }, x: 0, y: 0 };
 
+/** The nova's ice, a step darker than the library's: on white the pale Frost Warden was lost. */
+const DEEP_FROST = ["#070a1c", "#0d1230", "#151a3d", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#a6ecff"];
+
 /** The settings every large one shares. */
 const LARGE = { lift: 0, behind: false, under: true, large: true, keep: true, scale: 2, fps: 20 } as const;
 
@@ -98,7 +101,8 @@ const LARGE = { lift: 0, behind: false, under: true, large: true, keep: true, sc
  */
 export const EFFECTS: Readonly<Record<FxName, FxSpec>> = {
   slash: { mod: swordSlash, lift: 26, behind: false },
-  spin: { mod: spinSlash, lift: 17, behind: true },
+  // Cut to 128x104, so it is no second large effect beside the ground slam; only ever played level or mirrored.
+  spin: { mod: spinSlash, lift: 17, behind: true, box: { size: [128, 104], origin: [64, 84] } },
   hit: { mod: hitSpark, lift: 20, behind: false },
   poof: { mod: poof, lift: 17, behind: true },
   bolt: { mod: bolt, lift: 0, behind: false, keep: true, stagger: true },
@@ -116,7 +120,7 @@ export const EFFECTS: Readonly<Record<FxName, FxSpec>> = {
   hitEmber: { mod: hitEmber, lift: 0, behind: false },
   hitFrost: { mod: hitFrost, lift: 0, behind: false },
   hitVenom: { mod: hitVenom, lift: 0, behind: false },
-  nova: { ...LARGE, mod: frostNova, skip: 0.3, life: 1.1, box: { size: [128, 104], origin: [64, 76] }, options: { actor: NOBODY, light: 0.7 } },
+  nova: { ...LARGE, mod: frostNova, skip: 0.3, life: 1.1, box: { size: [128, 104], origin: [64, 76] }, options: { actor: NOBODY, light: 0.3, palette: DEEP_FROST } },
   inferno: { ...LARGE, mod: fireRing, skip: 0.22, life: 1.2, box: { size: [104, 80], origin: [52, 56] }, options: { actor: NOBODY, light: 0.6 } },
   clap: { ...LARGE, mod: thunderclap, skip: 0.1, life: 0.8, box: { size: [128, 104], origin: [64, 80] }, options: { actor: NOBODY, light: 0.7 } },
   quake: { ...LARGE, mod: groundSlam, skip: 0.02, life: 0.8, box: { size: [112, 96], origin: [56, 72] }, options: { light: 0.6 } },

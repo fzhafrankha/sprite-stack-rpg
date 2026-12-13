@@ -55,7 +55,7 @@ export class SkillShow {
     const def = FEEL.skillShow.skills[skill];
     this.hit = def.hit;
     this.impactsLeft = def.hit ? FEEL.skillShow.impacts[tier]! : 0;
-    this.coverLeftMs = FEEL.skillShow.coverMs;
+    this.coverLeftMs = Math.max(FEEL.skillShow.coverMs, shieldMs);
     const { shake, tint } = skillWeight(tier, settings);
     // Not forced: the stronger shake of a falling boss goes over it.
     if (shake) this.scene.cameras.main.shake(shake.ms, shake.intensity);

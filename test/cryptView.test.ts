@@ -162,6 +162,9 @@ describe("telegraphs under a skill effect", () => {
     const units = new UnitRenderer(scene, app, battle, parseLevel(LEVELS[0]!));
     const above = things.find((t) => t.made === "graphics" && t.depth === DEPTH.TELEGRAPH)!;
     battle.spawn("boneArcher", { x: battle.hero.x + 60, y: battle.hero.y });
+    const ground = things.find((t) => t.made === "graphics" && t.depth === DEPTH.SHADOW - 0.1)!;
+    units.draw();
+    expect(ground.calls).not.toContain("fillEllipse");
     let ringed = false;
     for (let t = 0; t < 4000; t += 16) {
       for (const e of battle.step(16, idle)) if (e.type === "spawn") units.apply(e);
@@ -171,5 +174,7 @@ describe("telegraphs under a skill effect", () => {
       ringed ||= above.calls.includes("strokeEllipse");
     }
     expect(ringed).toBe(true);
+    // A dark backing behind the hero, so a pale one does not melt into a bright effect.
+    expect(ground.calls).toContain("fillEllipse");
   });
 });

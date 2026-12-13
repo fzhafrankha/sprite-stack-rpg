@@ -190,6 +190,8 @@ export const FEEL = {
     /** The pictures' own glow with flashes off. */
     dimLight: 0.25,
     coverMs: 1400,
+    /** A soft dark shape behind the hero while an effect is up, so a pale hero stands out from it. */
+    backing: { w: 18, h: 26, lift: 10, color: 0x1a1c2c, alpha: 0.55 },
   },
   /** The fire ring is this many flames on the skill's radius, from tier flamesFrom. */
   fireRingFlames: 6,

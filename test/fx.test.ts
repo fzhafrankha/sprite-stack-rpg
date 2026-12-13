@@ -43,7 +43,8 @@ describe("sword looks", () => {
 });
 
 describe("placeFx", () => {
-  const mods = { slash, spin, hit, poof, bolt, dirt };
+  // The spin is not here: its frame is cut on purpose.
+  const mods = { slash, hit, poof, bolt, dirt };
   const angles = [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI / 2, -2.5];
 
   it.each(Object.keys(mods) as (keyof typeof mods)[])("keeps every %s pixel inside its frame at any angle", (name) => {
