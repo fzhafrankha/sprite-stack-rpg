@@ -35,8 +35,8 @@ const BEHAVIORS: Record<Behavior, true> = {
   lunge: true,
   boss: true,
 };
-// A hit cannot inflict cold, heat or dark: those are a biome's ambient.
-const INFLICTS: Record<Exclude<StatusId, "cold" | "heat" | "dark">, true> = { poison: true, burn: true, slow: true };
+// A hit cannot inflict cold, heat or dark (a biome's ambient) or root (the hands' alone).
+const INFLICTS: Record<Exclude<StatusId, "cold" | "heat" | "dark" | "root">, true> = { poison: true, burn: true, slow: true };
 const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true, fireRing: true, holyShield: true };
 const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {
   maxHp: true,

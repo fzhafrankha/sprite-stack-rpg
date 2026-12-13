@@ -41,10 +41,10 @@ export type ArmorId = "coldArmor" | "poisonArmor" | "fireArmor";
 export type ItemId = "antidote" | "hotDrink" | "bomb" | "tonic";
 export type AccessoryId = "swiftBoots" | "coinRing" | "iceCleats" | "warmCharm" | "lifeAmulet";
 /** The statuses gear can resist; slow is not one of them. */
-export type ResistId = Exclude<StatusId, "slow" | "dark">;
+export type ResistId = Exclude<StatusId, "slow" | "dark" | "root">;
 /** What a sword's hit leaves on an enemy, for `ms`. */
 export interface SwordEffect {
-  status: Exclude<StatusId, "cold" | "heat" | "dark">;
+  status: Exclude<StatusId, "cold" | "heat" | "dark" | "root">;
   ms: number;
 }
 /** Upgrade level of a sword, armor or skill; 0 is the base. */

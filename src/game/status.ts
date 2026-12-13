@@ -29,7 +29,7 @@ export interface StatusStep {
 }
 
 /** Text the HUD shows for each status, in the order it lists them. */
-export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing", heat: "Overheating", dark: "Darkness" };
+export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing", heat: "Overheating", dark: "Darkness", root: "Rooted" };
 const ORDER = Object.keys(STATUS_LABEL) as StatusId[];
 /** A HUD bar moves in this many notches, so the list is rebuilt only when one is crossed. */
 const NOTCHES = 20;
@@ -40,7 +40,7 @@ const NOTCHES = 20;
  */
 export class HeroStatus {
   /** Time left of poison, burn and slow. */
-  private readonly left = { poison: 0, burn: 0, slow: 0 };
+  private readonly left = { poison: 0, burn: 0, slow: 0, root: 0 };
   /** Time gathered towards the next damage tick. */
   private readonly since = { poison: 0, burn: 0, ambient: 0, sink: 0 };
   /** The biome's cold or heat meter, 0..1. */
@@ -97,12 +97,12 @@ export class HeroStatus {
     // The ambient meters only build on their own.
     if (id === "cold" || id === "heat" || id === "dark") return;
     // A fresh dose starts its own rhythm; a refreshed one keeps it.
-    if (id !== "slow" && this.left[id] <= 0) this.since[id] = 0;
+    if ((id === "poison" || id === "burn") && this.left[id] <= 0) this.since[id] = 0;
     this.left[id] = STATUS[id].durationMs;
   }
 
   clear(): void {
-    this.left.poison = this.left.burn = this.left.slow = 0;
+    this.left.poison = this.left.burn = this.left.slow = this.left.root = 0;
     this.since.poison = this.since.burn = this.since.ambient = this.since.sink = 0;
     this.meter = this.warmMs = this.out.sink = 0;
     // Back to the calm start of the storm, so no gust is left hanging over a finished fight.

@@ -5,8 +5,9 @@ import type { Rect } from "./level";
  * hero is out in the peaks and, once full, slows and hurts until a campfire warms it away. heat does the same
  * in the desert until an oasis or shade cools it.
  * dark builds up in the crypt and only narrows the view; a lantern's light lifts it.
+ * root holds the hero where he stands (grasping hands).
  */
-export type StatusId = "poison" | "burn" | "slow" | "cold" | "heat" | "dark";
+export type StatusId = "poison" | "burn" | "slow" | "cold" | "heat" | "dark" | "root";
 
 /**
  * Ground areas a level marks out, each telegraphed by its own ground art: a cursed pool poisons, brazier fire

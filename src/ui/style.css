@@ -199,6 +199,10 @@ body {
   --status: #f4a53a;
 }
 
+#hud .status li[data-status="root"] {
+  --status: #94b0c2;
+}
+
 #hud .status li[data-status="dark"] {
   --status: #b9a5e8;
 }
