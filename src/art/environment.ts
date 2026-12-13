@@ -87,11 +87,12 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
       { key: "bgPeaksNear", factor: 0.45, y: 150 },
     ],
     /** The bottom rows of bgPeaksFar. */
-    fog: 0x9fbfc4,
+    fog: 0x4f6a92,
     goal: "shrine",
     caged: false,
     aligned: false,
-    decals: null,
+    /** Bones and dead twigs; the rest are flowers, grass and cursed orbs. */
+    decals: [8, 9, 10, 11],
   },
   castle: {
     ground: "castleGround",
@@ -116,7 +117,8 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
 /**
  * One page of the level map per biome: its picture (480x270) and a button per level, in internal pixels, in play
  * order. The road on each picture runs through its nodes in order. Forest: along the bottom, back along the middle,
- * then up the hill. Peaks and castle: stand-in positions until their pictures are drawn.
+ * then up towards the mountains. Peaks: four switchbacks climbing to the summit. The top rows stay clear of the
+ * page's buttons, which sit in the upper left (the peaks keep every node at y 78 or below).
  */
 export const MAP_PAGES: Record<BiomeId, { image: string; nodes: Vec[] }> = {
   cursedForest: {
@@ -142,27 +144,27 @@ export const MAP_PAGES: Record<BiomeId, { image: string; nodes: Vec[] }> = {
   frozenPeaks: {
     image: "mapPeaks",
     nodes: [
-      { x: 60, y: 236 },
-      { x: 150, y: 236 },
-      { x: 240, y: 236 },
-      { x: 330, y: 236 },
-      { x: 420, y: 236 },
-      { x: 420, y: 176 },
-      { x: 330, y: 176 },
-      { x: 240, y: 176 },
-      { x: 150, y: 176 },
-      { x: 60, y: 176 },
-      { x: 60, y: 116 },
-      { x: 150, y: 116 },
-      { x: 240, y: 116 },
-      { x: 330, y: 116 },
-      { x: 420, y: 116 },
-      { x: 420, y: 56 },
-      { x: 330, y: 56 },
-      { x: 240, y: 56 },
-      { x: 150, y: 56 },
-      { x: 60, y: 56 },
+      { x: 46, y: 232 },
+      { x: 130, y: 240 },
+      { x: 214, y: 230 },
+      { x: 298, y: 240 },
+      { x: 382, y: 232 },
+      { x: 440, y: 208 },
+      { x: 368, y: 184 },
+      { x: 284, y: 192 },
+      { x: 200, y: 180 },
+      { x: 116, y: 190 },
+      { x: 46, y: 160 },
+      { x: 124, y: 134 },
+      { x: 208, y: 136 },
+      { x: 292, y: 130 },
+      { x: 376, y: 140 },
+      { x: 440, y: 110 },
+      { x: 366, y: 84 },
+      { x: 282, y: 90 },
+      { x: 198, y: 80 },
+      { x: 114, y: 86 },
     ],
   },
-  castle: { image: "mapCastle", nodes: [{ x: 240, y: 135 }] },
+  castle: { image: "mapCastle", nodes: [{ x: 240, y: 192 }] },
 };

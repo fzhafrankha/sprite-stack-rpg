@@ -169,9 +169,17 @@ describe("map nodes", () => {
   });
 });
 
+const GROUNDS = ["ground", "castleGround", "peaksGround"] as const;
+
+describe("peaks map page", () => {
+  it("keeps every node clear of the map buttons at the top", () => {
+    for (const n of MAP_PAGES.frozenPeaks.nodes) expect(n.y).toBeGreaterThanOrEqual(78);
+  });
+});
+
 describe("ground atlas", () => {
   it("draws the dirt road at least 25% brighter than the grass, by luminance and by luma", async () => {
-    for (const key of ["ground", "castleGround"] as const) {
+    for (const key of GROUNDS) {
       const png = await readPng(`${ART}/${key}.png`);
       const base = [0, 1, 2, 3].map((i) => frame(png, i));
       const road = frame(png, 8 + 15);
@@ -186,7 +194,7 @@ describe("ground atlas", () => {
   });
 
   it("opens exactly the edges of the mask (N1 E2 S4 W8) and no others, with the same span in every frame", async () => {
-    for (const key of ["ground", "castleGround"] as const) {
+    for (const key of GROUNDS) {
       const png = await readPng(`${ART}/${key}.png`);
       const edge = (mask: number, side: 1 | 2 | 4 | 8): string => {
         const { x, y } = frame(png, 8 + mask);
@@ -210,7 +218,7 @@ describe("ground atlas", () => {
   });
 
   it("fills the grass and the deep forest frames", async () => {
-    for (const key of ["ground", "castleGround"] as const) {
+    for (const key of GROUNDS) {
       const png = await readPng(`${ART}/${key}.png`);
       for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) {
         const { x, y } = frame(png, i);
@@ -221,13 +229,14 @@ describe("ground atlas", () => {
 });
 
 describe("backdrops", () => {
-  const far = ["bgForestFar", "bgCastleFar"] as const;
-  const layers = ["bgForestFar", "bgForestMid", "bgForestNear", "bgCastleFar", "bgCastleMid"] as const;
+  const far = ["bgForestFar", "bgCastleFar", "bgPeaksFar"] as const;
+  const layers = ["bgForestFar", "bgForestMid", "bgForestNear", "bgCastleFar", "bgCastleMid", "bgPeaksFar", "bgPeaksMid", "bgPeaksNear"] as const;
 
   it("ends each far layer in a flat band of the biome fog colour", async () => {
     const pairs = [
       ["bgForestFar", BIOME_ART.cursedForest.fog],
       ["bgCastleFar", BIOME_ART.castle.fog],
+      ["bgPeaksFar", BIOME_ART.frozenPeaks.fog],
     ] as const;
     for (const [key, fog] of pairs) {
       const png = await readPng(`${ART}/${key}.png`);
@@ -242,7 +251,7 @@ describe("backdrops", () => {
       const png = await readPng(`${ART}/${key}.png`);
       expect(coverage(png, 0, 0, png.w, png.h), key).toBe(1);
     }
-    for (const key of ["bgForestMid", "bgForestNear", "bgCastleMid"] as const) {
+    for (const key of ["bgForestMid", "bgForestNear", "bgCastleMid", "bgPeaksMid", "bgPeaksNear"] as const) {
       const png = await readPng(`${ART}/${key}.png`);
       for (let x = 0; x < png.w; x++) expect(opaque(png, x, 0), `${key} column ${x}`).toBe(false);
     }
@@ -292,13 +301,15 @@ describe("props", () => {
   });
 
   it("makes cliff faces that join side by side", async () => {
-    const png = await readPng(`${ART}/cliff.png`);
     const { frameW, frameH } = ENVIRONMENT_IMAGES.cliff;
+    for (const key of ["cliff", "iceCliff"]) {
+    const png = await readPng(`${ART}/${key}.png`);
     const column = (f: number, x: number): string =>
       Array.from({ length: frameH }, (_, y) => (opaque(png, f * frameW + x, y) ? "1" : "0")).join("");
     for (let f = 0; f < 3; f++) {
       expect(column(f, 0), `frame ${f}`).toBe(column(0, 0));
       expect(column(f, frameW - 1), `frame ${f}`).toBe(column(0, 0));
+    }
     }
   });
 
@@ -314,5 +325,41 @@ describe("props", () => {
   it("draws something in every decal frame", async () => {
     const png = await readPng(`${ART}/decals.png`);
     for (let f = 0; f < 14; f++) expect(coverage(png, f * 16, 0, 16, 16), `decal ${f}`).toBeGreaterThan(0);
+  });
+});
+
+describe("frozen peaks art", () => {
+  it.each([
+    ["peaksGround", "ground"],
+    ["iceCliff", "cliff"],
+    ["treeSnow", "treePine"],
+    ["treeBare", "treePine"],
+    ["iceBoulder", "boulder"],
+    ["cairn", "shrine"],
+    ["campfire", "torch"],
+    ["brazier", "torch"],
+    ["bgPeaksFar", "bgForestFar"],
+    ["bgPeaksMid", "bgForestMid"],
+    ["bgPeaksNear", "bgForestNear"],
+    ["mapPeaks", "mapForest"],
+    ["mapCastle", "mapForest"],
+  ])("%s is its own picture, not a copy of %s", (key, source) => {
+    expect(String(readFileSync(`${ART}/${key}.png`))).not.toBe(String(readFileSync(`${ART}/${source}.png`)));
+  });
+
+  it("draws something in every zone and weather frame, each zone with a pattern of its own", async () => {
+    const zones = await readPng(`${ART}/zones.png`);
+    const patterns = new Set<string>();
+    for (let f = 0; f < 4; f++) {
+      expect(coverage(zones, f * 16, 0, 16, 16), `zone ${f}`).toBeGreaterThan(0.1);
+      // Shape only, by brightness against the frame's mean, so two zones cannot differ by colour alone.
+      const mid = mean(zones, f * 16, 0, 16, 16, luma);
+      let shape = "";
+      for (let y = 0; y < 16; y++) for (let x = f * 16; x < f * 16 + 16; x++) shape += opaque(zones, x, y) && luma(rgb(zones, x, y)) > mid ? "1" : "0";
+      patterns.add(shape);
+    }
+    expect(patterns.size).toBe(4);
+    const weather = await readPng(`${ART}/weather.png`);
+    for (let f = 0; f < 4; f++) expect(coverage(weather, f * 8, 0, 8, 8), `weather ${f}`).toBeGreaterThan(0);
   });
 });

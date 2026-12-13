@@ -2,6 +2,7 @@ import { BIOME_ART } from "../art/environment";
 import { WORLD } from "../config/world";
 import { IMAGES, type ModelName } from "../stack/models";
 import type { LevelMap, Rect } from "../types/level";
+import type { ZoneDef, ZoneKind } from "../types/status";
 import { isWalkableChar, MAIN_ROUTE, SIDE_ROUTE } from "./levelMap";
 import type { Grid } from "./path";
 
@@ -81,6 +82,13 @@ export function scatterDecor(map: Tiles & Partial<Pick<LevelMap, "def">>, seed: 
     }
   }
   return out;
+}
+
+/** Every tile a level's zones cover, zone by zone, rows first. */
+export function zoneTiles(zones: readonly ZoneDef[]): { kind: ZoneKind; tx: number; ty: number }[] {
+  return zones.flatMap(({ kind, x, y, w, h }) =>
+    Array.from({ length: w * h }, (_, i) => ({ kind, tx: x + (i % w), ty: y + Math.floor(i / w) })),
+  );
 }
 
 /** The walls and rocks that border open ground, as the models drawn on them. Trees are picked by tile hash. */

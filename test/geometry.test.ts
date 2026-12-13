@@ -3,7 +3,7 @@ import { BIOME_ART } from "../src/art/environment";
 import { castle } from "../src/data/levels/castle";
 import { cameraScroll } from "../src/render/camera";
 import { edgeArrow, objectiveText, onScreen } from "../src/render/objective";
-import { bakeChunks, edgeProps, fillRuns, plainKind, routeMask, scatterDecor, solidRects, tileHash } from "../src/game/geometry";
+import { bakeChunks, edgeProps, fillRuns, plainKind, routeMask, scatterDecor, solidRects, tileHash, zoneTiles } from "../src/game/geometry";
 import { gridOf } from "./helpers/grid";
 
 const rows = (...r: string[]): { width: number; height: number; tile(tx: number, ty: number): string } => ({
@@ -71,12 +71,15 @@ describe("scatterDecor", () => {
       expect(Number.isInteger(frame) && frame >= 0 && frame < 14).toBe(true);
     }
   });
-  const framesIn = (biome: "cursedForest" | "castle"): number[] => {
+  const framesIn = (biome: "cursedForest" | "frozenPeaks" | "castle"): number[] => {
     const decor = scatterDecor({ ...big, def: { ...castle, biome } }, 9);
     return [...new Set(decor.map((d) => d.frame))].sort((a, b) => a - b);
   };
   it("puts no grass tuft or root on castle stone", () => {
     expect(framesIn("castle")).toEqual([8, 9, 12, 13]);
+  });
+  it("puts no flower, grass or cursed orb on snow", () => {
+    expect(framesIn("frozenPeaks")).toEqual([8, 9, 10, 11]);
   });
   it("uses the whole sheet in the forest", () => {
     expect(framesIn("cursedForest")).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
@@ -93,6 +96,23 @@ describe("edgeProps", () => {
     expect(rock?.model).toBe(BIOME_ART.cursedForest.boulder);
     for (const p of props.filter((q) => m.tile(q.tx, q.ty) === "#")) expect(BIOME_ART.cursedForest.trees).toContain(p.model);
     expect(edgeProps(m)).toEqual(props);
+  });
+});
+
+describe("zoneTiles", () => {
+  it("covers each zone tile by tile with the frame of its kind", () => {
+    const tiles = zoneTiles([
+      { kind: "icePatch", x: 2, y: 3, w: 2, h: 2 },
+      { kind: "brazierFire", x: 9, y: 1, w: 1, h: 1 },
+    ]);
+    expect(tiles).toEqual([
+      { kind: "icePatch", tx: 2, ty: 3 },
+      { kind: "icePatch", tx: 3, ty: 3 },
+      { kind: "icePatch", tx: 2, ty: 4 },
+      { kind: "icePatch", tx: 3, ty: 4 },
+      { kind: "brazierFire", tx: 9, ty: 1 },
+    ]);
+    expect(zoneTiles([])).toEqual([]);
   });
 });
 
