@@ -7,9 +7,20 @@ export interface Vec {
 }
 
 export type HeroId = "knight" | "warden";
-export type EnemyId = "grunt" | "slinger" | "brute" | "runner" | "goblinKing" | "monsterLord";
+export type EnemyId =
+  | "grunt"
+  | "slinger"
+  | "brute"
+  | "runner"
+  | "goblinKing"
+  | "frostImp"
+  | "iceShaman"
+  | "yeti"
+  | "snowWolf"
+  | "frostGiant"
+  | "monsterLord";
 /** Enemies with a BOSSES entry; their behaviour is "boss" and their attacks are data. */
-export type BossId = "goblinKing" | "monsterLord";
+export type BossId = "goblinKing" | "frostGiant" | "monsterLord";
 export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "boss";
 export type SwordId = "iron" | "thorn" | "kingsbane";
 export type SkillId = "spinSlash" | "frostNova";
@@ -97,7 +108,7 @@ export interface SaveData {
   skills: Record<HeroId, Tier>;
   settings: Settings;
   progress: {
-    /** How many levels are open, 1..16. */
+    /** How many levels are open from the start of LEVELS, 1..LEVELS.length. */
     unlocked: number;
     cleared: LevelId[];
     /** Chest indexes already opened, per level. */

@@ -10,6 +10,11 @@ const ENEMY_IDS: Record<EnemyId, true> = {
   brute: true,
   runner: true,
   goblinKing: true,
+  frostImp: true,
+  iceShaman: true,
+  yeti: true,
+  snowWolf: true,
+  frostGiant: true,
   monsterLord: true,
 };
 const BEHAVIORS: Record<Behavior, true> = {
