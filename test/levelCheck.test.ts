@@ -278,4 +278,16 @@ describe("zones", () => {
     expect(has(before, /arena 1: no campfire/)).toBe(true);
     expect(has(before, /arena 2: no campfire/)).toBe(false);
   });
+
+  const desert = (zones: Zone[]): LevelDef => ({ ...FOREST, biome: "scorchedDesert", zones });
+  it("quicksand beside the road is fine", () => expect(has(desert([zone("quicksand", 3, 7, 2, 2)]), /quicksand (covers|in)/)).toBe(false));
+  it("quicksand never covers the road or a trail", () => {
+    expect(has(desert([zone("quicksand", 2, 10, 2, 2)]), /zone 0: quicksand covers the road at 2,10/)).toBe(true);
+    expect(has(desert([zone("quicksand", 5, 15)]), /zone 0: quicksand covers the road at 5,15/)).toBe(true);
+  });
+  it("no quicksand in a boss arena", () => {
+    const boss = { ...BASE.arenas[0]!, waves: [[{ enemy: "sandTyrant" as const, count: 1 }]] };
+    const def = { ...desert([zone("quicksand", 14, 7)]), arenas: [boss, BASE.arenas[1]!, BASE.arenas[2]!] };
+    expect(has(def, /zone 0: quicksand in a boss arena/)).toBe(true);
+  });
 });

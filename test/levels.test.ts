@@ -8,6 +8,7 @@ import type { EnemyId } from "../src/types/shared";
 
 const FOREST = BIOMES.find((b) => b.id === "cursedForest")!.levels;
 const PEAKS = BIOMES.find((b) => b.id === "frozenPeaks")!.levels;
+const DESERT = BIOMES.find((b) => b.id === "scorchedDesert")!.levels;
 const CASTLE = LEVELS.at(-1)!;
 const enemiesOf = (l: LevelDef): EnemyId[] => l.arenas.flatMap((a) => a.waves.flatMap((w) => w.map((e) => e.enemy)));
 const totalHp = (l: LevelDef): number =>
@@ -117,7 +118,7 @@ describe("LEVELS", () => {
   it("keeps every hazard but ice off the road, so no zone is a toll", () => {
     for (const l of LEVELS) {
       const map = parseLevel(l);
-      for (const z of (l.zones ?? []).filter((q) => q.kind === "cursedPool" || q.kind === "brazierFire")) {
+      for (const z of (l.zones ?? []).filter((q) => q.kind === "cursedPool" || q.kind === "brazierFire" || q.kind === "quicksand")) {
         for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) expect("=HS-hs".includes(map.tile(x, y)), `${l.id} ${x},${y}`).toBe(false);
       }
     }
@@ -156,8 +157,7 @@ describe("LEVELS", () => {
   });
 
   it("gives every arena of every level its own layout", () => {
-    // The desert is still stand-in copies of the peaks; drop this filter with desertStub.ts.
-    const layouts = LEVELS.filter((l) => l.biome !== "scorchedDesert").flatMap((l) =>
+    const layouts = LEVELS.flatMap((l) =>
       parseLevel(l).arenas.map((a) => {
         const floor = Array.from({ length: a.inner.h }, (_, dy) =>
           Array.from({ length: a.inner.w }, (_, dx) => {
@@ -208,6 +208,47 @@ describe("LEVELS", () => {
     for (const l of FOREST) {
       expect(l.props.filter((p) => p.landmark).length, l.id).toBeGreaterThanOrEqual(3);
       expect(l.props.length, l.id).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it("brings in the desert creatures on schedule, and no others", () => {
+    const first = (enemy: EnemyId): number => DESERT.findIndex((l) => enemiesOf(l).includes(enemy)) + 1;
+    expect([first("sandRaider"), first("scorpion"), first("dustMage"), first("mummy")]).toEqual([1, 3, 5, 7]);
+    for (const l of DESERT) expect(enemiesOf(l).every((e) => ["sandRaider", "scorpion", "dustMage", "mummy", "sandTyrant"].includes(e)), l.id).toBe(true);
+  });
+
+  it("makes the Sand Tyrant the whole of his wave, only in desert 20, on a floor of 13x12 or more without quicksand", () => {
+    expect(LEVELS.filter((l) => enemiesOf(l).includes("sandTyrant")).map((l) => l.id)).toEqual(["desert-20"]);
+    const hall = DESERT[19]!.arenas.at(-1)!;
+    expect(hall.waves).toEqual([[{ enemy: "sandTyrant", count: 1 }]]);
+    expect(hall.w - 2).toBeGreaterThanOrEqual(13);
+    expect(hall.h - 2).toBeGreaterThanOrEqual(12);
+  });
+
+  it("raises the total enemy hit points by at least 5% every desert level, and the finale clearly above level 19", () => {
+    DESERT.slice(1).forEach((l, i) => expect(totalHp(l), l.id).toBeGreaterThanOrEqual(1.05 * totalHp(DESERT[i]!)));
+    expect(totalHp(DESERT[19]!)).toBeGreaterThanOrEqual(1.15 * totalHp(DESERT[18]!));
+  });
+
+  it("puts a cooling spot on every desert arena floor and quicksand from desert 2", () => {
+    for (const l of DESERT) {
+      const zones = l.zones ?? [];
+      for (const [i, a] of l.arenas.entries()) {
+        const inside = zones.some((z) => (z.kind === "oasis" || z.kind === "shade") && z.x > a.x && z.y > a.y && z.x + z.w < a.x + a.w && z.y + z.h < a.y + a.h);
+        expect(inside, `${l.id} arena ${i}`).toBe(true);
+      }
+      expect(zones.some((z) => z.kind === "quicksand"), l.id).toBe(l.id !== "desert-01");
+    }
+  });
+
+  it("puts obelisks, props, a chest trail and two to four required arenas along every desert level", () => {
+    for (const l of DESERT) {
+      expect(l.props.filter((p) => p.model === "obelisk" && p.landmark).length, l.id).toBeGreaterThanOrEqual(3);
+      expect(l.props.length, l.id).toBeGreaterThanOrEqual(8);
+      expect(parseLevel(l).chests.length, l.id).toBeGreaterThanOrEqual(1);
+      const required = l.arenas.filter((a) => !a.optional).length;
+      expect(required, l.id).toBeGreaterThanOrEqual(2);
+      expect(required, l.id).toBeLessThanOrEqual(4);
     }
   });
 

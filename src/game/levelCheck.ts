@@ -367,6 +367,13 @@ export function checkLevel(def: LevelDef): string[] {
   const bossFloors = map.arenas.filter((a) => a.waves.some((w) => w.some((e) => e.enemy in BOSSES))).map((a) => a.inner);
   const harms = (z: ZoneDef, tx: number, ty: number): boolean =>
     !biome.relief.includes(z.kind) && within(z, tx, ty) && (z.kind !== "icePatch" || bossFloors.some((f) => within(f, tx, ty)));
+  // Quicksand is warned by its art but never taxes the road or a trail, and never traps in a boss fight.
+  zones.forEach((z, i) => {
+    if (z.kind !== "quicksand") return;
+    const road = cells.find((c) => (MAIN_ROUTE + SIDE_ROUTE).includes(c.c) && within(z, c.tx, c.ty));
+    if (road) out.push(`zone ${i}: quicksand covers the road at ${road.tx},${road.ty}`);
+    if (bossFloors.some((f) => overlaps(f, z))) out.push(`zone ${i}: quicksand in a boss arena`);
+  });
   if (!flood([start], (tx, ty) => zones.some((z) => harms(z, tx, ty))).has(key(goal.tx, goal.ty))) out.push("hazard zones cut the way from P to G");
   if (biome.ambient && chainOk) {
     const shelters = zones.filter((z) => biome.relief.includes(z.kind));
