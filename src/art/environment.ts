@@ -53,6 +53,10 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
     ],
     /** The bottom rows of bgForestFar, so the misty depths meet the backdrop. */
     fog: 0x9fbfc4,
+    goal: "shrine",
+    caged: false,
+    aligned: false,
+    decals: null,
   },
   castle: {
     ground: "castleGround",
@@ -66,6 +70,11 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
     ],
     /** The bottom rows of bgCastleFar. */
     fog: 0x3a1c24,
+    goal: "cage",
+    caged: true,
+    aligned: true,
+    /** The decals that suit a stone floor; the rest are grass tufts, roots and the like. */
+    decals: [8, 9, 12, 13],
   },
 };
 

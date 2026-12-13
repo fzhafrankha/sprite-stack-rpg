@@ -1,5 +1,5 @@
 import type { AttackDef, AttackId, BossDef } from "../game/enemies/types";
-import type { EnemyDef, EnemyId } from "../types/shared";
+import type { BossId, EnemyDef, EnemyId } from "../types/shared";
 import { numbers, object, oneOf, validateEnemies } from "./validate";
 
 const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 };
@@ -74,7 +74,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
     windupMs: 800,
     cooldownMs: 1400,
     coins: 80,
-    behavior: "goblinKing",
+    behavior: "boss",
     model: "goblinKing",
     bodyPx: 18,
     knockbackMul: 0,
@@ -88,7 +88,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
     windupMs: 800,
     cooldownMs: 1400,
     coins: 150,
-    behavior: "monsterLord",
+    behavior: "boss",
     model: "monsterLord",
     bodyPx: 18,
     knockbackMul: 0,
@@ -146,8 +146,9 @@ const NEEDS: Record<AttackId, (keyof AttackDef)[]> = {
  * boss reaches the hero; a shockLine deals its damage when its windup ends. Circles and lines only
  * hurt a hero they have a clear line to. A summon names who it calls.
  */
-export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBosses({
+export const BOSSES: Record<BossId, BossDef> = validateBosses({
   goblinKing: {
+    name: "Goblin King",
     phases: [
       { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["slam", "charge"] },
       { hpBelow: 0.66, windupMul: 1, speedMul: 1, attacks: ["slam", "charge", "summon", "volley"] },
@@ -162,6 +163,7 @@ export const BOSSES: Record<"goblinKing" | "monsterLord", BossDef> = validateBos
     invulnerableMs: 1500,
   },
   monsterLord: {
+    name: "Monster Lord",
     phases: [
       { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["cleave", "orbRing"] },
       { hpBelow: 0.66, windupMul: 0.9, speedMul: 1.1, attacks: ["cleave", "orbRing", "shockLine"] },

@@ -133,7 +133,7 @@ describe("objective arrow", () => {
     expect(onScreen({ x: 5, y: 100 }, view, 14)).toBe(false);
   });
   it("says what to do", () => {
-    const f = { locked: false, cleared: false, biome: "cursedForest" } as const;
+    const f = { locked: false, cleared: false, goal: "Reach the shrine" } as const;
     expect(objectiveText(f)).toBe("Find the way");
     expect(objectiveText({ ...f, locked: true })).toBe("Defeat all enemies");
     expect(objectiveText({ ...f, cleared: true })).toBe("Reach the shrine");

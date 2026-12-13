@@ -17,8 +17,7 @@ const BEHAVIORS: Record<Behavior, true> = {
   ranged: true,
   slam: true,
   lunge: true,
-  goblinKing: true,
-  monsterLord: true,
+  boss: true,
 };
 const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true };
 const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {

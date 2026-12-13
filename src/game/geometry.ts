@@ -67,14 +67,11 @@ export function routeMask(map: Pick<LevelMap, "tile">, tx: number, ty: number): 
   return AXES.reduce((mask, [dx, dy, bit]) => (joins(map.tile(tx + dx, ty + dy)) ? mask | bit : mask), 0);
 }
 
-/** Frames of the decals sheet that suit a stone floor; the rest are grass tufts, roots and the like. */
-const CASTLE_DECALS = [8, 9, 12, 13];
-
 /** Small scenery on bare ground: frames of the decals sheet. Never on a route, trail, spawn, wall or chasm. */
 export function scatterDecor(map: Tiles & Partial<Pick<LevelMap, "def">>, seed: number): { tx: number; ty: number; frame: number }[] {
   const { frameW, frameH, w, h } = IMAGES.decals;
   const sheet = Array.from({ length: (w / frameW) * (h / frameH) }, (_, frame) => frame);
-  const frames = map.def?.biome === "castle" ? CASTLE_DECALS : sheet;
+  const frames = BIOME_ART[map.def?.biome ?? "cursedForest"].decals ?? sheet;
   const out: { tx: number; ty: number; frame: number }[] = [];
   for (let ty = 0; ty < map.height; ty++) {
     for (let tx = 0; tx < map.width; tx++) {

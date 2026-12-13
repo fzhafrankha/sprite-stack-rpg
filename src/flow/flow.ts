@@ -1,11 +1,9 @@
-import { LEVELS } from "../data/levels";
+import { BIOMES, biomeAt, LEVELS } from "../data/levels";
 import type { CutsceneId, FlowEvent, Screen, TrackId } from "../types/flow";
 import type { SaveData } from "../types/shared";
 
 /** Index of the castle, the last level. */
 export const LAST_LEVEL = LEVELS.length - 1;
-/** Index of the Goblin King's level: it ends in the walk to the castle. */
-const KING_LEVEL = LAST_LEVEL - 1;
 const KIDNAPS: readonly CutsceneId[] = ["kidnap1", "kidnap2", "kidnap3"];
 
 /** True until the first level has been cleared: the story starts with its opening scene. */
@@ -14,9 +12,14 @@ export function isNewGame(save: SaveData): boolean {
   return progress.cleared.length === 0 && progress.unlocked <= 1 && !progress.finished;
 }
 
-/** The scene shown after winning level `n` (0-based), before its results. Level 1 shows kidnap2: kidnap1 opens the game. */
+/**
+ * The scene shown after winning level `n` (0-based), before its results: the next biome's intro after a biome's last
+ * level, otherwise a kidnap scene. Level 1 shows kidnap2: kidnap1 opens the game.
+ */
 export function kidnapAfter(n: number): CutsceneId {
-  return n === KING_LEVEL ? "toCastle" : KIDNAPS[(n + 1) % KIDNAPS.length]!;
+  const ahead = n + 1 < LEVELS.length ? biomeAt(n + 1) : null;
+  if (ahead && ahead !== biomeAt(n) && ahead.intro) return ahead.intro;
+  return KIDNAPS[(n + 1) % KIDNAPS.length]!;
 }
 
 /** The screen after `e` happens on `s`. Pure; a level that is still locked is never entered. */
@@ -59,9 +62,10 @@ export function trackFor(s: Screen): TrackId | null {
   switch (s.kind) {
     case "level":
       // The boss track is LevelScene's: it starts when the boss arena locks.
-      return s.level === LAST_LEVEL ? "castle" : "forest";
+      return biomeAt(s.level).track;
     case "cutscene":
-      return s.id === "ending" ? "ending" : s.id === "toCastle" ? "castle" : null;
+      // A biome's intro already plays the music of the place it leads to.
+      return s.id === "ending" ? "ending" : (BIOMES.find((b) => b.intro === s.id)?.track ?? null);
     case "ending":
       return "ending";
     case "shop":

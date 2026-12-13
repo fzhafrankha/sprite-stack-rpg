@@ -28,7 +28,6 @@ interface Corpse {
 
 const DEALT_NUMBER = "#ffcd75";
 const BLOCKED_NUMBER = "#a0a0a0";
-const BOSS_NAMES: Record<keyof typeof BOSSES, string> = { goblinKing: "Goblin King", monsterLord: "Monster Lord" };
 const TAKEN_NUMBER = "#ff5a4f";
 const FLASH_COLOR = 0xcfe8ff;
 /** The engraved cross faces the camera, which looks along -y. */
@@ -303,7 +302,7 @@ export class UnitRenderer {
 
   private drawBossBar(): void {
     const boss = this.battle.enemies.find((enemy) => enemy.kind in BOSSES);
-    const name = boss ? BOSS_NAMES[boss.kind as keyof typeof BOSSES] : "";
+    const name = boss ? BOSSES[boss.kind as keyof typeof BOSSES].name : "";
     this.app.hud.boss(boss ? { name, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
   }
 

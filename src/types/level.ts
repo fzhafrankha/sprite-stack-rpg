@@ -1,11 +1,26 @@
 import type { Grid } from "../game/path";
 import type { ModelName } from "../stack/models";
+import type { CutsceneId, TrackId } from "./flow";
 import type { EnemyId, Vec } from "./shared";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
-/** forest-01 .. forest-15 and the castle; parseLevel rejects the numbers the type lets through. */
+/** `<prefix>-NN` per biome, and the castle; parseLevel rejects any id that is not in LEVELS. */
 export type LevelId = `forest-${"0" | "1"}${Digit}` | "castle";
 export type BiomeId = "cursedForest" | "castle";
+
+/** One stretch of the journey: its levels in play order and what the game shows and plays there. */
+export interface BiomeDef {
+  id: BiomeId;
+  /** Shown on its page of the level map. */
+  name: string;
+  levels: readonly LevelDef[];
+  /** Music in its levels until a boss arena locks. */
+  track: TrackId;
+  /** The scene after the last level of the biome before; null for the first biome (kidnap1 opens the game). */
+  intro: CutsceneId | null;
+  /** The HUD line once every arena is cleared. */
+  objective: string;
+}
 
 export interface TilePos {
   tx: number;
@@ -92,4 +107,12 @@ export interface BiomeArt {
   parallax: { key: string; factor: number; y: number }[];
   /** Colour seen through the chasm behind the backdrop. */
   fog: number;
+  /** What stands on G. */
+  goal: ModelName;
+  /** G is a cage holding the beloved; otherwise it shines a beam. */
+  caged: boolean;
+  /** Trees and rocks on the edges all face one way, like a wall; otherwise each is turned at random. */
+  aligned: boolean;
+  /** Frames of the decals sheet that suit the ground; null takes them all. */
+  decals: readonly number[] | null;
 }

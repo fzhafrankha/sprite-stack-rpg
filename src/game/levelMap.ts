@@ -1,3 +1,4 @@
+import { LEVELS } from "../data/levels";
 import type { ArenaInfo, LevelDef, LevelMap, TilePos } from "../types/level";
 import type { Vec } from "../types/shared";
 
@@ -11,7 +12,8 @@ const GROUND = ".,E";
 const SOLID = "#o~%";
 const KNOWN = MAIN_ROUTE + SIDE_ROUTE + GROUND + SOLID;
 const SIZE = { minW: 16, maxW: 96, minH: 12, maxH: 64 };
-const LEVEL_ID = /^(forest-(0[1-9]|1[0-5])|castle)$/;
+/** Only the ids of real levels: a stray id would get the wrong demands and the wrong save slot. */
+const LEVEL_IDS: ReadonlySet<string> = new Set(LEVELS.map((l) => l.id));
 
 /** Whether the tile can be walked on when every gate is open. */
 export function isWalkableChar(c: string): boolean {
@@ -26,7 +28,7 @@ export function parseLevel(def: LevelDef): LevelMap {
   const fail = (reason: string): never => {
     throw new Error(`Level "${id}": ${reason}`);
   };
-  if (!LEVEL_ID.test(id)) fail("unknown level id");
+  if (!LEVEL_IDS.has(id)) fail("unknown level id");
   const width = tiles[0]?.length ?? 0;
   const height = tiles.length;
   if (width < SIZE.minW || width > SIZE.maxW || height < SIZE.minH || height > SIZE.maxH) {

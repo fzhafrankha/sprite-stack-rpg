@@ -7,7 +7,7 @@ import { isWalkableChar, TILE_SIZE } from "../game/levelMap";
 import { ANGLE_STEPS, angleToStep, bakedSize } from "../stack/math";
 import type { StackModel } from "../stack/math";
 import { IMAGES, MODELS, type ModelName } from "../stack/models";
-import type { BiomeArt, BiomeId, LevelMap } from "../types/level";
+import type { BiomeArt, LevelMap } from "../types/level";
 import type { Vec } from "../types/shared";
 import { DEPTH } from "./depth";
 
@@ -168,9 +168,6 @@ interface Cover {
 
 const contains = (c: Cover, x: number, y: number): boolean => x >= c.left && x <= c.right && y >= c.top && y <= c.bottom;
 
-/** What stands on G: the shrine in the forest, the cage in the castle. */
-const GOAL_MODEL: Record<BiomeId, ModelName> = { cursedForest: "shrine", castle: "cage" };
-
 /** Sinks a gate into the ground: it moves down and is cut off at the front edge of its tile, so nothing shows below the ground. */
 function sink(image: Phaser.GameObjects.Image, groundY: number, sunk: number, m: StackModel): void {
   const { w, h } = bakedSize(m);
@@ -222,7 +219,7 @@ export function buildLayers(scene: Phaser.Scene, map: LevelMap, opened: readonly
     covers.push({ image, left: image.x - half, right: image.x + half, top: y - (m.slices - 1) - m.frameH / 2, bottom: y + m.frameH / 2, y, canopy: false, alpha: 1 });
   };
   // Trees and rocks are turned at random; castle pillars all face the same way, like a wall.
-  const turn = (tx: number, ty: number): number => (map.def.biome === "castle" ? 0 : tileHash(tx, ty, 2) % ANGLE_STEPS);
+  const turn = (tx: number, ty: number): number => (art.aligned ? 0 : tileHash(tx, ty, 2) % ANGLE_STEPS);
   for (const { model, tx, ty } of edgeProps(map)) scenery(model, tx, ty, turn(tx, ty));
   for (const { model, tx, ty, angle = 0 } of map.def.props) scenery(model, tx, ty, angleToStep(angle));
 
@@ -239,13 +236,13 @@ export function buildLayers(scene: Phaser.Scene, map: LevelMap, opened: readonly
         const sunk = map.solid(tx, ty) ? 0 : 1;
         gates.push({ image: stack(art.gate, tx, ty).setVisible(sunk < 1), tx, ty, y: (ty + 0.5) * TILE_SIZE, sunk });
       } else if (c === "G") {
-        // The castle's goal is the cage, with the one he came for inside; the forest's is the shrine and its beam.
-        if (map.def.biome === "castle") {
+        // A caged goal holds the one he came for; any other goal shines its beam.
+        if (art.caged) {
           const girl = stack("beloved", tx, ty, angleToStep(Math.PI / 2));
           girl.setDepth(girl.depth - 0.01);
-          stack(GOAL_MODEL[map.def.biome], tx, ty);
+          stack(art.goal, tx, ty);
         } else {
-          stack(GOAL_MODEL[map.def.biome], tx, ty);
+          stack(art.goal, tx, ty);
           const at = { x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE };
           beams.push(at);
           beamFx.play("beam", at.x, at.y);

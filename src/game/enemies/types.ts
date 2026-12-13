@@ -81,6 +81,8 @@ export interface BossPhase {
 }
 
 export interface BossDef {
+  /** Shown over its health bar. */
+  name: string;
   phases: BossPhase[];
   attacks: Partial<Record<AttackId, AttackDef>>;
   /** Untouchable this long after a phase change. */

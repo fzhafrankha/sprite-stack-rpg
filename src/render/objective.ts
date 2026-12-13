@@ -65,8 +65,8 @@ export class ObjectiveMarker {
 }
 
 /** The line the HUD shows: what to do now. */
-export function objectiveText(f: { locked: boolean; cleared: boolean; biome: "cursedForest" | "castle" }): string {
+export function objectiveText(f: { locked: boolean; cleared: boolean; goal: string }): string {
   if (f.locked) return "Defeat all enemies";
   if (!f.cleared) return "Find the way";
-  return f.biome === "castle" ? "Reach the cage" : "Reach the shrine";
+  return f.goal;
 }

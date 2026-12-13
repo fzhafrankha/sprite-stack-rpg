@@ -1,7 +1,8 @@
 import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
+import { BOSSES } from "../config/enemies";
 import { ECONOMY } from "../config/shop";
-import { LEVELS } from "../data/levels";
+import { biomeOf, LEVELS } from "../data/levels";
 import { next } from "../flow/flow";
 import { Battle, type BattleEvent, type Enemy, type Intent } from "../game/battle";
 import { END_DELAY_MS } from "../game/death";
@@ -15,12 +16,12 @@ import { buildLayers, type LevelLayers } from "../render/levelLayers";
 import { ObjectiveMarker, objectiveText } from "../render/objective";
 import { UnitRenderer } from "../render/units";
 import type { App } from "../types/app";
-import type { Screen } from "../types/flow";
+import type { Screen, TrackId } from "../types/flow";
 import type { LevelMap } from "../types/level";
-import type { EnemyId, HeroStats } from "../types/shared";
+import type { BossId, EnemyId, HeroStats } from "../types/shared";
 import { LevelBodies } from "./levelBodies";
 
-const BOSS_NAME: Partial<Record<EnemyId, string>> = { goblinKing: "Goblin King", monsterLord: "Monster Lord" };
+const isBoss = (kind: EnemyId): boolean => kind in BOSSES;
 
 const IDLE: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 
@@ -234,12 +235,12 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private isBossArena(arena: number): boolean {
-    return this.map.arenas[arena]!.waves.some((wave) => wave.some(({ enemy }) => enemy in BOSS_NAME));
+    return this.map.arenas[arena]!.waves.some((wave) => wave.some(({ enemy }) => isBoss(enemy)));
   }
 
   /** Music for the level; the boss track plays while a boss arena is locked. */
-  private trackFor(boss: boolean): "forest" | "castle" | "boss" {
-    return boss ? "boss" : this.map.def.biome === "castle" ? "castle" : "forest";
+  private trackFor(boss: boolean): TrackId {
+    return boss ? "boss" : biomeOf(this.map.def.biome).track;
   }
 
   /** The objective line and, while a boss stands, its health bar. */
@@ -247,8 +248,8 @@ export class LevelScene extends Phaser.Scene {
     const { hud } = this.app;
     hud.objective(this.objectiveLine(this.run.locked !== null, this.run.cleared));
     let boss: Enemy | null = null;
-    for (const e of this.battle!.enemies) if (e.kind in BOSS_NAME) boss = e;
-    hud.boss(boss ? { name: BOSS_NAME[boss.kind]!, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
+    for (const e of this.battle!.enemies) if (isBoss(e.kind)) boss = e;
+    hud.boss(boss ? { name: BOSSES[boss.kind as BossId].name, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
   }
 
   /** The text only changes with the lock and the arenas cleared, so it is not rebuilt every frame. */
@@ -256,7 +257,7 @@ export class LevelScene extends Phaser.Scene {
     const key = (locked ? 1 : 0) + (cleared ? 2 : 0);
     if (key !== this.lineKey) {
       this.lineKey = key;
-      this.line = objectiveText({ locked, cleared, biome: this.map.def.biome });
+      this.line = objectiveText({ locked, cleared, goal: biomeOf(this.map.def.biome).objective });
     }
     return this.line;
   }

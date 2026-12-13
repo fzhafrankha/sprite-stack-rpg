@@ -8,7 +8,9 @@ export interface Vec {
 
 export type HeroId = "knight" | "warden";
 export type EnemyId = "grunt" | "slinger" | "brute" | "runner" | "goblinKing" | "monsterLord";
-export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "goblinKing" | "monsterLord";
+/** Enemies with a BOSSES entry; their behaviour is "boss" and their attacks are data. */
+export type BossId = "goblinKing" | "monsterLord";
+export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "boss";
 export type SwordId = "iron" | "thorn" | "kingsbane";
 export type SkillId = "spinSlash" | "frostNova";
 /** Upgrade level of a sword, armor or skill; 0 is the base. */

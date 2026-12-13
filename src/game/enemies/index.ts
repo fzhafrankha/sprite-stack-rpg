@@ -31,6 +31,5 @@ export const BRAINS: Record<Behavior, Brain> = {
   ranged,
   slam,
   lunge,
-  goblinKing: boss,
-  monsterLord: boss,
+  boss,
 };

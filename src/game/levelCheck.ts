@@ -1,3 +1,4 @@
+import { BIOMES, biomeOf } from "../data/levels";
 import { MODELS } from "../stack/models";
 import type { LevelDef, LevelMap, Rect } from "../types/level";
 import { isWalkableChar, MAIN_ROUTE, parseLevel, SIDE_ROUTE, TILE_SIZE } from "./levelMap";
@@ -48,10 +49,15 @@ interface Pos {
   ty: number;
 }
 
-/** Shortest route length and turn count asked of a level: forest 1-3, forest 4-14, then the finale and the castle. */
-function demands(id: string): { length: number; turns: number } {
-  const n = id === "castle" ? 99 : Number(id.slice(-2));
-  return { length: n <= 3 ? 45 : n <= 14 ? 60 : 25, turns: n === 99 ? 2 : 4 };
+/**
+ * Shortest route length and turn count asked of a level, by its place in its biome: the first three are short,
+ * the biome's last (its boss) needs little road, and a biome of one level (the castle) is a single hall.
+ */
+function demands(def: LevelDef): { length: number; turns: number } {
+  const { levels } = BIOMES.find((b) => b.levels.some((l) => l.id === def.id)) ?? biomeOf(def.biome);
+  const n = levels.findIndex((l) => l.id === def.id) + 1;
+  if (levels.length === 1) return { length: 25, turns: 2 };
+  return { length: n === levels.length ? 25 : n <= 3 ? 45 : 60, turns: 4 };
 }
 
 const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -170,7 +176,7 @@ export function checkLevel(def: LevelDef): string[] {
     if (spans[0] && spans[0][0] < MIN_LEAD) out.push(`first gate is ${spans[0][0]} tiles from P, needs ${MIN_LEAD}`);
 
     // Rule 5 and 6: length and turns of the route.
-    const { length, turns } = demands(def.id);
+    const { length, turns } = demands(def);
     if (chain.length < length) out.push(`route length ${chain.length} < ${length}`);
     if (chain.length > ROUTE_MAX) out.push(`route length ${chain.length} > ${ROUTE_MAX}`);
     const bends = chain.filter((p, i) => {
