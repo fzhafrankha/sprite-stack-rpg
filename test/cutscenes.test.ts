@@ -54,6 +54,16 @@ describe("scene data", () => {
   });
 });
 
+describe("desert story", () => {
+  const cast = (id: CutsceneId): string[] => CUTSCENES[id].actors.map((a) => a.model);
+
+  it("shows what each caption names, and leaves for the castle", () => {
+    expect(cast("desertKidnap2")).toEqual(expect.arrayContaining(["mummy", "cage", "well"]));
+    expect(cast("desertKidnap3")).toEqual(expect.arrayContaining(["dustMage", "scorpion"]));
+    expect(cast("toCastle")).toEqual(expect.arrayContaining(["sandTyrant", "pillar", "cage", "beloved", "knight"]));
+  });
+});
+
 describe("sampling", () => {
   const actor: CutActor = {
     model: "knight",
