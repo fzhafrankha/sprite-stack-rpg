@@ -49,7 +49,11 @@ export function equipSword(save: SaveData, id: SwordId): ShopResult {
 export function buyArmor(save: SaveData, tier: Tier): ShopResult {
   if (tier <= save.armor) return refuse("owned");
   if (tier > save.armor + 1) return refuse("order");
-  return pay(save, ARMOR.price[tier - 1]!, (s) => void (s.armor = tier));
+  // A new tier is worn at once, so the coins never buy protection that sits unused.
+  return pay(save, ARMOR.price[tier - 1]!, (s) => {
+    s.armor = tier;
+    s.wornArmor = null;
+  });
 }
 
 export function buyHero(save: SaveData, id: HeroId): ShopResult {
@@ -84,7 +88,7 @@ export function wearArmor(save: SaveData, id: ArmorId | null): ShopResult {
   return pay(save, 0, (s) => void (s.wornArmor = id));
 }
 
-/** Buys `count` of an item up to its carry cap; the first item bought fills an empty item slot. */
+/** Buys `count` of an item up to its carry cap; it fills the item slot when that is empty or used up. */
 export function buyItem(save: SaveData, id: ItemId, count = 1): ShopResult {
   const def = ITEMS[id];
   if (!isOpen(save, def.unlockLevel)) return refuse("locked");
@@ -92,7 +96,7 @@ export function buyItem(save: SaveData, id: ItemId, count = 1): ShopResult {
   if (!Number.isSafeInteger(count) || count < 1 || have + count > def.maxCarry) return refuse("full");
   return pay(save, def.price * count, (s) => {
     s.items[id] = have + count;
-    s.item ??= id;
+    if (s.item === null || (s.items[s.item] ?? 0) < 1) s.item = id;
   });
 }
 

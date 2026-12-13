@@ -205,6 +205,11 @@ describe("resistance armors", () => {
     expect(ok(wearArmor(worn, null)).wornArmor).toBeNull();
     expect(reason(wearArmor(owner, null))).toBe("owned");
   });
+
+  it("wears the tiered armor again when a new tier is bought", () => {
+    const after = ok(buyArmor(open(1000, { armors: ["poisonArmor"], wornArmor: "poisonArmor" }), 1));
+    expect([after.armor, after.wornArmor]).toEqual([1, null]);
+  });
 });
 
 describe("items", () => {
@@ -217,6 +222,10 @@ describe("items", () => {
     expect(reason(buyItem(open(1000), "bomb", 0))).toBe("full");
     expect(reason(buyItem(open(ITEMS.tonic.price * 2 - 1), "tonic", 2))).toBe("coins");
     expect(reason(buyItem(rich(1000), "hotDrink"))).toBe("locked");
+  });
+
+  it("fills a slot whose item is used up", () => {
+    expect(ok(buyItem(open(1000, { items: { bomb: 0 }, item: "bomb" }), "antidote")).item).toBe("antidote");
   });
 
   it("equips only a carried item", () => {
