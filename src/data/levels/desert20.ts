@@ -51,7 +51,7 @@ export const desert20: LevelDef = {
   props: [
     { model: "awning", tx: 15, ty: 9, angle: 3.03, landmark: true },
     { model: "well", tx: 42, ty: 12, angle: 5.96, landmark: true },
-    { model: "awning", tx: 67, ty: 20, angle: 4.9, landmark: true },
+    { model: "well", tx: 67, ty: 20, angle: 4.9, landmark: true },
     { model: "well", tx: 74, ty: 16, angle: 3.27, landmark: true },
     { model: "awning", tx: 11, ty: 22, angle: 1.58, landmark: true },
     { model: "well", tx: 24, ty: 7, angle: 5.85, landmark: true },
@@ -71,7 +71,7 @@ export const desert20: LevelDef = {
   zones: [
     { x: 14, y: 8, w: 3, h: 3, kind: "shade" },
     { x: 41, y: 11, w: 3, h: 3, kind: "oasis" },
-    { x: 66, y: 19, w: 3, h: 3, kind: "shade" },
+    { x: 66, y: 19, w: 3, h: 3, kind: "oasis" },
     { x: 73, y: 15, w: 3, h: 3, kind: "oasis" },
     { x: 10, y: 21, w: 3, h: 3, kind: "shade" },
     { x: 23, y: 6, w: 3, h: 3, kind: "oasis" },

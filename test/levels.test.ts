@@ -259,6 +259,19 @@ describe("LEVELS", () => {
   });
 });
 
+describe("boss arenas", () => {
+  // The awning stands taller than a boss walks behind it, so it would hide him mid-fight.
+  it("put no awning where a boss fights", () => {
+    for (const l of LEVELS) {
+      for (const { inner, waves } of parseLevel(l).arenas) {
+        if (!waves.some((w) => w.some((e) => e.enemy === "goblinKing" || e.enemy === "frostGiant" || e.enemy === "sandTyrant" || e.enemy === "monsterLord"))) continue;
+        const roofs = l.props.filter((p) => p.model === "awning" && p.tx >= inner.x && p.ty >= inner.y && p.tx < inner.x + inner.w && p.ty < inner.y + inner.h);
+        expect(roofs, l.id).toEqual([]);
+      }
+    }
+  });
+});
+
 describe("the look of every road", () => {
   it("keeps pines, canopy, props and elder trees off the road and the gates readable", () => {
     for (const l of LEVELS) {
