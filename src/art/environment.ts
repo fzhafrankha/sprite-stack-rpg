@@ -52,6 +52,8 @@ export const ENVIRONMENT_IMAGES = {
   mapCastle: { key: "mapCastle", frameW: 480, frameH: 270, w: 480, h: 270 },
   /** Ground marks of the hazard zones, one frame per ZoneKind in ZONE_FRAMES order. */
   zones: { key: "zones", frameW: 16, frameH: 16, w: 64, h: 16 },
+  /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak. */
+  weather: { key: "weather", frameW: 8, frameH: 8, w: 32, h: 8 },
 } as const satisfies Record<string, ImageDef>;
 
 export const BIOME_ART: Record<BiomeId, BiomeArt> = {
