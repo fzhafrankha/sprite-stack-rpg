@@ -42,13 +42,13 @@ export const HEROES: Record<HeroId, HeroDef> = validateHeroes({
 export const SWORDS: Record<SwordId, SwordDef> = {
   iron: { price: 0, damage: [20, 23, 26, 30], upgrade: [40, 80, 130], unlockLevel: 0, model: "sword" },
   thorn: { price: 150, damage: [26, 30, 34, 39], upgrade: [60, 140, 240], unlockLevel: 0, model: "swordThorn" },
-  kingsbane: { price: 700, damage: [34, 39, 45, 52], upgrade: [150, 320, 520], unlockLevel: 8, model: "swordKings" },
+  kingsbane: { price: 900, damage: [34, 39, 45, 52], upgrade: [250, 500, 900], unlockLevel: 8, model: "swordKings" },
 };
 
 /** Tier 0 is no armor; price[i] buys tier i + 1, in order. */
 export const ARMOR: { damageTakenMul: PerTier; price: UpgradeCosts } = {
   damageTakenMul: [1, 0.88, 0.76, 0.64],
-  price: [90, 300, 800],
+  price: [90, 300, 1200],
 };
 
 export const SKILLS: Record<SkillId, SkillDef> = {
@@ -69,8 +69,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
 };
 
 export const PRICES: { heroes: Record<HeroId, number>; skillUpgrade: UpgradeCosts } = {
-  heroes: { knight: 0, warden: 600 },
-  skillUpgrade: [120, 320, 560],
+  heroes: { knight: 0, warden: 900 },
+  skillUpgrade: [150, 400, 900],
 };
 
 export const POTION = { ...validatePotion({ heal: 40, maxCarry: 3, start: 1 }), price: 15 };
