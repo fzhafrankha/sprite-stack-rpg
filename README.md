@@ -7,13 +7,30 @@ slices, so it can turn to face any direction. Built with Phaser, TypeScript and 
 
 A knight's beloved is taken by monsters. He fights through the Cursed Forest to bring her back,
 one level after another. Near the end of each level the monsters carry her off again, and a short
-scene shows it. The Goblin King guards the last forest level. Beyond it stands the castle, where the
-Monster Lord waits for a duel, one on one.
+scene shows it. The Goblin King guards the last forest level. When he falls, the Monster Lord takes
+her up into the Frozen Peaks, where the Frost Giant holds the last pass. Beyond it stands the castle,
+where the Monster Lord waits for a duel, one on one.
+
+## Biomes and their hazards
+
+| Biome         | Levels | Boss         | Weather | Hazards                                              |
+| ------------- | ------ | ------------ | ------- | ---------------------------------------------------- |
+| Cursed Forest | 15     | Goblin King  | Spores  | Cursed pools poison                                  |
+| Frozen Peaks  | 20     | Frost Giant  | Snow    | Cold, ice patches, ice shards that slow              |
+| Castle        | 1      | Monster Lord | Embers  | Brazier fire burns                                   |
+
+- Poison and burn hurt over a few seconds. Slow lowers your speed.
+- In the peaks the cold builds up while you are away from a fire. Once it is full it slows and hurts
+  you, until you stand in the ring of a campfire.
+- On ice you keep sliding.
+- Every hazard is marked on the ground, and each effect on you is listed under your health with a
+  symbol, its name and a bar. Weather is only for looks.
 
 ## How to play
 
-- Pick a level on the map. Each cleared level opens the next one.
-- A level is a winding route through the forest. An arrow at the screen edge points to the next goal.
+- Pick a level on the map. Each cleared level opens the next one. The map has one page per biome;
+  turn the page with its buttons or the left and right arrow keys.
+- A level is a winding route through its biome. An arrow at the screen edge points to the next goal.
   Side trails lead to chests.
 - When you step into an arena its gates close, and monsters arrive in waves. Beat every wave and
   the gates open again.
@@ -116,14 +133,15 @@ Never.
 ```
 Title -> (new game: opening scene) -> Map -> Level -> scene -> Results -> next Level or Map
                                                 \-> You fell -> Retry, Shop or Map
-Level 15 (Goblin King) -> walk to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
+Forest 15 (Goblin King) -> scene: to the peaks -> Results -> Peaks 1 ... Peaks 20 (Frost Giant)
+Peaks 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
 ```
 
 - A scene plays the first time a level is cleared; replays go straight to the results. The ending plays on the first clear of the castle.
 - Scenes can be skipped with the Skip button or Escape, Enter or Space.
 - The shop opens from the map, the results and the death screen.
-- Each part of the game has its own music: title and map, the forest, the boss fights, the castle
-  and the ending.
+- Each part of the game has its own music: title and map, the forest, the peaks, the boss fights,
+  the castle and the ending.
 
 ## How it is put together
 
@@ -142,14 +160,29 @@ Level 15 (Goblin King) -> walk to the castle -> Results -> Castle (Monster Lord)
 | `src/audio/`  | Sound effects and the music sequencer, both synthesised with Web Audio                |
 | `src/save/`   | Versioned save in `localStorage`                                                      |
 | `src/config/` | Balance numbers (checked on load) and presentation tuning                             |
-| `src/data/`   | The 16 level maps and the cutscenes, as data                                          |
-| `public/art/` | Slice images, backdrops and the world map                                             |
+| `src/data/`   | The 36 level maps, the list of biomes and the cutscenes, as data                      |
+| `public/art/` | Slice images, backdrops and the map pages                                             |
 | `test/`       | Unit tests                                                                            |
 
 Levels are text maps, one character per 16 px tile, parsed and checked by the code in `src/game/`.
 A cutscene is a list of actors with timed positions and a list of captions. A song is a list of
 voices, each a string of notes, and the sequencer repeats it. All of it is plain data, so a level,
 a scene or a tune can be changed without touching the rules.
+
+### Adding a biome
+
+The order of the game is the `BIOMES` list in `src/data/levels/index.ts`. Levels, map pages, unlock
+order, weather, hazards and music all follow from it.
+
+1. Write the level files in `src/data/levels/`.
+2. Add the new id to `BiomeId` in `src/types/level.ts`.
+3. Add an entry to `BIOMES` before the castle: name, levels, music track, intro scene, objective,
+   ambient effect, weather, allowed hazard zones and level-check rules. Keeping the castle last
+   means old saves stay valid.
+4. Add its pictures to `public/art/` and register them in `BIOME_ART` and `MAP_PAGES`
+   (`src/art/environment.ts`), one map node per level.
+5. For its own music or intro, add the id to `TrackId` or `CutsceneId` in `src/types/flow.ts`, then
+   the song to `src/audio/tracks.ts` or the scene to `src/data/cutscenes.ts`.
 
 The page also exposes `window.__omGame` (`getState()` and `runSelfTests()`) for automated smoke
 tests.
