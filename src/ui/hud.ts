@@ -51,7 +51,9 @@ const MARKUP = `
     <div class="hp" role="meter" aria-label="Health" aria-valuemin="0"><div class="chunk"></div><div class="fill"></div><span></span></div>
     <span data-stat="coins"></span>
     <span data-stat="potions"></span>
+    <span data-stat="item"></span>
     <span data-stat="skill"></span>
+    <span data-stat="buffs"></span>
     <ul class="status" aria-label="Status effects" aria-live="polite"></ul>
   </div>
   <p class="objective" aria-live="polite"></p>
@@ -96,11 +98,29 @@ export class Hud {
     });
   }
 
-  set(v: { hp: number; chunk: number; maxHp: number; potions: number; coins: number; skillReadyIn: number }): void {
+  set(v: {
+    hp: number;
+    chunk: number;
+    maxHp: number;
+    potions: number;
+    coins: number;
+    skillReadyIn: number;
+    /** The consumable in the item slot, or null without one. */
+    item: { name: string; count: number } | null;
+    /** Time left of the paladin's shield, the strength tonic and the hot drink. */
+    shieldMs: number;
+    tonicMs: number;
+    warmMs: number;
+  }): void {
     const width = `${(v.chunk / v.maxHp) * 100}%`;
     if (width !== this.chunkWidth) this.find(".chunk").style.width = this.chunkWidth = width;
     const seconds = Math.ceil(v.skillReadyIn / 1000);
-    const next = [v.hp, v.maxHp, v.potions, v.coins, seconds].join();
+    const item = v.item ? `${v.item.name} ${v.item.count}` : "";
+    let buffs = "";
+    for (const [name, ms] of [["Shield", v.shieldMs], ["Strength", v.tonicMs], ["Warm", v.warmMs]] as const) {
+      if (ms > 0) buffs += `${buffs && " · "}${name} ${Math.ceil(ms / 1000)}s`;
+    }
+    const next = [v.hp, v.maxHp, v.potions, v.coins, seconds, item, buffs].join();
     if (next === this.shown) return;
     this.shown = next;
     const meter = this.find(".hp");
@@ -111,6 +131,13 @@ export class Hud {
     this.find('[data-stat="coins"]').textContent = `Coins ${v.coins}`;
     this.find('[data-stat="potions"]').textContent = `Potions ${v.potions}`;
     this.find('[data-stat="skill"]').textContent = seconds > 0 ? `Skill ${seconds}s` : "Skill ready";
+    this.find('[data-stat="item"]').textContent = item;
+    this.find('[data-stat="buffs"]').textContent = buffs;
+    const use = this.root.ownerDocument.querySelector<HTMLElement>('#controls [data-action="item"]');
+    if (use) {
+      use.hidden = !v.item;
+      use.textContent = item;
+    }
     const potion = this.root.ownerDocument.querySelector('#controls [data-action="potion"]');
     if (potion) potion.textContent = `Potion ${v.potions}`;
   }

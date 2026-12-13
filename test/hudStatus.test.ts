@@ -73,3 +73,25 @@ describe("HUD status chips", () => {
     expect(list.children).toEqual([]);
   });
 });
+
+describe("HUD item and buffs", () => {
+  const root = new Node();
+  const button = new Node() as Node & { hidden?: boolean };
+  Object.assign(root.ownerDocument, { querySelector: (s: string): Node | null => (s.includes('"item"') ? button : null) });
+  const hud = new Hud(root as unknown as HTMLElement, new InputState());
+  const base = { hp: 100, chunk: 100, maxHp: 100, potions: 1, coins: 0, skillReadyIn: 0, shieldMs: 0, tonicMs: 0, warmMs: 0 };
+
+  it("names the slot item with its count on the readout and the touch button, and hides both without one", () => {
+    hud.set({ ...base, item: { name: "Bomb", count: 2 } });
+    expect(root.querySelector('[data-stat="item"]').textContent).toBe("Bomb 2");
+    expect([button.textContent, button.hidden]).toEqual(["Bomb 2", false]);
+    hud.set({ ...base, item: null });
+    expect(root.querySelector('[data-stat="item"]').textContent).toBe("");
+    expect(button.hidden).toBe(true);
+  });
+
+  it("says in words what is still working", () => {
+    hud.set({ ...base, item: null, shieldMs: 900, tonicMs: 8200 });
+    expect(root.querySelector('[data-stat="buffs"]').textContent).toBe("Shield 1s · Strength 9s");
+  });
+});

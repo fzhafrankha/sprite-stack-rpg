@@ -61,6 +61,13 @@ export const FEEL = {
   bossDeathShake: { ms: 700, intensity: 0.02 },
   /** A boss between phases is drawn this faint, steadily: it cannot be hurt. */
   invulnerableAlpha: 0.6,
+  /** An enemy's tint while it burns, is poisoned or is slowed. */
+  ailmentTint: { burn: 0xff9a5a, poison: 0x9be870, slow: 0x8ad8ff },
+  /** The fire ring is this many flames on the skill's radius. */
+  fireRingFlames: 6,
+  /** Rings round the hero: one round the body while the shield blocks, one at the feet while the tonic lasts. */
+  shieldRing: { radius: 12, lift: 8, color: 0xffcd75 },
+  tonicRing: { w: 18, h: 9, color: 0xef7d57 },
   /** Damage numbers: lifetime, distance risen and starting height above the feet. */
   numberMs: 600,
   numberRisePx: 10,

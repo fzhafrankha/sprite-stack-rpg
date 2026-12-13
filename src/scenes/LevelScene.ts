@@ -10,6 +10,7 @@ import { parseLevel } from "../game/levelMap";
 import { resolveHero } from "../game/loadout";
 import { isPaused, nextMenu, pauseReasons, screenFor, watchPause } from "../game/pause";
 import { LevelRun, type RunEvent } from "../game/run";
+import { NAMES } from "../game/shop";
 import { clampDelta } from "../game/time";
 import { createWeather, type Weather } from "../fx/weather";
 import { LevelCamera } from "../render/camera";
@@ -72,7 +73,8 @@ export class LevelScene extends Phaser.Scene {
     };
     const biome = biomeOf(def.biome);
     const env = { ambient: biome.ambient, zones: def.zones ?? [] };
-    const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions, undefined, env));
+    const slot = save.item && { id: save.item, count: save.items[save.item] ?? 0 };
+    const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions, undefined, env, slot));
     const chestCoins = chestCoinsAt(this.index);
     this.run = new LevelRun(this.map, battle, save.progress.chests[def.id] ?? [], chestCoins);
     this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
@@ -119,7 +121,10 @@ export class LevelScene extends Phaser.Scene {
     const { hero } = battle;
     const { maxHp } = this.stats;
     const [chunk, skillReadyIn, coins] = [battle.chunk(hero), battle.skillReadyIn(), this.app.save.coins];
-    this.app.hud.set({ hp: hero.hp, chunk, maxHp, potions: hero.potions, coins, skillReadyIn });
+    const item = battle.item && { name: NAMES.item[battle.item], count: hero.items };
+    const { shieldLeftMs: shieldMs, tonicLeftMs: tonicMs } = battle;
+    const warmMs = battle.status.warmLeftMs;
+    this.app.hud.set({ hp: hero.hp, chunk, maxHp, potions: hero.potions, coins, skillReadyIn, item, shieldMs, tonicMs, warmMs });
     this.app.hud.status(battle.statusViews());
     if (!this.left && battle.phase !== "playing" && battle.sinceEnd() >= END_DELAY_MS) this.end();
   }
@@ -177,6 +182,7 @@ export class LevelScene extends Phaser.Scene {
       // consume() first, so a tap shorter than a frame still counts and does not linger.
       attack: controls.consume("attack") || controls.isHeld("attack"),
       ...{ skill: controls.consume("skill"), dash: controls.consume("dash"), potion: controls.consume("potion") },
+      item: controls.consume("item"),
     });
     for (const event of events) this.apply(event);
     this.bodies.write();
@@ -213,6 +219,10 @@ export class LevelScene extends Phaser.Scene {
         }
         return;
       }
+      case "item":
+        // A used item is gone at once, even if the tab closes before the level ends.
+        this.saveProgress();
+        break;
       case "goal":
       case "wave":
         if (event.type === "goal") sfx.play("goal");
@@ -240,9 +250,11 @@ export class LevelScene extends Phaser.Scene {
     this.app.go(screen);
   }
 
-  /** Coins are added where they are earned; potions are whatever the hero has left. */
+  /** Coins are added where they are earned; potions and items are whatever the hero has left. */
   private saveProgress(): void {
-    this.app.save.potions = this.battle?.hero.potions ?? this.app.save.potions;
+    const { save } = this.app;
+    save.potions = this.battle?.hero.potions ?? save.potions;
+    if (this.battle?.item) save.items[this.battle.item] = this.battle.hero.items;
     this.app.persist();
   }
 

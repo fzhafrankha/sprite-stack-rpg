@@ -31,6 +31,8 @@ const BLOCKED_NUMBER = "#a0a0a0";
 const TAKEN_NUMBER = "#ff5a4f";
 /** Damage over time: the HUD chip names which status it is. */
 const TICK_NUMBER = "#d9a0ff";
+/** An enemy losing health to burn or poison. */
+const AILMENT_NUMBER = "#ff9a5a";
 const FLASH_COLOR = 0xcfe8ff;
 /** The engraved cross faces the camera, which looks along -y. */
 const GRAVE_STEP = angleToStep(Math.PI / 2);
@@ -99,6 +101,16 @@ export class UnitRenderer {
           sfx.play("frost");
           break;
         }
+        if (event.type === "skill" && event.skill === "fireRing") {
+          this.fireRing();
+          sfx.play("slam");
+          break;
+        }
+        if (event.type === "skill" && event.skill === "holyShield") {
+          this.fx.play("chest", hero.x, hero.y);
+          sfx.play("chest");
+          break;
+        }
         this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
         this.swingStarted = true;
         this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim);
@@ -114,6 +126,21 @@ export class UnitRenderer {
         this.fx.play("hit", event.enemy.x, event.enemy.y);
         this.numbers.show(event.amount, event.enemy.x, event.enemy.y, DEALT_NUMBER);
         sfx.play("hit");
+        break;
+      case "ailment":
+        this.numbers.show(event.amount, event.enemy.x, event.enemy.y, AILMENT_NUMBER);
+        break;
+      case "item":
+        if (event.item === "bomb") {
+          this.fx.play("slam", hero.x, hero.y);
+          this.boom();
+          break;
+        }
+        this.fx.play("chest", hero.x, hero.y);
+        sfx.play("buy");
+        break;
+      case "deny":
+        sfx.play("deny");
         break;
       case "kill": {
         const { enemy } = event;
@@ -221,6 +248,15 @@ export class UnitRenderer {
 
     const { flash } = this.app.save.settings;
     this.bars.clear();
+    // Steady rings, never blinking.
+    if (shown && battle.shieldLeftMs > 0) {
+      const { radius, lift: above, color } = FEEL.shieldRing;
+      this.bars.lineStyle(2, color, 0.9).strokeCircle(x, y - above - lift, radius);
+    }
+    if (shown && battle.tonicLeftMs > 0) {
+      const { w, h, color } = FEEL.tonicRing;
+      this.bars.lineStyle(1, color, 0.9).strokeEllipse(x, y, w, h);
+    }
     for (const enemy of battle.enemies) {
       const image = this.enemies.get(enemy.id);
       if (!image) continue;
@@ -234,7 +270,8 @@ export class UnitRenderer {
       const warn = winding && warnLit(flash, enemy.brain.timerMs);
       image.setAlpha(enemy.invulnerable ? FEEL.invulnerableAlpha : 1);
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.
-      this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null);
+      const ailment = battle.ailmentOf(enemy);
+      this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null, ailment ? FEEL.ailmentTint[ailment] : null);
     }
     this.drawShots();
     this.drawWarnings();
@@ -311,6 +348,14 @@ export class UnitRenderer {
     this.app.hud.boss(boss ? { name, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
   }
 
+  private fireRing(): void {
+    const { hero, stats } = this.battle;
+    for (let i = 0; i < FEEL.fireRingFlames; i++) {
+      const angle = (i / FEEL.fireRingFlames) * Math.PI * 2;
+      this.fx.play("flame", hero.x + Math.cos(angle) * stats.skillRadius, hero.y + Math.sin(angle) * stats.skillRadius);
+    }
+  }
+
   /** A boss falls bigger than a goblin: the whole screen shakes and its spirit goes up. */
   private bossFalls(enemy: Enemy): void {
     const { sfx, save } = this.app;
@@ -351,10 +396,11 @@ export class UnitRenderer {
     return this.app.save.settings.flash && this.battle.sinceHit(unit) < FEEL.hitFlashMs;
   }
 
-  /** Solid white while flashing, otherwise solid `fill`, otherwise the model's own colours. */
-  private paint(image: Phaser.GameObjects.Image, white: boolean, fill: number | null = null): void {
+  /** Solid white while flashing, otherwise solid `fill`, otherwise the model's own colours, shaded by `shade`. */
+  private paint(image: Phaser.GameObjects.Image, white: boolean, fill: number | null = null, shade: number | null = null): void {
     const color = white ? 0xffffff : fill;
-    if (color === null) image.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    if (color === null && shade !== null) image.setTint(shade).setTintMode(Phaser.TintModes.MULTIPLY);
+    else if (color === null) image.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     else image.setTint(color).setTintMode(Phaser.TintModes.FILL);
   }
 

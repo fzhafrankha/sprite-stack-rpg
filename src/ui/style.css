@@ -84,6 +84,13 @@ body {
   height: calc(40px + 40px * var(--text-scale, 1));
 }
 
+/* A third row above the skill; without a slot item the pad is the two rows it was. */
+#controls .pad [data-action="item"] {
+  grid-column: 2;
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.1;
+}
+
 /* Stays visible when the other controls hide, so the menu is always reachable. */
 #controls [data-action="pause"] {
   top: calc(8px + env(safe-area-inset-top, 0px));
