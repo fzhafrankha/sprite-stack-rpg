@@ -159,9 +159,10 @@ body {
   text-align: center;
 }
 
+/* In a row: stacked, a second chip under the item and buff lines runs into the stick on a short screen. */
 #hud .status {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 2px;
   margin: 0;
   padding: 0;
