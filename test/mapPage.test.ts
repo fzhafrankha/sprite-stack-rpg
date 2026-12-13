@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { LEVELS } from "../src/data/levels";
+import { biomeOf, LEVELS } from "../src/data/levels";
 import { DEFAULT_SAVE } from "../src/save/save";
 import type { SaveData } from "../src/types/shared";
-import { levelName, mapPage } from "../src/ui/mapScreen";
+import { levelName, mapPage, pageOpen } from "../src/ui/mapScreen";
 
 const at = (unlocked: number): SaveData => ({ ...DEFAULT_SAVE, progress: { ...DEFAULT_SAVE.progress, unlocked } });
 
@@ -18,5 +18,17 @@ describe("level map pages", () => {
     expect(mapPage({ kind: "map" }, at(16)).id).toBe("frozenPeaks");
     expect(mapPage({ kind: "map" }, at(LEVELS.length)).id).toBe("castle");
     expect(mapPage({ kind: "map", biome: "cursedForest" }, at(LEVELS.length)).id).toBe("cursedForest");
+  });
+
+  it("opens a page once its first level is open", () => {
+    expect(pageOpen(biomeOf("cursedForest"), 1)).toBe(true);
+    expect(pageOpen(biomeOf("frozenPeaks"), 15)).toBe(false);
+    expect(pageOpen(biomeOf("frozenPeaks"), 16)).toBe(true);
+    expect(pageOpen(biomeOf("castle"), LEVELS.length - 1)).toBe(false);
+    expect(pageOpen(biomeOf("castle"), LEVELS.length)).toBe(true);
+  });
+
+  it("never shows a page that is still locked", () => {
+    expect(mapPage({ kind: "map", biome: "castle" }, at(16)).id).toBe("frozenPeaks");
   });
 });

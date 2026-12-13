@@ -4,7 +4,7 @@ import { next } from "../flow/flow";
 import { parseLevel } from "../game/levelMap";
 import type { App } from "../types/app";
 import type { FlowEvent, Screen } from "../types/flow";
-import type { BiomeDef, BiomeId } from "../types/level";
+import type { BiomeDef } from "../types/level";
 import type { SaveData } from "../types/shared";
 import { button, el } from "./dom";
 
@@ -14,9 +14,14 @@ export function levelName(level: number): string {
   return biome.levels.length === 1 ? biome.name : `${biome.name} ${level - firstLevelOf(biome) + 1}`;
 }
 
-/** The page a map screen shows: the one asked for, else the biome of the newest open level. */
+/** A page opens once its first level is open. */
+export const pageOpen = (biome: BiomeDef, unlocked: number): boolean => firstLevelOf(biome) < unlocked;
+
+/** The page a map screen shows: the one asked for if it is open, else the biome of the newest open level. */
 export function mapPage(screen: Extract<Screen, { kind: "map" }>, save: SaveData): BiomeDef {
-  return screen.biome ? biomeOf(screen.biome) : biomeAt(Math.max(0, save.progress.unlocked - 1));
+  const { unlocked } = save.progress;
+  const asked = screen.biome && biomeOf(screen.biome);
+  return asked && pageOpen(asked, unlocked) ? asked : biomeAt(Math.max(0, unlocked - 1));
 }
 
 /** "Locked", the chests found on a cleared level ("2/3"), or nothing. */
@@ -30,8 +35,7 @@ function tagOf(app: App, level: number): string {
 
 /**
  * One page of the level map: a button on every node of the biome's picture, the other pages, and Shop,
- * Settings and Back. The picture itself is MenuScene's. Returns what removes it.
- * shortcut: a bare skeleton (plain page buttons, no transition); the flow stream finishes the paging.
+ * Settings and Back. Left and right arrow keys turn the page. The picture itself is MenuScene's. Returns what removes it.
  */
 export function renderMap(root: HTMLElement, app: App, screen: Extract<Screen, { kind: "map" }>): () => void {
   const go = (event: FlowEvent): void => app.go(next(screen, event, app.save));
@@ -58,12 +62,28 @@ export function renderMap(root: HTMLElement, app: App, screen: Extract<Screen, {
   });
   const bar = el(panel, "div", "map-bar");
   const index = BIOMES.indexOf(biome);
-  const page = (to: BiomeId): void => app.go({ kind: "map", biome: to });
-  const prev = BIOMES[index - 1];
-  const after = BIOMES[index + 1];
-  if (prev) button(bar, app, `< ${prev.name}`, () => page(prev.id));
-  // A page opens once its first level is open.
-  if (after && firstLevelOf(after) < unlocked) button(bar, app, `${after.name} >`, () => page(after.id));
+  /** A button to the neighbouring page, on an arrow key too; a locked page says so and stays shut. */
+  const turn = (to: BiomeDef | undefined, key: "ArrowLeft" | "ArrowRight"): HTMLButtonElement | null => {
+    if (!to) return null;
+    const open = pageOpen(to, unlocked);
+    const name = open ? to.name : `${to.name} (locked)`;
+    const label = key === "ArrowLeft" ? `\u2190 ${name}` : `${name} \u2192`;
+    const b = button(bar, app, label, () => app.go({ kind: "map", biome: to.id }), "page");
+    b.disabled = !open;
+    b.setAttribute("aria-keyshortcuts", key);
+    return b;
+  };
+  const turns: Record<string, HTMLButtonElement | null> = {
+    ArrowLeft: turn(BIOMES[index - 1], "ArrowLeft"),
+    ArrowRight: turn(BIOMES[index + 1], "ArrowRight"),
+  };
+  panel.addEventListener("keydown", (e) => {
+    const target = turns[e.key];
+    if (!target) return;
+    e.preventDefault();
+    // click() does nothing on a disabled button.
+    if (!e.repeat) target.click();
+  });
   button(bar, app, "Shop", () => go({ type: "shop" }));
   button(bar, app, "Settings", () => go({ type: "settings" }));
   button(bar, app, "Back", () => go({ type: "back" }));
