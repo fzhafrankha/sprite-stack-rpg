@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTER_IMAGES, CHARACTER_MODELS } from "../src/art/characters";
+import { CHARACTER_IMAGES, CHARACTER_MODELS, ICON } from "../src/art/characters";
 import { readFileSync } from "node:fs";
 import { pngSize } from "./helpers/png";
 
@@ -68,7 +68,7 @@ describe("character art", () => {
   }
 
   // A new creature must not ship as a byte copy of the model it was stubbed from.
-  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball]) {
+  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball, CHARACTER_MODELS.flameDancer, CHARACTER_MODELS.paladin, CHARACTER_MODELS.swordEmber, CHARACTER_MODELS.swordFrost, CHARACTER_MODELS.swordVenom]) {
     it(`${m.key} has its own art`, async () => {
       const own = JSON.stringify(await indexRows(`public/art/${m.key}.png`));
       for (const other of Object.values(CHARACTER_MODELS)) {
@@ -86,7 +86,12 @@ describe("character art", () => {
     });
   }
 
-  it("icons hold the 13 frames the shop and HUD expect", () => {
-    expect((CHARACTER_IMAGES.icons.w / CHARACTER_IMAGES.icons.frameW) * (CHARACTER_IMAGES.icons.h / CHARACTER_IMAGES.icons.frameH)).toBe(13);
+  it("gives every icon id its own drawn frame of the icons sheet", async () => {
+    const { w, frameW } = CHARACTER_IMAGES.icons;
+    const frames = Object.values(ICON).flatMap((v): number[] => (typeof v === "number" ? [v] : Object.values(v)));
+    expect([...frames].sort((a, b) => a - b)).toEqual(Array.from({ length: w / frameW }, (_, i) => i));
+    const rows = await indexRows("public/art/icons.png");
+    const pictures = frames.map((f) => JSON.stringify(rows.map((row) => row.slice(f * frameW, (f + 1) * frameW))));
+    expect(new Set(pictures).size).toBe(frames.length);
   });
 });

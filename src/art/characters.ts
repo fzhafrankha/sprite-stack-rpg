@@ -37,27 +37,24 @@ export const CHARACTER_MODELS = {
   gravestone: { key: "gravestone", frameW: 16, frameH: 16, slices: 18 },
 } as const satisfies Record<string, StackModel>;
 
-/** Icon frames: coin, potion, 3 swords, 3 armors, 2 portraits, 2 skills, lock. */
+/** Icon frames: the first 13 predate the shop expansion (lock is 12); the gear and heroes added by it follow. */
 export const CHARACTER_IMAGES = {
-  icons: { key: "icons", frameW: 16, frameH: 16, w: 208, h: 16 },
+  icons: { key: "icons", frameW: 16, frameH: 16, w: 512, h: 16 },
 } as const satisfies Record<string, ImageDef>;
-
-/** The lock frame; also stands in for an icon not drawn yet. */
-const LOCK = 12;
 
 /** Frame of the icons image for each thing the shop and HUD show. */
 export const ICON = {
   coin: 0,
   potion: 1,
-  lock: LOCK,
-  sword: { iron: 2, thorn: 3, kingsbane: 4, ember: LOCK, frost: LOCK, venom: LOCK },
+  lock: 12,
+  sword: { iron: 2, thorn: 3, kingsbane: 4, ember: 13, frost: 14, venom: 15 },
   /** Tiers 1..3 of the tiered armor. */
   armorTier: [5, 6, 7],
-  armor: { coldArmor: LOCK, poisonArmor: LOCK, fireArmor: LOCK },
-  item: { antidote: LOCK, hotDrink: LOCK, bomb: LOCK, tonic: LOCK },
-  accessory: { swiftBoots: LOCK, coinRing: LOCK, iceCleats: LOCK, warmCharm: LOCK, lifeAmulet: LOCK },
-  hero: { knight: 8, warden: 9, flameDancer: LOCK, paladin: LOCK },
-  skill: { spinSlash: 10, frostNova: 11, fireRing: LOCK, holyShield: LOCK },
+  armor: { coldArmor: 16, poisonArmor: 17, fireArmor: 18 },
+  item: { antidote: 19, hotDrink: 20, bomb: 21, tonic: 22 },
+  accessory: { swiftBoots: 23, coinRing: 24, iceCleats: 25, warmCharm: 26, lifeAmulet: 27 },
+  hero: { knight: 8, warden: 9, flameDancer: 28, paladin: 29 },
+  skill: { spinSlash: 10, frostNova: 11, fireRing: 30, holyShield: 31 },
 } as const satisfies {
   coin: number;
   potion: number;
