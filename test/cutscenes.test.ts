@@ -7,7 +7,7 @@ const ids = Object.keys(CUTSCENES) as CutsceneId[];
 
 describe("scene data", () => {
   it("keeps the story scenes between 4 and 6 seconds and the ending within 12", () => {
-    for (const id of ["kidnap1", "kidnap2", "kidnap3", "toPeaks", "toCastle"] as const) {
+    for (const id of ids.filter((i) => i !== "ending")) {
       expect(CUTSCENES[id].durationMs).toBeGreaterThanOrEqual(4000);
       expect(CUTSCENES[id].durationMs).toBeLessThanOrEqual(6000);
     }

@@ -19,6 +19,8 @@ export interface BiomeDef {
   track: TrackId;
   /** The scene after the last level of the biome before; null for the first biome (kidnap1 opens the game). */
   intro: CutsceneId | null;
+  /** The scenes after its other levels, in turn; empty goes straight to the results. */
+  kidnaps: readonly CutsceneId[];
   /** The HUD line once every arena is cleared. */
   objective: string;
   /** A status the biome itself puts on the hero (the peaks' cold); null for none. */

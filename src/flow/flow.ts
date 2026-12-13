@@ -1,10 +1,9 @@
-import { BIOMES, biomeAt, LEVELS } from "../data/levels";
+import { BIOMES, biomeAt, firstLevelOf, LEVELS } from "../data/levels";
 import type { CutsceneId, FlowEvent, Screen, TrackId } from "../types/flow";
 import type { SaveData } from "../types/shared";
 
 /** Index of the castle, the last level. */
 export const LAST_LEVEL = LEVELS.length - 1;
-const KIDNAPS: readonly CutsceneId[] = ["kidnap1", "kidnap2", "kidnap3"];
 
 /** True until the first level has been cleared: the story starts with its opening scene. */
 export function isNewGame(save: SaveData): boolean {
@@ -14,12 +13,13 @@ export function isNewGame(save: SaveData): boolean {
 
 /**
  * The scene shown after winning level `n` (0-based), before its results: the next biome's intro after a biome's last
- * level, otherwise a kidnap scene. Level 1 shows kidnap2: kidnap1 opens the game.
+ * level, otherwise one of its own biome's kidnap scenes, if it has any. Level 1 shows the second: kidnap1 opens the game.
  */
-export function kidnapAfter(n: number): CutsceneId {
+export function kidnapAfter(n: number): CutsceneId | undefined {
+  const biome = biomeAt(n);
   const ahead = n + 1 < LEVELS.length ? biomeAt(n + 1) : null;
-  if (ahead && ahead !== biomeAt(n) && ahead.intro) return ahead.intro;
-  return KIDNAPS[(n + 1) % KIDNAPS.length]!;
+  if (ahead && ahead !== biome && ahead.intro) return ahead.intro;
+  return biome.kidnaps[(n - firstLevelOf(biome) + 1) % biome.kidnaps.length];
 }
 
 /** The screen after `e` happens on `s`. Pure; a level that is still locked is never entered. */
@@ -36,7 +36,8 @@ export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
       // The story plays once, on the first clear; replays go straight to the results.
       if (!e.result.firstClear) return results;
       if (s.level === LAST_LEVEL) return { kind: "cutscene", id: "ending", then: { kind: "ending" } };
-      return { kind: "cutscene", id: kidnapAfter(s.level), then: results };
+      const id = kidnapAfter(s.level);
+      return id ? { kind: "cutscene", id, then: results } : results;
     }
     case "died":
       return s.kind === "level" ? { kind: "dead", level: s.level, result: e.result } : s;

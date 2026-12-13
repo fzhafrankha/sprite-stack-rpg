@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { CUTSCENES } from "../src/data/cutscenes";
+import { biomeAt } from "../src/data/levels";
 import { isNewGame, kidnapAfter, LAST_LEVEL, next, trackFor } from "../src/flow/flow";
 import { KeyGuard } from "../src/flow/keyGuard";
 import type { LevelResult, Screen } from "../src/types/flow";
@@ -46,7 +48,7 @@ describe("next: winning", () => {
   const won = (n: number, r: LevelResult = result): Screen => next({ kind: "level", level: n }, { type: "won", result: r }, done);
 
   it("plays kidnap2 after level 1, then rotates 3, 1, 2, ...", () => {
-    expect([0, 1, 2, 3, 4, 5, 12, 13].map(kidnapAfter)).toEqual([
+    expect([0, 1, 2, 3, 4, 5, 12, 13].map((n) => kidnapAfter(n))).toEqual([
       "kidnap2", "kidnap3", "kidnap1", "kidnap2", "kidnap3", "kidnap1", "kidnap2", "kidnap3",
     ]);
   });
@@ -65,7 +67,12 @@ describe("next: winning", () => {
     expect(won(14)).toEqual({ kind: "cutscene", id: "toPeaks", then: { kind: "results", level: 14, result } });
     expect(won(GIANT)).toEqual({ kind: "cutscene", id: "toCastle", then: { kind: "results", level: GIANT, result } });
     expect(won(15)).toEqual({ kind: "cutscene", id: kidnapAfter(15), then: { kind: "results", level: 15, result } });
-    expect(["kidnap1", "kidnap2", "kidnap3"]).toContain(kidnapAfter(15));
+  });
+
+  it("shows a scene set in the biome of the level just won", () => {
+    for (let n = 0; n < LAST_LEVEL; n++) expect(CUTSCENES[kidnapAfter(n)!].biome, `level ${n}`).toBe(biomeAt(n).id);
+    expect(biomeAt(15).kidnaps).toContain(kidnapAfter(15));
+    expect(kidnapAfter(LAST_LEVEL)).toBeUndefined();
   });
 
   it("the castle ends the story, then the ending screen", () => {

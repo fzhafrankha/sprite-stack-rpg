@@ -1,6 +1,15 @@
 import type { BiomeId } from "./level";
 
-export type CutsceneId = "kidnap1" | "kidnap2" | "kidnap3" | "toPeaks" | "toCastle" | "ending";
+export type CutsceneId =
+  | "kidnap1"
+  | "kidnap2"
+  | "kidnap3"
+  | "peaksKidnap1"
+  | "peaksKidnap2"
+  | "peaksKidnap3"
+  | "toPeaks"
+  | "toCastle"
+  | "ending";
 export type TrackId = "title" | "forest" | "peaks" | "boss" | "castle" | "ending";
 
 export interface LevelResult {

@@ -136,6 +136,67 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { t: 4200, text: "The knight must find another way." },
     ],
   },
+  peaksKidnap1: {
+    id: "peaksKidnap1",
+    biome: "frozenPeaks",
+    durationMs: 5000,
+    pan: 40,
+    actors: [
+      ...[350, 395, 440].map((x, i) => prop(i % 2 ? "treeBare" : "treeSnow", x, 186)),
+      { model: "frostImp", keys: keys([0, 190, 196, E], [3400, 400, 196, E], [3800, 420, 196, E, 0, 0]) },
+      { model: "frostImp", keys: keys([0, 190, 208, E], [3400, 400, 208, E], [3800, 420, 208, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 214, 202, W], [3400, 424, 202, W], [3800, 444, 202, W, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "Two frost imps drag her across the ice." },
+      { t: 2000, text: "She digs in her heels and reaches back." },
+      { t: 3600, text: "The knight follows their tracks." },
+    ],
+  },
+  peaksKidnap2: {
+    id: "peaksKidnap2",
+    biome: "frozenPeaks",
+    durationMs: 5200,
+    pan: 50,
+    actors: [
+      prop("cairn", 60, 188),
+      prop("iceBoulder", 420, 186),
+      { model: "yeti", keys: keys([0, 150, 202, E], [4000, 440, 202, E], [4600, 470, 202, E, 0, 0]) },
+      { model: "cage", keys: keys([0, 112, 202, E], [4000, 402, 202, E], [4600, 432, 202, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 112, 201, E], [4000, 402, 201, E], [4600, 432, 201, E, 0, 0]) },
+      { model: "snowWolf", keys: keys([0, 190, 210, E], [4000, 480, 210, E], [4600, 510, 210, E, 0, 0]) },
+      { model: "knight", keys: keys([2800, -20, 206, E], [5000, 200, 206, E]) },
+    ],
+    captions: [
+      { t: 0, text: "A yeti hauls her cage up the pass." },
+      { t: 2200, text: "A wolf guards the way behind them." },
+      { t: 3800, text: "The knight climbs after her." },
+    ],
+  },
+  peaksKidnap3: {
+    id: "peaksKidnap3",
+    biome: "frozenPeaks",
+    durationMs: 5600,
+    pan: 20,
+    gorge: {
+      x: 240,
+      w: 80,
+      planks: [248, 264, 280, 296, 312].map((x, i) => ({
+        keys: keys([0, x, 200, E], [2900 + i * 250, x, 200, E], [3500 + i * 250, x, 200, E, -40, 0]),
+      })),
+    },
+    actors: [
+      { model: "iceShaman", keys: keys([0, 110, 196, E], [2800, 430, 196, E], [3300, 450, 196, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 90, 198, E], [2800, 410, 198, E], [3300, 430, 198, E, 0, 0]) },
+      { model: "knight", keys: keys([3400, -20, 200, E], [4600, 120, 200, E]) },
+    ],
+    captions: [
+      { t: 0, text: "An ice shaman marches her over a frozen bridge." },
+      { t: 2600, text: "Behind them, the ice breaks into the chasm." },
+      { t: 4200, text: "The knight must find another way." },
+    ],
+  },
   toPeaks: {
     id: "toPeaks",
     biome: "cursedForest",

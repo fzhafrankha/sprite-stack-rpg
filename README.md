@@ -177,11 +177,11 @@ order, weather, hazards and music all follow from it.
 1. Write the level files in `src/data/levels/`.
 2. Add the new id to `BiomeId` in `src/types/level.ts`.
 3. Add an entry to `BIOMES` before the castle: name, levels, music track, intro scene, objective,
-   ambient effect, weather, allowed hazard zones and level-check rules. Keeping the castle last
+   ambient effect, weather, allowed hazard zones, kidnap scenes and level-check rules. Keeping the castle last
    means old saves stay valid.
 4. Add its pictures to `public/art/` and register them in `BIOME_ART` and `MAP_PAGES`
    (`src/art/environment.ts`), one map node per level.
-5. For its own music or intro, add the id to `TrackId` or `CutsceneId` in `src/types/flow.ts`, then
+5. For its own music or scenes, add the id to `TrackId` or `CutsceneId` in `src/types/flow.ts`, then
    the song to `src/audio/tracks.ts` or the scene to `src/data/cutscenes.ts`.
 
 The page also exposes `window.__omGame` (`getState()` and `runSelfTests()`) for automated smoke

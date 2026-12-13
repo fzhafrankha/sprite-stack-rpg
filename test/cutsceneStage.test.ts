@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BIOMES } from "../src/data/levels";
 import { actorAt, CUTSCENE, CUTSCENES, depthOf, type CutActor } from "../src/data/cutscenes";
 
 const SCENERY = ["treeOak", "treePine", "totem", "wall", "pillar", "torch", "treeSnow", "treeBare", "cairn", "iceBoulder", "campfire", "brazier"];
@@ -36,8 +37,7 @@ describe("cutscene staging", () => {
   });
 });
 
-describe("kidnap3 gorge", () => {
-  const def = CUTSCENES.kidnap3;
+describe.each(Object.values(CUTSCENES).filter((d) => d.gorge))("$id gorge", (def) => {
   const { gorge } = def;
 
   it("is spanned by planks from lip to lip", () => {
@@ -75,5 +75,24 @@ describe("biome intros", () => {
   it("stages the road to the castle as its own scene, with her caged", () => {
     expect(cast("toCastle")).toContain("cage");
     expect(cast("toPeaks")).not.toContain("cage");
+  });
+});
+
+describe("kidnap scenes", () => {
+  const MINIONS = { cursedForest: ["runner", "brute", "slinger"], frozenPeaks: ["frostImp", "iceShaman", "yeti", "snowWolf"] };
+
+  it("are carried out by the minions of their own biome, a different set for each", () => {
+    for (const biome of BIOMES) {
+      for (const id of biome.kidnaps) {
+        const def = CUTSCENES[id];
+        const cast = def.actors.map((a) => a.model as string);
+        const own: string[] = MINIONS[biome.id as keyof typeof MINIONS];
+        expect(def.biome, id).toBe(biome.id);
+        expect(cast.filter((m) => Object.values(MINIONS).flat().includes(m) && !own.includes(m)), id).toEqual([]);
+        expect(cast.some((m) => own.includes(m)), id).toBe(true);
+        expect(cast, id).toEqual(expect.arrayContaining(["knight", "beloved"]));
+      }
+    }
+    expect(BIOMES.filter((b) => b.kidnaps.length > 0).map((b) => b.id)).toEqual(["cursedForest", "frozenPeaks"]);
   });
 });
