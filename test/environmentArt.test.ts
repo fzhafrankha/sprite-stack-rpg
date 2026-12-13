@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pngSize } from "./helpers/png";
-import { BIOME_ART, ENVIRONMENT_IMAGES, ENVIRONMENT_MODELS, MAP_NODES } from "../src/art/environment";
+import { BIOME_ART, ENVIRONMENT_IMAGES, ENVIRONMENT_MODELS, MAP_PAGES } from "../src/art/environment";
+import { BIOMES } from "../src/data/levels";
 
 declare module "node:fs" {
   export function existsSync(path: string): boolean;
@@ -146,10 +147,11 @@ describe("environment art files", () => {
 });
 
 describe("map nodes", () => {
-  it("has 16 nodes inside the map with a 24 px margin", () => {
-    expect(MAP_NODES).toHaveLength(16);
-    const { w, h } = ENVIRONMENT_IMAGES.mapForest;
-    for (const n of MAP_NODES) {
+  it.each(BIOMES.map((b) => [b.id, b] as const))("%s has a registered page with a node per level, inside it with a 24 px margin", (id, b) => {
+    const page = MAP_PAGES[id];
+    expect(page.nodes).toHaveLength(b.levels.length);
+    const { w, h } = ENVIRONMENT_IMAGES[page.image as keyof typeof ENVIRONMENT_IMAGES];
+    for (const n of page.nodes) {
       expect(n.x).toBeGreaterThanOrEqual(24);
       expect(n.x).toBeLessThanOrEqual(w - 24);
       expect(n.y).toBeGreaterThanOrEqual(24);
@@ -157,10 +159,10 @@ describe("map nodes", () => {
     }
   });
 
-  it("keeps every pair of nodes at least 40 px apart", () => {
-    for (let i = 0; i < MAP_NODES.length; i++) {
-      for (let j = i + 1; j < MAP_NODES.length; j++) {
-        const d = Math.hypot(MAP_NODES[i]!.x - MAP_NODES[j]!.x, MAP_NODES[i]!.y - MAP_NODES[j]!.y);
+  it.each(BIOMES.map((b) => [b.id, MAP_PAGES[b.id].nodes] as const))("%s keeps every pair of nodes at least 40 px apart", (_id, nodes) => {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const d = Math.hypot(nodes[i]!.x - nodes[j]!.x, nodes[i]!.y - nodes[j]!.y);
         expect(d, `nodes ${i} and ${j}`).toBeGreaterThanOrEqual(40);
       }
     }

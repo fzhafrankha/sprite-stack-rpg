@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { BIOME_ART } from "../art/environment";
+import { BIOME_ART, MAP_PAGES } from "../art/environment";
+import { mapPage } from "../ui/mapScreen";
 import { DEPTH } from "../render/depth";
 import type { App } from "../types/app";
 import type { Screen } from "../types/flow";
@@ -39,7 +40,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     this.layers = addBackdrop(this, this.screen.kind === "ending" ? "castle" : "cursedForest");
-    if (this.screen.kind === "map") this.add.image(0, 0, "mapForest", 0).setOrigin(0, 0);
+    if (this.screen.kind === "map") this.add.image(0, 0, MAP_PAGES[mapPage(this.screen, this.app.save).id].image, 0).setOrigin(0, 0);
   }
 
   override update(_time: number, delta: number): void {

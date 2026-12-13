@@ -77,7 +77,7 @@ export function renderScreen(root: HTMLElement, screen: Screen, app: App): () =>
     case "title":
       return title(root, app, send);
     case "map":
-      return renderMap(root, app);
+      return renderMap(root, app, screen);
     case "results":
     case "dead":
       return summary(root, app, screen, send);

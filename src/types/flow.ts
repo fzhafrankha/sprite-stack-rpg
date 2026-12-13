@@ -1,3 +1,5 @@
+import type { BiomeId } from "./level";
+
 export type CutsceneId = "kidnap1" | "kidnap2" | "kidnap3" | "toPeaks" | "toCastle" | "ending";
 export type TrackId = "title" | "forest" | "peaks" | "boss" | "castle" | "ending";
 
@@ -24,7 +26,8 @@ export type FlowEvent =
 /** `level` is an index into LEVELS: every biome's levels in play order, the castle last. */
 export type Screen =
   | { kind: "title" }
-  | { kind: "map" }
+  /** biome: the page shown; left out, the page of the newest open level. */
+  | { kind: "map"; biome?: BiomeId }
   | { kind: "shop"; back: Screen }
   | { kind: "settings"; back: Screen }
   | { kind: "level"; level: number }
