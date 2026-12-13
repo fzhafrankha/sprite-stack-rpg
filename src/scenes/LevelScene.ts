@@ -11,6 +11,7 @@ import { resolveHero } from "../game/loadout";
 import { isPaused, nextMenu, pauseReasons, screenFor, watchPause } from "../game/pause";
 import { LevelRun, type RunEvent } from "../game/run";
 import { NAMES } from "../game/shop";
+import { stormAt, type Gust } from "../game/storm";
 import { clampDelta } from "../game/time";
 import { createWeather, type Weather } from "../fx/weather";
 import { LevelCamera } from "../render/camera";
@@ -42,6 +43,7 @@ export class LevelScene extends Phaser.Scene {
   private camera!: LevelCamera;
   private lineKey = -1;
   private line = "";
+  private gust: Gust["phase"] = "calm";
   private bodies!: LevelBodies;
   private menuOpen = false;
   private paused = false;
@@ -61,6 +63,7 @@ export class LevelScene extends Phaser.Scene {
     // The same instance is reused on restart, so every field starts over here.
     this.menuOpen = this.paused = this.left = false;
     this.lineKey = -1;
+    this.gust = "calm";
     const { save, hud, controls } = this.app;
     const def = LEVELS[this.index]!;
     this.map = parseLevel(def);
@@ -119,6 +122,7 @@ export class LevelScene extends Phaser.Scene {
     this.layers.update(battle.hero);
     // Weather freezes with the fight during hit stop.
     this.weather.update(battle.hitStopped ? 0 : dt, battle.status.clockMs);
+    this.warnOfGust();
     this.marker.update(this.run.objective(), this.cameras.main, dt);
     this.showObjective();
     const { hero } = battle;
@@ -130,6 +134,15 @@ export class LevelScene extends Phaser.Scene {
     this.app.hud.set({ hp: hero.hp, chunk, maxHp, potions: hero.potions, coins, skillReadyIn, item, shieldMs, tonicMs, warmMs });
     this.app.hud.status(battle.statusViews());
     if (!this.left && battle.phase !== "playing" && battle.sinceEnd() >= END_DELAY_MS) this.end();
+  }
+
+  /** A sound as each sandstorm warning starts. The battle clock holds in pause and hit stop, so it plays once. */
+  private warnOfGust(): void {
+    const { status, phase } = this.battle!;
+    if (!status.env.storm || phase !== "playing") return;
+    const gust = stormAt(status.clockMs).phase;
+    if (gust === "warn" && this.gust !== "warn") this.app.sfx.play("gust");
+    this.gust = gust;
   }
 
   /** Hook for automated playtests; null outside a level. */

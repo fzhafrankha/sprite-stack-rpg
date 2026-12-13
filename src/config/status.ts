@@ -7,7 +7,7 @@ import { numbers } from "./validate";
  * per second inside it; at a full meter the hero moves at speedMul and takes damage every tickMs.
  * heat: the cold meter's twin in the desert, drained by an oasis or shade.
  * quicksand: the hero's speed goes from speedMul down to sunkSpeedMul over sinkMs; fully sunk he takes damage
- * every tickMs. Out of it he rises in riseMs.
+ * every tickMs. Out of it he rises in riseMs. depthPx: how far down the hero is drawn when fully sunk.
  * ice: share of the way to the wanted velocity the hero covers per 60 Hz frame on an ice patch (1 grips as normal).
  */
 export const STATUS = {
@@ -16,7 +16,7 @@ export const STATUS = {
   slow: { durationMs: 1500, speedMul: 0.6 },
   cold: { buildPerSec: 0.04, warmPerSec: 0.5, speedMul: 0.7, tickMs: 1000, damage: 2 },
   heat: { buildPerSec: 0.035, coolPerSec: 0.4, speedMul: 0.75, tickMs: 1000, damage: 3 },
-  quicksand: { speedMul: 0.55, sunkSpeedMul: 0.35, sinkMs: 1800, riseMs: 600, tickMs: 800, damage: 4 },
+  quicksand: { speedMul: 0.55, sunkSpeedMul: 0.35, sinkMs: 1800, riseMs: 600, tickMs: 800, damage: 4, depthPx: 6 },
   ice: { grip: 0.08 },
 };
 for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`);

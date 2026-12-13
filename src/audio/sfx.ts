@@ -15,7 +15,8 @@ export type SfxName =
   | "buy"
   | "deny"
   | "click"
-  | "goal";
+  | "goal"
+  | "gust";
 
 interface Tone {
   wave: OscillatorType;
@@ -97,6 +98,11 @@ const SOUNDS: Record<SfxName, readonly Tone[]> = {
   buy: [note("square", 988, 0, 0.06, 0.07), note("square", 1319, 0.06, 0.14, 0.07)],
   deny: [note("square", 200, 0, 0.07, 0.08), note("square", 150, 0.09, 0.1, 0.08)],
   click: [note("triangle", 900, 0, 0.03, 0.06)],
+  // Wind rising: the warning before a sandstorm gust.
+  gust: [
+    { wave: "triangle", from: 180, to: 520, at: 0, length: 0.7, volume: 0.07 },
+    { wave: "sine", from: 260, to: 700, at: 0.15, length: 0.6, volume: 0.06 },
+  ],
   goal: [note("triangle", 523, 0, 0.1, 0.11), note("triangle", 659, 0.1, 0.1, 0.11), note("triangle", 784, 0.2, 0.3, 0.12)],
 };
 

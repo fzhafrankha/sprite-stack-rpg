@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
 import { BOSSES } from "../config/enemies";
 import { FEEL, type SwordLook } from "../config/feel";
+import { STATUS } from "../config/status";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH, warnLit } from "../fx/hitFeedback";
 import type { Battle, BattleEvent, Enemy, Hazard, Unit } from "../game/battle";
@@ -224,12 +225,17 @@ export class UnitRenderer {
     // A fatal strike still gets its hit stop and flash.
     const shown = battle.phase !== "dead" || battle.hitStopped || white;
     const facing = this.swing?.aim ?? hero.facing;
+    // In quicksand the hero is drawn lower, and what would be under the sand is cut off.
+    const sunk = Math.round(battle.status.sink * STATUS.quicksand.depthPx);
     this.hero
-      .setPosition(x, y - lift)
+      .setPosition(x, y - lift + sunk)
       .setFrame(this.frame(hero, facing))
       .setDepth(y)
       .setAlpha(battle.dashing ? FEEL.dashAlpha : 1)
       .setVisible(shown);
+    const { width, height, originY } = this.hero;
+    if (sunk > 0) this.hero.setCrop(0, 0, width, Math.ceil(originY * height) + STATUS.quicksand.depthPx / 2 - sunk);
+    else if (this.hero.isCropped) this.hero.setCrop();
 
     let blade = facing + FEEL.swordRestRad;
     if (this.swing) {
@@ -241,7 +247,7 @@ export class UnitRenderer {
     const sx = x + Math.cos(side) * FEEL.handSide + Math.cos(blade) * grip;
     const sy = y + Math.sin(side) * FEEL.handSide + Math.sin(blade) * grip;
     this.sword
-      .setPosition(sx, sy - FEEL.handHeight - lift)
+      .setPosition(sx, sy - FEEL.handHeight - lift + sunk)
       .setFrame(angleToStep(blade))
       .setDepth(sy > y ? y + 0.1 : y - 0.1)
       .setVisible(shown);
