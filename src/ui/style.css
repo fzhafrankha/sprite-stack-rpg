@@ -84,11 +84,14 @@ body {
   height: calc(40px + 40px * var(--text-scale, 1));
 }
 
-/* A third row above the skill; without a slot item the pad is the two rows it was. */
+/* A pill across the top, so a long name fits at 150% text; without a slot item the pad is the two rows it was. */
 #controls .pad [data-action="item"] {
-  grid-column: 2;
-  font-size: calc(12px * var(--text-scale, 1));
-  line-height: 1.1;
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  width: auto;
+  height: calc(32px + 16px * var(--text-scale, 1));
+  padding: 0 12px;
+  border-radius: 999px;
 }
 
 /* Stays visible when the other controls hide, so the menu is always reachable. */
