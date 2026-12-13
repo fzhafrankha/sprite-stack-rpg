@@ -53,6 +53,7 @@ describe("potions", () => {
     expect(reason(buyPotion(rich(100, { potions: POTION.maxCarry })))).toBe("full");
     expect(reason(buyPotion(rich(0, { potions: POTION.maxCarry })))).toBe("full");
     expect(reason(buyPotion(rich(POTION.price - 1, { potions: 0 })))).toBe("coins");
+    for (const count of [0, -1, 1.5]) expect(reason(buyPotion(rich(100, { potions: 1 }), count))).toBe("full");
   });
 });
 

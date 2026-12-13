@@ -22,7 +22,7 @@ const isOpen = (save: SaveData, unlockLevel: number): boolean => save.progress.u
 const swordOpen = (save: SaveData, id: SwordId): boolean => isOpen(save, SWORDS[id].unlockLevel);
 
 export function buyPotion(save: SaveData, count = 1): ShopResult {
-  if (save.potions + count > POTION.maxCarry) return refuse("full");
+  if (!Number.isSafeInteger(count) || count < 1 || save.potions + count > POTION.maxCarry) return refuse("full");
   return pay(save, POTION.price * count, (s) => void (s.potions += count));
 }
 
