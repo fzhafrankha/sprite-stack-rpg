@@ -27,6 +27,17 @@ body:has(#hud[hidden]) .test-mode .test-open {
   right: calc(8px + env(safe-area-inset-right, 0px));
 }
 
+/* A scene's Skip button owns that corner, so the other one. After the rule above, which it overrides. */
+body:has(#screen .cutscene) .test-mode .test-open {
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  right: auto;
+}
+
+/* Settings over the pause menu: nothing can open on top of it, and the button would cover its rows. */
+body:has(#hud[inert]) .test-mode .test-open {
+  display: none;
+}
+
 /* The shop's coin count reaches that corner; make room, only while test mode is on. */
 body:has(.test-mode) #screen .shop .bar {
   box-sizing: border-box;
