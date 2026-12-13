@@ -7,7 +7,7 @@ import type { EnemyDef } from "../src/types/shared";
 const def: EnemyDef = {
   ...{ maxHp: 40, speed: 45, damage: 10, attackRange: 18, windupMs: 500, cooldownMs: 1200, coins: 5 },
   ...{ behavior: "melee", model: "goblin", bodyPx: 10, knockbackMul: 1 },
-  ...{ keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 },
+  ...{ keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0, puddleMs: 0 },
 };
 
 describe("combat", () => {

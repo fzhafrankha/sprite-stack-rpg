@@ -30,7 +30,7 @@ describe("notation", () => {
 
 describe("tracks", () => {
   it("has a song per place, each with a tempo above 0 and voices that fill the loop exactly", () => {
-    expect(ids.sort()).toEqual(["boss", "castle", "desert", "ending", "forest", "peaks", "title"]);
+    expect(ids.sort()).toEqual(["boss", "castle", "crypt", "desert", "ending", "forest", "peaks", "title"]);
     for (const id of ids) {
       const track = TRACKS[id];
       expect(track.bpm, id).toBeGreaterThan(0);

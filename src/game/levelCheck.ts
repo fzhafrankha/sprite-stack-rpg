@@ -38,7 +38,7 @@ const SOLID = "#o~%";
 /** In a biome with an ambient status, one of its relief zones (the peaks' campfire) lies on the road at most this many tiles before each required gate. */
 const CAMPFIRE_GAP = 24;
 /** The prop a zone kind is drawn around. */
-const ZONE_PROPS: Partial<Record<ZoneKind, ModelName>> = { campfire: "campfire", brazierFire: "brazier", oasis: "well", shade: "awning" };
+const ZONE_PROPS: Partial<Record<ZoneKind, ModelName>> = { campfire: "campfire", brazierFire: "brazier", oasis: "well", shade: "awning", lantern: "lantern" };
 /** Tiles no zone may cover: spawns, P, G and gates. */
 const NO_ZONE = "EPGDd";
 const INNER = { minW: 8, maxW: 26, minH: 6, maxH: 13 };

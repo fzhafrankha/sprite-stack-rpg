@@ -29,7 +29,7 @@ export interface StatusStep {
 }
 
 /** Text the HUD shows for each status, in the order it lists them. */
-export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing", heat: "Overheating" };
+export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing", heat: "Overheating", dark: "Darkness" };
 const ORDER = Object.keys(STATUS_LABEL) as StatusId[];
 /** A HUD bar moves in this many notches, so the list is rebuilt only when one is crossed. */
 const NOTCHES = 20;
@@ -94,8 +94,8 @@ export class HeroStatus {
 
   /** Adds or refreshes a status: from a hit (the ice shaman's shard slows) or a zone. */
   apply(id: StatusId): void {
-    // The two ambient meters only build on their own.
-    if (id === "cold" || id === "heat") return;
+    // The ambient meters only build on their own.
+    if (id === "cold" || id === "heat" || id === "dark") return;
     // A fresh dose starts its own rhythm; a refreshed one keeps it.
     if (id !== "slow" && this.left[id] <= 0) this.since[id] = 0;
     this.left[id] = STATUS[id].durationMs;
@@ -137,7 +137,7 @@ export class HeroStatus {
     for (let i = 0; i < ORDER.length; i++) {
       const id = ORDER[i]!;
       const level =
-        id === "cold" || id === "heat" ? (id === this.env.ambient ? this.meter : 0) : Math.max(0, this.left[id]) / STATUS[id].durationMs;
+        id === "cold" || id === "heat" || id === "dark" ? (id === this.env.ambient ? this.meter : 0) : Math.max(0, this.left[id]) / STATUS[id].durationMs;
       // The tolerance keeps a meter summed in small steps from showing one notch too many.
       const notch = Math.ceil(level * NOTCHES - 1e-6);
       if (notch !== this.notches[i]) {

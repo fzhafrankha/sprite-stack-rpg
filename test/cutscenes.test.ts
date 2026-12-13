@@ -57,10 +57,11 @@ describe("scene data", () => {
 describe("desert story", () => {
   const cast = (id: CutsceneId): string[] => CUTSCENES[id].actors.map((a) => a.model);
 
-  it("shows what each caption names, and leaves for the castle", () => {
+  it("shows what each caption names, and leaves for the crypt and then the castle", () => {
     expect(cast("desertKidnap2")).toEqual(expect.arrayContaining(["mummy", "cage", "well"]));
     expect(cast("desertKidnap3")).toEqual(expect.arrayContaining(["dustMage", "scorpion"]));
-    expect(cast("toCastle")).toEqual(expect.arrayContaining(["sandTyrant", "pillar", "cage", "beloved", "knight"]));
+    expect(cast("toCrypt")).toEqual(expect.arrayContaining(["sandTyrant", "pillar", "cage", "beloved", "knight"]));
+    expect(cast("toCastle")).toEqual(expect.arrayContaining(["boneLich", "pillar", "cage", "beloved", "knight"]));
   });
 });
 

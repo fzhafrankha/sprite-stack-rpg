@@ -9,6 +9,9 @@ export const DEPTH = {
   CLIFF: -80,
   SHADOW: -1,
   CANOPY: 10_000,
+  /** The crypt's darkness. Mist stays below it; everything that warns of harm goes to TELEGRAPH, above it. */
+  DARK: 15_000,
+  TELEGRAPH: 15_001,
   /** Arrows, numbers, bars. */
   OVERLAY: 20_000,
 } as const;

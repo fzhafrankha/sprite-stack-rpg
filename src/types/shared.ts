@@ -24,9 +24,14 @@ export type EnemyId =
   | "dustMage"
   | "mummy"
   | "sandTyrant"
+  | "skeleton"
+  | "ghoul"
+  | "boneArcher"
+  | "bloatedCorpse"
+  | "boneLich"
   | "monsterLord";
 /** Enemies with a BOSSES entry; their behaviour is "boss" and their attacks are data. */
-export type BossId = "goblinKing" | "frostGiant" | "sandTyrant" | "monsterLord";
+export type BossId = "goblinKing" | "frostGiant" | "sandTyrant" | "boneLich" | "monsterLord";
 export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "boss";
 export type SwordId = "iron" | "thorn" | "kingsbane" | "ember" | "frost" | "venom";
 export type SkillId = "spinSlash" | "frostNova" | "fireRing" | "holyShield";
@@ -36,10 +41,10 @@ export type ArmorId = "coldArmor" | "poisonArmor" | "fireArmor";
 export type ItemId = "antidote" | "hotDrink" | "bomb" | "tonic";
 export type AccessoryId = "swiftBoots" | "coinRing" | "iceCleats" | "warmCharm" | "lifeAmulet";
 /** The statuses gear can resist; slow is not one of them. */
-export type ResistId = Exclude<StatusId, "slow">;
+export type ResistId = Exclude<StatusId, "slow" | "dark">;
 /** What a sword's hit leaves on an enemy, for `ms`. */
 export interface SwordEffect {
-  status: Exclude<StatusId, "cold" | "heat">;
+  status: Exclude<StatusId, "cold" | "heat" | "dark">;
   ms: number;
 }
 /** Upgrade level of a sword, armor or skill; 0 is the base. */
@@ -77,6 +82,8 @@ export interface EnemyDef {
   projectileSpeed: number;
   aoeRadius: number;
   lungeSpeed: number;
+  /** How long its slam leaves a poison puddle on the ground; 0 leaves none. */
+  puddleMs: number;
   /** A status its hits put on the hero (the ice shaman's shard slows). */
   inflicts?: StatusId;
 }

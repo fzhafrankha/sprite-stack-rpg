@@ -21,6 +21,11 @@ const ENEMY_IDS: Record<EnemyId, true> = {
   dustMage: true,
   mummy: true,
   sandTyrant: true,
+  skeleton: true,
+  ghoul: true,
+  boneArcher: true,
+  bloatedCorpse: true,
+  boneLich: true,
   monsterLord: true,
 };
 const BEHAVIORS: Record<Behavior, true> = {
@@ -30,8 +35,8 @@ const BEHAVIORS: Record<Behavior, true> = {
   lunge: true,
   boss: true,
 };
-// A hit cannot inflict cold or heat: those are a biome's ambient.
-const INFLICTS: Record<Exclude<StatusId, "cold" | "heat">, true> = { poison: true, burn: true, slow: true };
+// A hit cannot inflict cold, heat or dark: those are a biome's ambient.
+const INFLICTS: Record<Exclude<StatusId, "cold" | "heat" | "dark">, true> = { poison: true, burn: true, slow: true };
 const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true, fireRing: true, holyShield: true };
 const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {
   maxHp: true,
@@ -56,6 +61,7 @@ const ENEMY_FIELDS: Record<Exclude<keyof EnemyDef, "behavior" | "model" | "infli
   projectileSpeed: true,
   aoeRadius: true,
   lungeSpeed: true,
+  puddleMs: true,
 };
 const POTION_FIELDS: Record<keyof Balance["potion"], true> = { heal: true, maxCarry: true, start: true };
 const HIT_FIELDS: Record<keyof HitDef, true> = {

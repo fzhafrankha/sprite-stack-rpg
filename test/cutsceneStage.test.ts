@@ -61,13 +61,14 @@ describe.each(Object.values(CUTSCENES).filter((d) => d.gorge))("$id gorge", (def
 });
 
 describe("biome intros", () => {
-  const cast = (id: "toPeaks" | "toDesert" | "toCastle"): string => CUTSCENES[id].actors.map((a) => a.model).join();
+  const cast = (id: "toPeaks" | "toDesert" | "toCrypt" | "toCastle"): string => CUTSCENES[id].actors.map((a) => a.model).join();
 
   it("shows each boss falling and the Lord taking her on", () => {
     expect(cast("toPeaks")).toContain("goblinKing");
     expect(cast("toDesert")).toContain("frostGiant");
-    expect(cast("toCastle")).toContain("sandTyrant");
-    for (const id of ["toPeaks", "toDesert", "toCastle"] as const) {
+    expect(cast("toCrypt")).toContain("sandTyrant");
+    expect(cast("toCastle")).toContain("boneLich");
+    for (const id of ["toPeaks", "toDesert", "toCrypt", "toCastle"] as const) {
       expect(cast(id)).toContain("monsterLord");
       expect(cast(id)).toContain("beloved");
     }
@@ -80,7 +81,7 @@ describe("biome intros", () => {
 });
 
 describe("kidnap scenes", () => {
-  const MINIONS = { cursedForest: ["runner", "brute", "slinger"], frozenPeaks: ["frostImp", "iceShaman", "yeti", "snowWolf"], scorchedDesert: ["sandRaider", "scorpion", "dustMage", "mummy"] };
+  const MINIONS = { cursedForest: ["runner", "brute", "slinger"], frozenPeaks: ["frostImp", "iceShaman", "yeti", "snowWolf"], scorchedDesert: ["sandRaider", "scorpion", "dustMage", "mummy"], sunkenCrypt: ["skeleton", "ghoul", "boneArcher", "bloatedCorpse"] };
 
   it("are carried out by the minions of their own biome, a different set for each", () => {
     for (const biome of BIOMES) {
@@ -94,7 +95,7 @@ describe("kidnap scenes", () => {
         expect(cast, id).toEqual(expect.arrayContaining(["knight", "beloved"]));
       }
     }
-    expect(BIOMES.filter((b) => b.kidnaps.length > 0).map((b) => b.id)).toEqual(["cursedForest", "frozenPeaks", "scorchedDesert"]);
+    expect(BIOMES.filter((b) => b.kidnaps.length > 0).map((b) => b.id)).toEqual(["cursedForest", "frozenPeaks", "scorchedDesert", "sunkenCrypt"]);
   });
 });
 

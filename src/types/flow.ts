@@ -12,10 +12,14 @@ export type CutsceneId =
   | "desertKidnap2"
   | "desertKidnap3"
   | "toPeaks"
+  | "cryptKidnap1"
+  | "cryptKidnap2"
+  | "cryptKidnap3"
   | "toDesert"
+  | "toCrypt"
   | "toCastle"
   | "ending";
-export type TrackId = "title" | "forest" | "peaks" | "desert" | "boss" | "castle" | "ending";
+export type TrackId = "title" | "forest" | "peaks" | "desert" | "crypt" | "boss" | "castle" | "ending";
 
 export interface LevelResult {
   coins: number;

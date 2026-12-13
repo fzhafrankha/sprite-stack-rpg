@@ -6,7 +6,7 @@ import type { ZoneKind } from "../types/status";
 import { DEPTH } from "./depth";
 
 /** Frame of the `zones` sheet for each kind. */
-export const ZONE_FRAMES: Record<ZoneKind, number> = { cursedPool: 0, icePatch: 1, campfire: 2, brazierFire: 3, quicksand: 4, oasis: 5, shade: 6 };
+export const ZONE_FRAMES: Record<ZoneKind, number> = { cursedPool: 0, icePatch: 1, campfire: 2, brazierFire: 3, quicksand: 4, oasis: 5, shade: 6, grasp: 4, lantern: 2 };
 
 /** How solid each mark is, and the colour of the edge drawn around the zone's exact rect. */
 const LOOK: Record<ZoneKind, { alpha: number; edge: number }> = {
@@ -17,6 +17,8 @@ const LOOK: Record<ZoneKind, { alpha: number; edge: number }> = {
   quicksand: { alpha: 0.9, edge: 0x6b3f2a },
   oasis: { alpha: 1, edge: 0x3b7dd8 },
   shade: { alpha: 0.8, edge: 0x1a1423 },
+  grasp: { alpha: 0.85, edge: 0x94b0c2 },
+  lantern: { alpha: 1, edge: 0xffcd75 },
 };
 
 /**

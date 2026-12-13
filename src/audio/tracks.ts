@@ -152,6 +152,9 @@ export const TRACKS: Record<TrackId, Track> = {
     ],
   ]),
 
+  // Stand-in: one drone until the crypt song is written.
+  crypt: track(72, 32, [["triangle", 0.35, 0.5, seq(8, "C3", "C#3", "C3", "G2")]]),
+
   // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
   boss: track(144, 32, [
     // Triangle, not sine, so a phone speaker gets harmonics; a short high click on the beat carries the attack.

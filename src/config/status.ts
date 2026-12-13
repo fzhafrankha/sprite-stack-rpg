@@ -8,6 +8,8 @@ import { numbers } from "./validate";
  * heat: the cold meter's twin in the desert, drained by an oasis or shade.
  * quicksand: the hero's speed goes from speedMul down to sunkSpeedMul over sinkMs; fully sunk he takes damage
  * every tickMs. Out of it he rises in riseMs. depthPx: how far down the hero is drawn when fully sunk.
+ * dark: share of the meter gained per second outside a lantern's light and lost per second inside it; the clear
+ * view shrinks from maxRadiusPx towards minRadiusPx, which stays above every ranged reach so no windup is hidden.
  * ice: share of the way to the wanted velocity the hero covers per 60 Hz frame on an ice patch (1 grips as normal).
  */
 export const STATUS = {
@@ -17,6 +19,7 @@ export const STATUS = {
   cold: { buildPerSec: 0.04, warmPerSec: 0.5, speedMul: 0.7, tickMs: 1000, damage: 2 },
   heat: { buildPerSec: 0.035, coolPerSec: 0.4, speedMul: 0.75, tickMs: 1000, damage: 3 },
   quicksand: { speedMul: 0.55, sunkSpeedMul: 0.35, sinkMs: 1800, riseMs: 600, tickMs: 800, damage: 4, depthPx: 6 },
+  dark: { buildPerSec: 0.08, liftPerSec: 0.5, minRadiusPx: 112, maxRadiusPx: 240 },
   ice: { grip: 0.08 },
 };
 for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`);
@@ -28,6 +31,14 @@ for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`
  */
 export const STORM = { everyMs: 11_000, warnMs: 1200, blowMs: 2200, pushPxPerSec: 38, holdPx: 3 };
 numbers(STORM, STORM, "storm");
+
+/**
+ * Grasping hands: each grasp zone is still, then warns for warnMs, then grips for grabMs, at the end of every
+ * everyMs; a caught hero is rooted for rootMs and cannot be caught again for immuneMs after. staggerMs sets the
+ * zones apart in time.
+ */
+export const HANDS = { everyMs: 4000, warnMs: 900, grabMs: 500, rootMs: 800, immuneMs: 1500, staggerMs: 1300 };
+numbers(HANDS, HANDS, "hands");
 
 /**
  * Statuses on enemies, left by a sword or a skill for the time the source gives.

@@ -346,15 +346,66 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { t: 4000, text: "He hauls it out into the burning desert." },
     ],
   },
-  toCastle: {
-    id: "toCastle",
+  cryptKidnap1: {
+    id: "cryptKidnap1",
+    biome: "sunkenCrypt",
+    durationMs: 5200,
+    pan: 20,
+    actors: [
+      prop("tombstone", 60, 188),
+      prop("deadTree", 430, 188),
+      { model: "skeleton", keys: keys([0, 200, 196, E], [3200, 410, 196, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 176, 198, E], [3200, 386, 198, E, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4800, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "Skeletons drag her below." },
+      { t: 3400, text: "The knight follows them down." },
+    ],
+  },
+  cryptKidnap2: {
+    id: "cryptKidnap2",
+    biome: "sunkenCrypt",
+    durationMs: 5200,
+    pan: 20,
+    actors: [
+      prop("tombstone", 60, 188),
+      prop("deadTree", 430, 188),
+      { model: "ghoul", keys: keys([0, 200, 196, E], [3200, 410, 196, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 176, 198, E], [3200, 386, 198, E, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4800, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "A ghoul hauls her into the dark." },
+      { t: 3400, text: "The knight follows them down." },
+    ],
+  },
+  cryptKidnap3: {
+    id: "cryptKidnap3",
+    biome: "sunkenCrypt",
+    durationMs: 5200,
+    pan: 20,
+    actors: [
+      prop("tombstone", 60, 188),
+      prop("deadTree", 430, 188),
+      { model: "boneArcher", keys: keys([0, 200, 196, E], [3200, 410, 196, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 176, 198, E], [3200, 386, 198, E, 0, 0]) },
+      { model: "knight", keys: keys([2400, -20, 202, E], [4800, 150, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "The bone archers close the way." },
+      { t: 3400, text: "The knight follows them down." },
+    ],
+  },
+  toCrypt: {
+    id: "toCrypt",
     biome: "scorchedDesert",
     durationMs: 6000,
     pan: 30,
     actors: [
       prop("cactus", 40, 188),
       prop("obelisk", 96, 186),
-      // The castle gate, waiting at the edge of the sand.
+      // The crypt's mouth, waiting at the edge of the sand.
       prop("pillar", 424, 182),
       prop("pillar", 492, 182),
       prop("torch", 440, 184),
@@ -368,6 +419,32 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     ],
     captions: [
       { t: 0, text: "The Sand Tyrant falls." },
+      { t: 2200, text: "The Monster Lord carries her cage into the dark." },
+      { t: 4600, text: "He takes her down into the sunken crypt." },
+    ],
+  },
+  toCastle: {
+    id: "toCastle",
+    biome: "sunkenCrypt",
+    durationMs: 6000,
+    pan: 30,
+    actors: [
+      prop("deadTree", 40, 188),
+      prop("angelStatue", 96, 186),
+      // The castle gate, waiting at the end of the crypt.
+      prop("pillar", 424, 182),
+      prop("pillar", 492, 182),
+      prop("torch", 440, 184),
+      prop("torch", 476, 184),
+      // The Lich falls apart into dust.
+      { model: "boneLich", keys: keys([0, 230, 200, W], [800, 230, 200, W], [1300, 230, 200, W, 10], [2200, 230, 200, W, -30, 0]) },
+      { model: "monsterLord", keys: keys([0, 390, 198, W], [2400, 390, 198, W], [2600, 390, 198, E], [4800, 470, 198, E], [5300, 480, 198, E, 0, 0]) },
+      { model: "cage", keys: keys([0, 340, 202, E], [2600, 340, 202, E], [5000, 458, 202, E], [5500, 468, 202, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 340, 201, W], [5000, 458, 201, W], [5500, 468, 201, W, 0, 0]) },
+      { model: "knight", keys: keys([0, 130, 202, E], [3600, 130, 202, E], [6000, 330, 202, E]) },
+    ],
+    captions: [
+      { t: 0, text: "The Bone Lich falls." },
       { t: 2200, text: "The Monster Lord carries her cage through his castle gate." },
       { t: 4600, text: "Nothing will stop the knight now." },
     ],

@@ -3,10 +3,10 @@ import type { ModelName } from "../stack/models";
 import type { BossId, EnemyDef, EnemyId } from "../types/shared";
 import { numbers, object, oneOf, validateEnemies } from "./validate";
 
-const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 };
+const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0, puddleMs: 0 };
 
 /** What each throws, where it is not a stone. */
-export const SHOT_MODELS: Partial<Record<EnemyId, ModelName>> = { iceShaman: "iceShard", frostGiant: "snowball", dustMage: "sandBolt", sandTyrant: "sandBolt" };
+export const SHOT_MODELS: Partial<Record<EnemyId, ModelName>> = { iceShaman: "iceShard", frostGiant: "snowball", dustMage: "sandBolt", sandTyrant: "sandBolt", boneArcher: "boneArrow", boneLich: "orb" };
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
   grunt: {
@@ -236,6 +236,82 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
     bodyPx: 18,
     knockbackMul: 0,
   },
+  // Sunken Crypt. Its monsters pay nothing: the shop's 80% cap leaves the biome only its chests (config/shop).
+  skeleton: {
+    ...BASE,
+    maxHp: 70,
+    speed: 46,
+    damage: 10,
+    attackRange: 18,
+    windupMs: 500,
+    cooldownMs: 1200,
+    coins: 0,
+    behavior: "melee",
+    model: "skeleton",
+    bodyPx: 10,
+    knockbackMul: 1,
+  },
+  ghoul: {
+    ...BASE,
+    maxHp: 40,
+    speed: 90,
+    damage: 7,
+    attackRange: 16,
+    windupMs: 350,
+    cooldownMs: 900,
+    coins: 0,
+    behavior: "lunge",
+    model: "ghoul",
+    bodyPx: 10,
+    knockbackMul: 1,
+    lungeSpeed: 200,
+  },
+  boneArcher: {
+    ...BASE,
+    maxHp: 46,
+    speed: 40,
+    damage: 5,
+    attackRange: 110,
+    windupMs: 650,
+    cooldownMs: 1700,
+    coins: 0,
+    behavior: "ranged",
+    model: "boneArcher",
+    bodyPx: 10,
+    knockbackMul: 1,
+    keepAwayPx: 70,
+    projectileSpeed: 150,
+  },
+  bloatedCorpse: {
+    ...BASE,
+    maxHp: 210,
+    speed: 26,
+    damage: 16,
+    attackRange: 24,
+    windupMs: 900,
+    cooldownMs: 1900,
+    coins: 0,
+    behavior: "slam",
+    model: "bloatedCorpse",
+    bodyPx: 16,
+    knockbackMul: 0.25,
+    aoeRadius: 32,
+    puddleMs: 4000,
+  },
+  boneLich: {
+    ...BASE,
+    maxHp: 4800,
+    speed: 38,
+    damage: 20,
+    attackRange: 24,
+    windupMs: 800,
+    cooldownMs: 1400,
+    coins: 0,
+    behavior: "boss",
+    model: "boneLich",
+    bodyPx: 18,
+    knockbackMul: 0,
+  },
   monsterLord: {
     ...BASE,
     maxHp: 5400,
@@ -349,6 +425,24 @@ export const BOSSES: Record<BossId, BossDef> = validateBosses({
       fireField: { ...ATTACK, windupMs: 900, cooldownMs: 2000, damage: 15, radius: 22, count: 4, maxAlive: 4 },
       summon: { ...ATTACK, windupMs: 900, cooldownMs: 2000, count: 2, maxAlive: 3, kind: "scorpion" },
       orbRing: { ...ATTACK, windupMs: 900, cooldownMs: 2000, damage: 9, count: 8, speed: 90 },
+    },
+    invulnerableMs: 1500,
+  },
+  // Stand-in pattern: bone volleys and a slam; later risen skeletons and bone lines, then rings and grave circles.
+  boneLich: {
+    name: "Bone Lich",
+    phases: [
+      { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["volley", "slam"] },
+      { hpBelow: 0.66, windupMul: 1, speedMul: 1, attacks: ["volley", "slam", "shockLine", "summon"] },
+      { hpBelow: 0.33, windupMul: 0.8, speedMul: 1.1, attacks: ["volley", "slam", "shockLine", "summon", "orbRing", "fireField"] },
+    ],
+    attacks: {
+      volley: { ...ATTACK, cooldownMs: 1900, damage: 10, count: 3, speed: 130 },
+      slam: { ...ATTACK, cooldownMs: 2000, damage: 20, radius: 36 },
+      shockLine: { ...ATTACK, windupMs: 850, cooldownMs: 1900, damage: 21, radius: 8, length: 160 },
+      summon: { ...ATTACK, windupMs: 900, cooldownMs: 2000, count: 2, maxAlive: 3, kind: "skeleton" },
+      orbRing: { ...ATTACK, windupMs: 900, cooldownMs: 2000, damage: 9, count: 8, speed: 90 },
+      fireField: { ...ATTACK, windupMs: 900, cooldownMs: 2100, damage: 15, radius: 20, count: 3, maxAlive: 4 },
     },
     invulnerableMs: 1500,
   },
