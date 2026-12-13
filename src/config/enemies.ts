@@ -71,7 +71,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
   },
   goblinKing: {
     ...BASE,
-    maxHp: 2500,
+    maxHp: 3600,
     speed: 38,
     damage: 20,
     attackRange: 24,

@@ -38,3 +38,11 @@ describe("shouldShowTouch", () => {
     expect(shouldShowTouch(mode, { primaryCoarse, lastInput })).toBe(want);
   });
 });
+
+describe("InputState item key", () => {
+  it("maps 2 to the item action", () => {
+    const input = new InputState();
+    input.setKey("Digit2", true);
+    expect(input.consume("item")).toBe(true);
+  });
+});

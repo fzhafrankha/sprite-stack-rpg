@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { BOSSES, ENEMIES } from "../src/config/enemies";
-import { ACCESSORIES, ARMOR, ARMORS, chestCoinsAt, HEROES, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
+import { ACCESSORIES, ARMOR, ARMORS, chestCoinsAt, HEROES, ITEMS, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
 import { biomeOf, LEVELS } from "../src/data/levels";
 import { Battle } from "../src/game/battle";
 import { parseLevel } from "../src/game/levelMap";
@@ -38,25 +38,29 @@ const SHOP_TOTAL =
   sum(Object.values(PRICES.heroes)) +
   Object.keys(SKILLS).length * sum(PRICES.skillUpgrade);
 
-/** What the player is expected to own from a level (1-based) on; null: that sword is not bought yet. */
-const GEAR: readonly { from: number; thorn: Tier | null; kings: Tier | null; armor: Tier }[] = [
-  { from: 1, thorn: null, kings: null, armor: 0 },
-  { from: 3, thorn: 0, kings: null, armor: 0 },
-  { from: 6, thorn: 1, kings: null, armor: 1 },
-  // The first peak, then halfway up the mountain.
-  { from: KING + 1, thorn: 2, kings: null, armor: 1 },
-  { from: KING + 6, thorn: 2, kings: null, armor: 2 },
-  { from: KING + 11, thorn: 2, kings: 1, armor: 2 },
-  // The last climb.
-  { from: KING + 13, thorn: 2, kings: 2, armor: 3 },
+/**
+ * A buyer who puts damage first, as far as a first clear pays on reaching a level (1-based): kingsbane and
+ * its upgrades, then the skill, then armor. Thorn is bought on the way. null: that sword is not bought yet.
+ */
+const GEAR: readonly { from: number; thorn: Tier | null; kings: Tier | null; skill: Tier; armor: Tier }[] = [
+  { from: 1, thorn: null, kings: null, skill: 0, armor: 0 },
+  { from: 3, thorn: 0, kings: null, skill: 0, armor: 1 },
+  { from: 5, thorn: 2, kings: null, skill: 1, armor: 1 },
+  { from: 9, thorn: 2, kings: 1, skill: 1, armor: 1 },
+  { from: 11, thorn: 2, kings: 2, skill: 1, armor: 1 },
+  { from: 13, thorn: 2, kings: 3, skill: 2, armor: 1 },
+  { from: KING, thorn: 2, kings: 3, skill: 3, armor: 1 },
+  { from: KING + 1, thorn: 2, kings: 3, skill: 3, armor: 2 },
+  { from: KING + 6, thorn: 2, kings: 3, skill: 3, armor: 3 },
 ];
 const tierAt = (level: number): (typeof GEAR)[number] => [...GEAR].reverse().find((g) => g.from <= level)!;
 
 /** The knight with the gear a player can have bought on reaching this level. */
 function gear(level: number): HeroStats {
-  const { thorn, kings, armor } = tierAt(level);
+  const { thorn, kings, skill, armor } = tierAt(level);
   const patch: Partial<SaveData> = {
     armor,
+    skills: { ...DEFAULT_SAVE.skills, knight: skill },
     ...(kings !== null ? { sword: "kingsbane", swords: { kingsbane: kings } } : thorn !== null ? { sword: "thorn", swords: { thorn } } : {}),
   };
   return resolveHero({ ...DEFAULT_SAVE, ...patch }, BALANCE);
@@ -64,9 +68,9 @@ function gear(level: number): HeroStats {
 
 /** Coins spent to own that gear, counting the thorn sword a kingsbane owner bought on the way. */
 function gearCost(level: number): number {
-  const { thorn, kings, armor } = tierAt(level);
+  const { thorn, kings, skill, armor } = tierAt(level);
   const sword = (id: "thorn" | "kingsbane", tier: Tier | null): number => (tier === null ? 0 : SWORDS[id].price + sum(SWORDS[id].upgrade.slice(0, tier)));
-  return sword("thorn", thorn) + sword("kingsbane", kings) + sum(ARMOR.price.slice(0, armor));
+  return sword("thorn", thorn) + sword("kingsbane", kings) + sum(PRICES.skillUpgrade.slice(0, skill)) + sum(ARMOR.price.slice(0, armor));
 }
 
 /** Seconds to kill at half of the theoretical damage per second (sword and skill on cooldown). */
@@ -149,6 +153,13 @@ describe("economy", () => {
     expect(firstClear(LEVELS.length, true)).toBeLessThanOrEqual(0.8 * SHOP_TOTAL);
   });
 
+  it.each(Object.entries({ ...SWORDS, ...ARMORS, ...ACCESSORIES, ...ITEMS }).filter(([, d]) => d.price > 0))(
+    "can pay for the %s by the time it is sold",
+    (_id, { price, unlockLevel }) => {
+      expect(firstClear(Math.max(1, unlockLevel), false)).toBeGreaterThanOrEqual(price);
+    },
+  );
+
   it("never asks for gear the player could not have paid for", () => {
     for (let level = 2; level <= LEVELS.length; level++) expect(firstClear(level - 1, false), `level ${level}`).toBeGreaterThanOrEqual(gearCost(level));
   });
@@ -163,7 +174,7 @@ describe("statuses in the survival model", () => {
 });
 
 describe("boss fights", () => {
-  it("lasts 45-90 s against the Goblin King with thorn 1 and armor 1", () => {
+  it("lasts 45-90 s against the Goblin King with the most damage a player can own by then", () => {
     const seconds = killSeconds(ENEMIES.goblinKing.maxHp, gear(15));
     expect(seconds).toBeGreaterThanOrEqual(45);
     expect(seconds).toBeLessThanOrEqual(90);

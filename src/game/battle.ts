@@ -1,9 +1,12 @@
 import { BOSSES, COMBAT } from "../config/enemies";
 import { BODY_SIZE, FEEL } from "../config/feel";
 import { HIT } from "../config/hit";
+import { ITEMS } from "../config/shop";
+import { ENEMY_STATUS } from "../config/status";
 import type { ModelName } from "../stack/models";
-import type { Balance, EnemyDef, EnemyId, HeroStats, SkillId, Vec } from "../types/shared";
+import type { Balance, EnemyDef, EnemyId, HeroStats, ItemId, SkillId, SwordEffect, Vec } from "../types/shared";
 import { applyDamage, Cooldown, nearestTarget, usePotion } from "./combat";
+import { inflict, noAilments, tickAilments, type Ailments } from "./effects";
 import { BRAINS, hpFloor } from "./enemies";
 import { inHazard, openBetween } from "./enemies/threats";
 import type { BrainState, BrainOut } from "./enemies/types";
@@ -19,6 +22,13 @@ export interface Intent {
   skill: boolean;
   dash: boolean;
   potion: boolean;
+  item?: boolean;
+}
+
+/** The consumable in the item slot, as a level starts. */
+export interface ItemSlot {
+  id: ItemId;
+  count: number;
 }
 
 export type Phase = "playing" | "won" | "dead";
@@ -46,6 +56,8 @@ export interface Unit extends Vec {
 
 export interface Hero extends Unit {
   potions: number;
+  /** How many of the slot item are left. */
+  items: number;
 }
 
 export interface Enemy extends Unit {
@@ -55,6 +67,8 @@ export interface Enemy extends Unit {
   /** Until this battle time the enemy moves at slowMul of its speed. */
   slowUntil: number;
   slowMul: number;
+  /** Burn and poison left on it by the hero. */
+  ailments: Ailments;
   /** A boss between phases: hits do no damage. Set from the brain each step. */
   invulnerable?: boolean;
   /** Id of the boss that called it; it dissolves with him. */
@@ -86,6 +100,11 @@ export type BattleEvent =
   | { type: "skill"; skill: SkillId; aim: number }
   /** amount is the health actually lost. */
   | { type: "hit"; enemy: Enemy; amount: number }
+  /** Health an enemy lost to burn or poison: no blow, so no hit stop or knockback. */
+  | { type: "ailment"; enemy: Enemy; amount: number }
+  | { type: "item"; item: ItemId }
+  /** The Item action did nothing: none left, or nothing for it to do. Nothing is used up. */
+  | { type: "deny" }
   | { type: "kill"; enemy: Enemy; coins: number }
   | { type: "hurt"; amount: number }
   /** Health lost to a status: no blow, so no hit stop, knockback or shake. */
@@ -133,6 +152,10 @@ export class Battle {
   private stopLeft = 0;
   private dashUntil = 0;
   private dashAngle = 0;
+  private shieldUntil = 0;
+  private tonicUntil = 0;
+  /** The slot's consumable; hero.items counts it. */
+  readonly item: ItemId | null;
   private nextId = 0;
   /** Events raised between steps (spawn, finish), handed out by the next step. */
   private pending: BattleEvent[] = [];
@@ -153,10 +176,12 @@ export class Battle {
     potions: number,
     seed = 1,
     env: StatusEnv = NO_STATUS_ENV,
+    slot: ItemSlot | null = null,
   ) {
-    this.status = new HeroStatus(env);
+    this.status = new HeroStatus(env, stats.resist);
+    this.item = slot?.id ?? null;
     const { start } = grid;
-    this.hero = { ...start, hp: stats.maxHp, potions, vx: 0, vy: 0, facing: 0, ...fresh(start) };
+    this.hero = { ...start, hp: stats.maxHp, potions, items: slot?.count ?? 0, vx: 0, vy: 0, facing: 0, ...fresh(start) };
     this.rng = seeded(seed);
     this.damageTakenMul = stats.damageTakenMul;
     this.attackCooldown = new Cooldown(stats.attackCooldownMs);
@@ -174,6 +199,21 @@ export class Battle {
 
   get dashing(): boolean {
     return this.now < this.dashUntil;
+  }
+
+  get shieldLeftMs(): number {
+    return Math.max(0, this.shieldUntil - this.now);
+  }
+
+  get tonicLeftMs(): number {
+    return Math.max(0, this.tonicUntil - this.now);
+  }
+
+  /** What an enemy visibly suffers from, the worst first. */
+  ailmentOf(enemy: Enemy): SwordEffect["status"] | null {
+    if (enemy.ailments.left.burn > 0) return "burn";
+    if (enemy.ailments.left.poison > 0) return "poison";
+    return this.now < enemy.slowUntil ? "slow" : null;
   }
 
   /** The hero's statuses as the HUD lists them. */
@@ -226,6 +266,7 @@ export class Battle {
       brain: { phase: "chase", timerMs: 0, step: 0, n: 0 },
       slowUntil: -Infinity,
       slowMul: 1,
+      ailments: noAilments(),
       vx: 0,
       vy: 0,
       facing: Math.PI,
@@ -254,6 +295,7 @@ export class Battle {
     if (this.phase !== "playing") return events;
     for (const unit of [this.hero, ...this.enemies]) this.trackWalk(unit, before);
     this.stepHero(dtMs, intent, events);
+    this.stepAilments(dtMs, events);
     this.stepThreats(dtMs, events);
     this.stepEnemies(dtMs, events);
     // Last, so a hit taken this step replaces the velocity chosen above.
@@ -281,6 +323,7 @@ export class Battle {
       hero.hp = hp;
       hero.potions = count;
     }
+    if (intent.item) this.useItem(events);
     if (intent.dash && this.dashCooldown.tryUse(this.now)) {
       this.dashUntil = this.now + stats.dashMs;
       this.dashAngle = hero.facing;
@@ -297,22 +340,93 @@ export class Battle {
       this.glide.y /= over;
     }
     // The share of the way to the wanted velocity, whatever the frame length; all of it off the ice and in a dash.
-    const grip = this.dashing ? 1 : 1 - slide ** ((dtMs * 60) / 1000);
+    const grip = this.dashing ? 1 : 1 - (slide * stats.slideMul) ** ((dtMs * 60) / 1000);
     hero.vx = this.glide.x += (wantX - this.glide.x) * grip;
     hero.vy = this.glide.y += (wantY - this.glide.y) * grip;
 
+    const power = this.tonicLeftMs > 0 ? ITEMS.tonic.damageMul : 1;
     if (intent.skill && this.skillCooldown.tryUse(this.now)) {
       events.push({ type: "skill", skill: stats.skill, aim: this.aim(stats.skillRadius) });
-      for (const { enemy, damage, slowMs, slowMul } of castSkill(stats.skill, stats, hero, this.enemies)) {
-        this.hit(enemy, damage, events);
+      hero.hp = Math.min(stats.maxHp, hero.hp + stats.skillHeal);
+      if (stats.skillShieldMs > 0) this.shieldUntil = this.now + stats.skillShieldMs;
+      for (const { enemy, damage, slowMs, slowMul, burnMs } of castSkill(stats.skill, stats, hero, this.enemies)) {
+        this.hit(enemy, Math.round(damage * power), events);
         // A boss between phases shrugs off the cold as well.
         if (slowMs > 0 && !enemy.invulnerable) Object.assign(enemy, { slowUntil: this.now + slowMs, slowMul });
+        if (burnMs > 0) this.afflict(enemy, { status: "burn", ms: burnMs });
       }
     }
     if (intent.attack && this.attackCooldown.tryUse(this.now)) {
       const target = nearestTarget(hero, this.enemies, stats.attackRange);
       events.push({ type: "swing", aim: this.aim(stats.attackRange) });
-      if (target) this.hit(target, stats.attackDamage, events);
+      if (target) {
+        this.hit(target, Math.round(stats.attackDamage * power), events);
+        if (stats.onHit) this.afflict(target, stats.onHit);
+      }
+    }
+    this.enemies = this.enemies.filter((enemy) => enemy.hp > 0);
+  }
+
+  /** A sword's or a skill's status on a living enemy that can be hurt; a boss takes a weaker, shorter one. */
+  private afflict(enemy: Enemy, { status, ms }: SwordEffect): void {
+    if (enemy.hp <= 0 || enemy.invulnerable) return;
+    const boss = enemy.kind in BOSSES;
+    const capMs = boss ? ENEMY_STATUS.boss.ailmentMaxMs : Infinity;
+    if (status !== "slow") return inflict(enemy.ailments, { status, ms }, capMs);
+    const mul = boss ? Math.max(ENEMY_STATUS.slow.speedMul, ENEMY_STATUS.boss.slowSpeedMul) : ENEMY_STATUS.slow.speedMul;
+    // A stronger slow still running (the nova's) is left alone.
+    if (this.now < enemy.slowUntil && enemy.slowMul < mul) return;
+    enemy.slowMul = mul;
+    enemy.slowUntil = this.now + Math.min(ms, capMs);
+  }
+
+  private useItem(events: BattleEvent[]): void {
+    const { hero, item } = this;
+    if (item === null) return;
+    if (hero.items <= 0 || !this.applyItem(item, events)) {
+      events.push({ type: "deny" });
+      return;
+    }
+    hero.items--;
+    events.push({ type: "item", item });
+  }
+
+  /** False when the item would do nothing, so it is kept. */
+  private applyItem(item: ItemId, events: BattleEvent[]): boolean {
+    switch (item) {
+      case "antidote":
+        return this.status.cure();
+      case "hotDrink":
+        return this.status.warm(ITEMS.hotDrink.warmMs);
+      case "tonic":
+        if (this.tonicLeftMs > 0) return false;
+        this.tonicUntil = this.now + ITEMS.tonic.durationMs;
+        return true;
+      case "bomb": {
+        const { hero } = this;
+        const near = this.enemies.filter(
+          (e) => e.hp > 0 && !e.invulnerable && Math.hypot(e.x - hero.x, e.y - hero.y) <= ITEMS.bomb.radius,
+        );
+        for (const enemy of near) this.hit(enemy, ITEMS.bomb.damage, events);
+        return near.length > 0;
+      }
+    }
+  }
+
+  private stepAilments(dtMs: number, events: BattleEvent[]): void {
+    for (const enemy of this.enemies) {
+      if (enemy.hp <= 0) continue;
+      const due = tickAilments(enemy.ailments, dtMs);
+      if (due === 0 || enemy.invulnerable) continue;
+      const hp = this.hpAfter(enemy, due);
+      const amount = enemy.hp - hp;
+      if (amount <= 0) continue;
+      enemy.hp = hp;
+      events.push({ type: "ailment", enemy, amount });
+      if (hp > 0) continue;
+      // The corpse and its gravestone time themselves from the last hit.
+      enemy.hitAt = this.now;
+      this.fell(enemy, events);
     }
     this.enemies = this.enemies.filter((enemy) => enemy.hp > 0);
   }
@@ -339,8 +453,11 @@ export class Battle {
     const amount = enemy.invulnerable ? 0 : this.damage(this.hero, enemy, damage);
     events.push({ type: "hit", enemy, amount });
     if (amount === 0) return;
-    if (enemy.hp > 0) return;
-    events.push({ type: "kill", enemy, coins: this.enemyDef(enemy).coins });
+    if (enemy.hp <= 0) this.fell(enemy, events);
+  }
+
+  private fell(enemy: Enemy, events: BattleEvent[]): void {
+    events.push({ type: "kill", enemy, coins: Math.round(this.enemyDef(enemy).coins * this.stats.coinMul) });
     if (enemy.kind in BOSSES) this.dissolve(enemy, events);
   }
 
@@ -356,9 +473,7 @@ export class Battle {
 
   /** Returns the health actually lost; nothing else happens when that is zero. */
   private damage(attacker: Vec & { facing: number }, target: Unit, damage: number): number {
-    // A boss stops at the next phase threshold, however hard the blow.
-    const floor = "kind" in target ? hpFloor(target as Enemy, this.enemyDef(target as Enemy).maxHp) : 0;
-    const hp = Math.min(target.hp, Math.max(applyDamage(target.hp, damage), floor));
+    const hp = this.hpAfter(target, damage);
     const lost = target.hp - hp;
     if (lost <= 0) return 0;
     target.chunkHp = this.chunk(target);
@@ -371,6 +486,12 @@ export class Battle {
     const angle = dx || dy ? Math.atan2(dy, dx) : attacker.facing;
     target.knock = { x: Math.cos(angle), y: Math.sin(angle) };
     return lost;
+  }
+
+  /** A boss stops at the next phase threshold, however hard the blow. */
+  private hpAfter(target: Unit, damage: number): number {
+    const floor = "kind" in target ? hpFloor(target as Enemy, this.enemyDef(target as Enemy).maxHp) : 0;
+    return Math.min(target.hp, Math.max(applyDamage(target.hp, damage), floor));
   }
 
   /** Pushes a hit unit knockbackPx over knockbackMs, whatever the frame length. */
@@ -427,7 +548,7 @@ export class Battle {
   /** Hurts the hero unless dashing; `from` is where the blow comes from, for the knockback. */
   private hurtHero(from: Vec & { facing?: number }, damage: number, events: BattleEvent[], status?: StatusId): void {
     const { hero } = this;
-    if (this.dashing || hero.hp <= 0) return;
+    if (this.dashing || this.shieldLeftMs > 0 || hero.hp <= 0) return;
     const attacker = { x: from.x, y: from.y, facing: from.facing ?? 0 };
     const amount = this.damage(attacker, hero, Math.round(damage * this.damageTakenMul));
     if (amount === 0) return;

@@ -31,7 +31,7 @@ export class LevelRun {
   private readonly gateCentres: Vec[][];
   private readonly required: number;
 
-  /** opened: chest indexes opened in earlier runs. chestCoins: what a fresh chest pays. */
+  /** opened: chest indexes opened in earlier runs. chestCoins: what a fresh chest pays, before the coin ring. */
   constructor(
     private readonly map: LevelMap,
     private readonly battle: Battle,
@@ -126,7 +126,7 @@ export class LevelRun {
       if (this.openedNow.has(index) || !this.near(chest, WORLD.chestRadiusPx)) return;
       this.openedNow.add(index);
       const fresh = !this.opened.includes(index);
-      const coins = fresh ? this.chestCoins : 0;
+      const coins = fresh ? Math.round(this.chestCoins * this.battle.stats.coinMul) : 0;
       this.coins += coins;
       events.push({ type: "chest", index, coins, fresh });
     });

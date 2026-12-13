@@ -208,3 +208,14 @@ describe("LevelRun chests", () => {
     expect(run.result.coins).toBe(BALANCE.enemies.grunt.coins);
   });
 });
+
+describe("LevelRun coin ring", () => {
+  it("multiplies what a chest pays", () => {
+    const map = parseLevel(def());
+    const battle = new Battle(map, { ...HERO, coinMul: 1.2 }, BALANCE, 0);
+    const run = new LevelRun(map, battle, [], 16);
+    const chest = map.chests[0]!;
+    Object.assign(battle.hero, { x: chest.x, y: chest.y, from: { x: chest.x, y: chest.y } });
+    expect(run.step(16, IDLE)).toContainEqual({ type: "chest", index: 0, coins: 19, fresh: true });
+  });
+});

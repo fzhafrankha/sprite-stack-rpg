@@ -1,7 +1,8 @@
 import { STATUS } from "../config/status";
-import type { Vec } from "../types/shared";
+import type { ResistId, Vec } from "../types/shared";
 import type { StatusId, StatusView, ZoneDef, ZoneKind } from "../types/status";
 import { TILE_SIZE } from "./levelMap";
+import { NO_GEAR } from "./loadout";
 
 /** What a level puts on the hero: its biome's ambient status and its zones. */
 export interface StatusEnv {
@@ -38,11 +39,36 @@ export class HeroStatus {
   private readonly since = { poison: 0, burn: 0, cold: 0 };
   /** The cold meter, 0..1. */
   private cold = 0;
+  /** Time left of a hot drink: the meter stays empty. */
+  private warmMs = 0;
   private readonly out: StatusStep = { damage: 0, speedMul: 1, slide: 0 };
   private readonly notches: number[] = ORDER.map(() => 0);
   private list: StatusView[] = [];
 
-  constructor(readonly env: StatusEnv = NO_STATUS_ENV) {}
+  /** resist: share of each status's effect still suffered; it stretches the ticks and slows the cold meter. */
+  constructor(
+    readonly env: StatusEnv = NO_STATUS_ENV,
+    private readonly resist: Readonly<Record<ResistId, number>> = NO_GEAR.resist,
+  ) {}
+
+  get warmLeftMs(): number {
+    return Math.max(0, this.warmMs);
+  }
+
+  /** Ends poison and burn; false if there was neither. */
+  cure(): boolean {
+    const ill = this.left.poison > 0 || this.left.burn > 0;
+    this.left.poison = this.left.burn = 0;
+    return ill;
+  }
+
+  /** Empties the cold meter and holds it for ms; false where it is not cold or a drink is still working. */
+  warm(ms: number): boolean {
+    if (this.env.ambient !== "cold" || this.warmMs > 0) return false;
+    this.cold = this.since.cold = 0;
+    this.warmMs = ms;
+    return true;
+  }
 
   /** Adds or refreshes a status: from a hit (the ice shaman's shard slows) or a zone. */
   apply(id: StatusId): void {
@@ -55,7 +81,7 @@ export class HeroStatus {
   clear(): void {
     this.left.poison = this.left.burn = this.left.slow = 0;
     this.since.poison = this.since.burn = this.since.cold = 0;
-    this.cold = 0;
+    this.cold = this.warmMs = 0;
   }
 
   /** Advances by dtMs with the hero's feet at `at`, in pixels. The returned object is reused. */
@@ -73,7 +99,8 @@ export class HeroStatus {
       out.speedMul *= STATUS.slow.speedMul;
       this.left.slow -= dtMs;
     }
-    if (this.env.ambient === "cold") this.chill(dtMs, at);
+    if (this.warmMs > 0) this.warmMs -= dtMs;
+    else if (this.env.ambient === "cold") this.chill(dtMs, at);
     return out;
   }
 
@@ -99,7 +126,7 @@ export class HeroStatus {
   private burnDown(id: "poison" | "burn", dtMs: number): void {
     if (this.left[id] <= 0) return;
     const { tickMs, damage } = STATUS[id];
-    this.since[id] += Math.min(dtMs, this.left[id]);
+    this.since[id] += Math.min(dtMs, this.left[id]) * this.resist[id];
     this.left[id] -= dtMs;
     if (this.since[id] < tickMs) return;
     this.since[id] -= tickMs;
@@ -108,14 +135,14 @@ export class HeroStatus {
 
   private chill(dtMs: number, at: Vec): void {
     const { buildPerSec, warmPerSec, speedMul, tickMs, damage } = STATUS.cold;
-    const rate = this.inZone(at, "campfire") ? -warmPerSec : buildPerSec;
+    const rate = this.inZone(at, "campfire") ? -warmPerSec : buildPerSec * this.resist.cold;
     this.cold = Math.min(1, Math.max(0, this.cold + (rate * dtMs) / 1000));
     if (this.cold < 1 - 1e-9) {
       this.since.cold = 0;
       return;
     }
     this.out.speedMul *= speedMul;
-    this.since.cold += dtMs;
+    this.since.cold += dtMs * this.resist.cold;
     if (this.since.cold < tickMs) return;
     this.since.cold -= tickMs;
     this.out.damage += damage;

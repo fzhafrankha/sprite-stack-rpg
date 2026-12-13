@@ -19,10 +19,12 @@ for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`
 /**
  * Statuses on enemies, left by a sword or a skill for the time the source gives.
  * burn / poison: tick rhythm and damage per tick. slow: share of the enemy's speed left.
+ * boss: a boss is never slowed below this share, and no burn, poison or slow lasts longer on him.
  */
 export const ENEMY_STATUS = {
   burn: { tickMs: 500, damage: 4 },
   poison: { tickMs: 700, damage: 3 },
   slow: { speedMul: 0.6 },
+  boss: { slowSpeedMul: 0.85, ailmentMaxMs: 2000 },
 };
 for (const [id, def] of Object.entries(ENEMY_STATUS)) numbers(def, def, `enemyStatus.${id}`);
