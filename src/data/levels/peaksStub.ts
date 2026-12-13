@@ -19,7 +19,8 @@ export function mirrorLevel(src: LevelDef, id: LevelId, name: string, flipY: boo
   const h = src.tiles.length;
   const fx = (x: number, span = 1): number => w - x - span;
   const fy = (y: number, span = 1): number => (flipY ? h - y - span : y);
-  const rows = src.tiles.map((r) => [...r].reverse().join(""));
+  // No flowers in the snow.
+  const rows = src.tiles.map((r) => [...r].reverse().join("").replaceAll(",", "."));
   return {
     id,
     name,

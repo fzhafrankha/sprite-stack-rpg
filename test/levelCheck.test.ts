@@ -227,7 +227,7 @@ describe("the look of the road", () => {
     expect(has({ ...BASE, canopy: [{ x: 5, y: 6, w: 3, h: 2 }] }, /canopy 0 covers the road/)).toBe(true);
     expect(has({ ...BASE, canopy: [{ x: 5, y: 7, w: 3, h: 2 }] }, /canopy 0 covers the road/)).toBe(false);
   });
-  it("no flowers in the castle", () => expect(has(edit(BASE, [[3, 8, ","]]), /flower at 3,8 in the castle/)).toBe(true));
+  it("no flowers in the castle", () => expect(has(edit(BASE, [[3, 8, ","]]), /flower at 3,8 in the castle/i)).toBe(true));
 });
 
 describe("rule 12, canopy", () => {

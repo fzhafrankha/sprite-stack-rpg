@@ -313,7 +313,7 @@ export function checkLevel(def: LevelDef): string[] {
   });
   const propAt = new Set(def.props.map((p) => key(p.tx, p.ty)));
   if (def.props.length > 0) out.push(...reach((tx, ty) => propAt.has(key(tx, ty))).map((m) => `a prop blocks: ${m}`));
-  if (def.biome === "cursedForest") {
+  if (biomeOf(def.biome).landmarks) {
     const landmarks = def.props.filter((p) => p.landmark);
     const beside = (l: Pos): boolean => landmarks.some((p) => Math.max(Math.abs(l.tx - p.tx), Math.abs(l.ty - p.ty)) <= LANDMARK_RANGE);
     if (!lane.some(beside)) out.push("no landmark near the route");
@@ -336,12 +336,12 @@ export function checkLevel(def: LevelDef): string[] {
     }
   });
 
-  // Pines keep two tiles off the road; the castle has no flowers.
+  // Pines keep two tiles off the road; some biomes (the castle, the snow) have no flowers.
   const pine = where((c) => c === "#").find((p) => lane.some((l) => Math.max(Math.abs(l.tx - p.tx), Math.abs(l.ty - p.ty)) <= 1));
   if (pine) out.push(`pine at ${pine.tx},${pine.ty} touches the road`);
-  if (def.biome === "castle") {
+  if (!biomeOf(def.biome).flowers) {
     const flower = where((c) => c === ",")[0];
-    if (flower) out.push(`flower at ${flower.tx},${flower.ty} in the castle`);
+    if (flower) out.push(`flower at ${flower.tx},${flower.ty} in the ${biomeOf(def.biome).name}`);
   }
 
   // Rule 13: the stack-sprite budget; the same test levelLayers uses to decide which trees and rocks are drawn.

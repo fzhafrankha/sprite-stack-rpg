@@ -26,6 +26,10 @@ export interface BiomeDef {
   weather: WeatherId | null;
   /** The zone kinds its levels may mark out. */
   zones: readonly ZoneKind[];
+  /** The level check asks for landmarks along the route. */
+  landmarks: boolean;
+  /** Flower tiles (`,`) are allowed. */
+  flowers: boolean;
 }
 
 export interface TilePos {

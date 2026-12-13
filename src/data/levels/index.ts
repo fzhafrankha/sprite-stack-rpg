@@ -52,6 +52,8 @@ export const BIOMES: readonly BiomeDef[] = [
     ambient: null,
     weather: "spores",
     zones: ["cursedPool"],
+    landmarks: true,
+    flowers: true,
   },
   {
     id: "frozenPeaks",
@@ -68,6 +70,8 @@ export const BIOMES: readonly BiomeDef[] = [
     ambient: "cold",
     weather: "snow",
     zones: ["icePatch", "campfire"],
+    landmarks: true,
+    flowers: false,
   },
   {
     id: "castle",
@@ -79,6 +83,8 @@ export const BIOMES: readonly BiomeDef[] = [
     ambient: null,
     weather: "embers",
     zones: ["brazierFire"],
+    landmarks: false,
+    flowers: false,
   },
 ];
 
