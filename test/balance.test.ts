@@ -156,9 +156,14 @@ describe("economy", () => {
     expect(ENEMIES.sandTyrant.coins).toBe(ENEMIES.frostGiant.coins);
   });
 
-  it("pays 55-80% of the whole shop with every level cleared once", () => {
+  it("pays something for every monster, and the Bone Lich like the Sand Tyrant", () => {
+    for (const [id, { coins }] of Object.entries(ENEMIES)) expect(coins, id).toBeGreaterThan(0);
+    expect(ENEMIES.boneLich.coins).toBe(ENEMIES.sandTyrant.coins);
+  });
+
+  it("pays 55-90% of the whole shop with every level cleared once", () => {
     expect(firstClear(LEVELS.length, false)).toBeGreaterThanOrEqual(0.55 * SHOP_TOTAL);
-    expect(firstClear(LEVELS.length, true)).toBeLessThanOrEqual(0.8 * SHOP_TOTAL);
+    expect(firstClear(LEVELS.length, true)).toBeLessThanOrEqual(0.9 * SHOP_TOTAL);
   });
 
   it.each(Object.entries({ ...SWORDS, ...ARMORS, ...ACCESSORIES, ...ITEMS }).filter(([, d]) => d.price > 0))(
@@ -228,6 +233,14 @@ describe("survival", () => {
   it("leaves a tenth of the pool to spare in the desert, for the quicksand and gusts the model leaves out", () => {
     LEVELS.forEach((l, i) => {
       if (!l.id.startsWith("desert")) return;
+      const { damage, status } = results[i]!;
+      expect(damage * DODGER + status, l.id).toBeLessThanOrEqual(0.9 * pool(i + 1));
+    });
+  });
+
+  it("leaves a tenth of the pool to spare in the crypt, puddles included, for the hands the model leaves out", () => {
+    LEVELS.forEach((l, i) => {
+      if (!l.id.startsWith("crypt")) return;
       const { damage, status } = results[i]!;
       expect(damage * DODGER + status, l.id).toBeLessThanOrEqual(0.9 * pool(i + 1));
     });

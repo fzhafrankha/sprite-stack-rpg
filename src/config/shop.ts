@@ -176,7 +176,7 @@ export const PRICES: { heroes: Record<HeroId, number>; skillUpgrade: UpgradeCost
 
 export const POTION = { ...validatePotion({ heal: 40, maxCarry: 3, start: 1 }), price: 15 };
 
-/** A chest pays chestCoinsAt(level index, its biome); a crypt chest pays less, to keep a first clear under 80% of the shop. Assist mode multiplies damage taken. */
+/** A chest pays chestCoinsAt(level index, its biome); a crypt chest pays less, to keep a first clear under 90% of the shop. Assist mode multiplies damage taken. */
 export const ECONOMY = { chestCoins: 16, chestCoinsPerLevel: 4, chestCoinsMax: 48, assistDamageMul: 0.5 };
 
 /** What a fresh chest pays in level `index` (0-based): it grows with the journey up to chestCoinsMax. */
