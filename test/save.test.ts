@@ -207,3 +207,17 @@ describe("saves from before the Scorched Desert", () => {
     expect(d.coins).toBe(500);
   });
 });
+
+describe("saves from before the Sunken Crypt", () => {
+  it.each([false, true])("opens the crypt next and keeps everything earned (castle cleared: %s)", (finished) => {
+    const cleared = [...LEVELS.filter((l) => l.biome !== "sunkenCrypt" && l.biome !== "castle").map((l) => l.id), ...(finished ? ["castle"] : [])];
+    // Before the crypt, 56 open levels meant forest, peaks, desert and the castle.
+    const raw = { version: 2, coins: 500, progress: { unlocked: 56, cleared, chests: { "desert-20": [0] }, finished } };
+    const d = loadSave(stored(JSON.stringify(raw)));
+    const open = LEVELS.slice(0, d.progress.unlocked).map((l) => l.id);
+    expect(open.at(-1)).toBe("crypt-01");
+    expect(open).not.toContain("castle");
+    expect(d.progress).toEqual(raw.progress);
+    expect(d.coins).toBe(500);
+  });
+});

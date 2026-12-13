@@ -18,9 +18,10 @@ function saveWith(unlocked: number, cleared = 0, finished = false): SaveData {
 const fresh = saveWith(1);
 const midgame = saveWith(2, 1);
 const done = saveWith(LAST_LEVEL + 1, LAST_LEVEL, true);
-/** Indexes of the Frost Giant's level, the last of the peaks, and of the Sand Tyrant's, the last of the desert. */
+/** Indexes of the boss levels that end a biome: the Giant's, the Tyrant's and the Lich's. */
 const GIANT = LEVELS.findIndex((l) => l.id === "peaks-20");
-const TYRANT = LAST_LEVEL - 1;
+const TYRANT = LEVELS.findIndex((l) => l.id === "desert-20");
+const LICH = LAST_LEVEL - 1;
 
 describe("next: play and map", () => {
   it("starts a new game with the opening scene, then the map", () => {
@@ -64,10 +65,11 @@ describe("next: winning", () => {
     }
   });
 
-  it("walks to the peaks after level 15, to the desert after the Giant and to the castle after the Tyrant", () => {
+  it("walks to the peaks after level 15, to the desert after the Giant, to the crypt after the Tyrant and to the castle after the Lich", () => {
     expect(won(14)).toEqual({ kind: "cutscene", id: "toPeaks", then: { kind: "results", level: 14, result } });
     expect(won(GIANT)).toEqual({ kind: "cutscene", id: "toDesert", then: { kind: "results", level: GIANT, result } });
-    expect(won(TYRANT)).toEqual({ kind: "cutscene", id: "toCastle", then: { kind: "results", level: TYRANT, result } });
+    expect(won(TYRANT)).toEqual({ kind: "cutscene", id: "toCrypt", then: { kind: "results", level: TYRANT, result } });
+    expect(won(LICH)).toEqual({ kind: "cutscene", id: "toCastle", then: { kind: "results", level: LICH, result } });
     expect(won(15)).toEqual({ kind: "cutscene", id: kidnapAfter(15), then: { kind: "results", level: 15, result } });
   });
 
@@ -142,6 +144,7 @@ describe("trackFor", () => {
     expect(trackFor({ kind: "level", level: 15 })).toBe("peaks");
     expect(trackFor({ kind: "level", level: GIANT })).toBe("peaks");
     expect(trackFor({ kind: "level", level: TYRANT })).toBe("desert");
+    expect(trackFor({ kind: "level", level: LICH })).toBe("crypt");
     expect(trackFor({ kind: "level", level: LAST_LEVEL })).toBe("castle");
     expect(trackFor({ kind: "cutscene", id: "toPeaks", then: { kind: "map" } })).toBe("peaks");
     expect(trackFor({ kind: "cutscene", id: "toCastle", then: { kind: "map" } })).toBe("castle");

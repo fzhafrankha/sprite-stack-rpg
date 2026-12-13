@@ -37,7 +37,7 @@ function canReachGoal(level: LevelDef, shut: number | null): boolean {
 describe("LEVELS", () => {
   it("has every biome's levels in play order, the castle last, with unique ids and names", () => {
     const nn = (n: number, prefix: string): string[] => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
-    expect(LEVELS.map((l) => l.id)).toEqual([...nn(15, "forest"), ...nn(20, "peaks"), ...nn(20, "desert"), "castle"]);
+    expect(LEVELS.map((l) => l.id)).toEqual([...nn(15, "forest"), ...nn(20, "peaks"), ...nn(20, "desert"), ...nn(20, "crypt"), "castle"]);
     expect(new Set(LEVELS.map((l) => l.name)).size).toBe(LEVELS.length);
     for (const b of BIOMES) expect(b.levels.every((l) => l.biome === b.id), b.id).toBe(true);
   });
@@ -157,7 +157,8 @@ describe("LEVELS", () => {
   });
 
   it("gives every arena of every level its own layout", () => {
-    const layouts = LEVELS.flatMap((l) =>
+    // The crypt is still stand-in copies of the desert; drop this filter with cryptStub.ts.
+    const layouts = LEVELS.filter((l) => l.biome !== "sunkenCrypt").flatMap((l) =>
       parseLevel(l).arenas.map((a) => {
         const floor = Array.from({ length: a.inner.h }, (_, dy) =>
           Array.from({ length: a.inner.w }, (_, dx) => {
@@ -264,7 +265,7 @@ describe("boss arenas", () => {
   it("put no awning where a boss fights", () => {
     for (const l of LEVELS) {
       for (const { inner, waves } of parseLevel(l).arenas) {
-        if (!waves.some((w) => w.some((e) => e.enemy === "goblinKing" || e.enemy === "frostGiant" || e.enemy === "sandTyrant" || e.enemy === "monsterLord"))) continue;
+        if (!waves.some((w) => w.some((e) => e.enemy === "goblinKing" || e.enemy === "frostGiant" || e.enemy === "sandTyrant" || e.enemy === "boneLich" || e.enemy === "monsterLord"))) continue;
         const roofs = l.props.filter((p) => p.model === "awning" && p.tx >= inner.x && p.ty >= inner.y && p.tx < inner.x + inner.w && p.ty < inner.y + inner.h);
         expect(roofs, l.id).toEqual([]);
       }

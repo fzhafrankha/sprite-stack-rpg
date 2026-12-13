@@ -81,7 +81,7 @@ export class LevelScene extends Phaser.Scene {
     const slot = save.item && { id: save.item, count: save.items[save.item] ?? 0 };
     const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions, undefined, env, slot));
     battle.god = this.god;
-    const chestCoins = chestCoinsAt(this.index);
+    const chestCoins = chestCoinsAt(this.index, def.biome);
     this.run = new LevelRun(this.map, battle, save.progress.chests[def.id] ?? [], chestCoins);
     this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
     drawZones(this, this.map);

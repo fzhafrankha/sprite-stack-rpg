@@ -12,10 +12,11 @@ import { gridOf } from "./helpers/grid";
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 const MAPS = LEVELS.map(parseLevel);
-/** 1-based numbers of the boss levels: the Goblin King, the Frost Giant and the castle. */
+/** 1-based numbers of the boss levels: the Goblin King, the Frost Giant, the Sand Tyrant, the Bone Lich and the castle. */
 const KING = LEVELS.findIndex((l) => l.id === "forest-15") + 1;
 const GIANT = LEVELS.findIndex((l) => l.id === "peaks-20") + 1;
 const TYRANT = LEVELS.findIndex((l) => l.id === "desert-20") + 1;
+const LICH = LEVELS.findIndex((l) => l.id === "crypt-20") + 1;
 const CASTLE = LEVELS.length;
 
 /** Coins of a first clear: every wave's kill coins and every chest; optional arenas only when asked. */
@@ -25,7 +26,7 @@ function firstClear(levels: number, optional: boolean): number {
       const kills = map.arenas
         .filter((a) => optional || !a.optional)
         .flatMap((a) => a.waves.flat().map((e) => e.count * ENEMIES[e.enemy].coins));
-      return sum(kills) + map.chests.length * chestCoinsAt(i);
+      return sum(kills) + map.chests.length * chestCoinsAt(i, map.def.biome);
     }),
   );
 }
@@ -203,6 +204,12 @@ describe("boss fights", () => {
     expect(seconds).toBeLessThanOrEqual(100);
   });
 
+  it("lasts 50-100 s against the Bone Lich with the gear of the last crypt level", () => {
+    const seconds = killSeconds(ENEMIES.boneLich.maxHp, gear(LICH));
+    expect(seconds).toBeGreaterThanOrEqual(50);
+    expect(seconds).toBeLessThanOrEqual(100);
+  });
+
   it("lasts 60-120 s against the Monster Lord with the gear of the castle", () => {
     const seconds = killSeconds(ENEMIES.monsterLord.maxHp, gear(CASTLE));
     expect(seconds).toBeGreaterThanOrEqual(60);
@@ -227,6 +234,6 @@ describe("survival", () => {
   });
 
   it("still kills a player who never dodges a boss", () => {
-    for (const level of [KING, GIANT, TYRANT, CASTLE]) expect(results[level - 1]!.boss, `level ${level}`).toBeGreaterThan(HEROES.knight.maxHp);
+    for (const level of [KING, GIANT, TYRANT, LICH, CASTLE]) expect(results[level - 1]!.boss, `level ${level}`).toBeGreaterThan(HEROES.knight.maxHp);
   });
 });

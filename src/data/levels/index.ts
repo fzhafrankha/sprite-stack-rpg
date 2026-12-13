@@ -54,6 +54,26 @@ import { desert17 } from "./desert17";
 import { desert18 } from "./desert18";
 import { desert19 } from "./desert19";
 import { desert20 } from "./desert20";
+import { crypt01 } from "./crypt01";
+import { crypt02 } from "./crypt02";
+import { crypt03 } from "./crypt03";
+import { crypt04 } from "./crypt04";
+import { crypt05 } from "./crypt05";
+import { crypt06 } from "./crypt06";
+import { crypt07 } from "./crypt07";
+import { crypt08 } from "./crypt08";
+import { crypt09 } from "./crypt09";
+import { crypt10 } from "./crypt10";
+import { crypt11 } from "./crypt11";
+import { crypt12 } from "./crypt12";
+import { crypt13 } from "./crypt13";
+import { crypt14 } from "./crypt14";
+import { crypt15 } from "./crypt15";
+import { crypt16 } from "./crypt16";
+import { crypt17 } from "./crypt17";
+import { crypt18 } from "./crypt18";
+import { crypt19 } from "./crypt19";
+import { crypt20 } from "./crypt20";
 import { castle } from "./castle";
 
 /** The journey in play order. A new biome is a new entry here (before the castle), its level files and its art. */
@@ -114,6 +134,26 @@ export const BIOMES: readonly BiomeDef[] = [
     relief: ["oasis", "shade"],
     weather: "sandstorm",
     zones: ["quicksand", "oasis", "shade"],
+    landmarks: true,
+    flowers: false,
+  },
+  {
+    id: "sunkenCrypt",
+    name: "Sunken Crypt",
+    levels: [
+      crypt01, crypt02, crypt03, crypt04, crypt05,
+      crypt06, crypt07, crypt08, crypt09, crypt10,
+      crypt11, crypt12, crypt13, crypt14, crypt15,
+      crypt16, crypt17, crypt18, crypt19, crypt20,
+    ],
+    track: "crypt",
+    intro: "toCrypt",
+    kidnaps: ["cryptKidnap1", "cryptKidnap2", "cryptKidnap3"],
+    objective: "Reach the shrine",
+    ambient: "dark",
+    relief: ["lantern"],
+    weather: "mist",
+    zones: ["grasp", "lantern"],
     landmarks: true,
     flowers: false,
   },
