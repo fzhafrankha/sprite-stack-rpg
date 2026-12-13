@@ -85,6 +85,51 @@ describe("LEVELS", () => {
     expect(firstLevelWith("brute")).toBe(7);
   });
 
+  it("brings in the peaks creatures on schedule", () => {
+    const peak = (enemy: EnemyId): number => PEAKS.findIndex((l) => enemiesOf(l).includes(enemy)) + 1;
+    expect([peak("frostImp"), peak("snowWolf"), peak("iceShaman"), peak("yeti")]).toEqual([1, 3, 5, 7]);
+    for (const l of PEAKS) expect(enemiesOf(l).every((e) => ["frostImp", "snowWolf", "iceShaman", "yeti", "frostGiant"].includes(e)), l.id).toBe(true);
+  });
+
+  it("makes the Frost Giant the whole of his wave, in a last arena with a floor of 13x12 or more", () => {
+    const level = PEAKS[19]!;
+    const hall = level.arenas.at(-1)!;
+    expect(hall.waves).toEqual([[{ enemy: "frostGiant", count: 1 }]]);
+    expect(hall.w - 2).toBeGreaterThanOrEqual(13);
+    expect(hall.h - 2).toBeGreaterThanOrEqual(12);
+  });
+
+  it("raises the total enemy hit points by at least 5% every peaks level, and the finale clearly above level 19", () => {
+    PEAKS.slice(1).forEach((l, i) => expect(totalHp(l), l.id).toBeGreaterThanOrEqual(1.05 * totalHp(PEAKS[i]!)));
+    expect(totalHp(PEAKS[19]!)).toBeGreaterThanOrEqual(1.15 * totalHp(PEAKS[18]!));
+  });
+
+  it("marks out zones in every biome: pools in the forest, ice and fires in the peaks, braziers in the castle", () => {
+    const kinds = (l: LevelDef): string[] => (l.zones ?? []).map((z) => z.kind);
+    // The first two levels teach the game before the poison.
+    expect(FOREST.slice(0, 2).flatMap(kinds)).toEqual([]);
+    for (const l of FOREST.slice(2)) expect(kinds(l), l.id).toContain("cursedPool");
+    for (const l of PEAKS) expect(kinds(l), l.id).toContain("campfire");
+    for (const l of PEAKS.slice(1)) expect(kinds(l), l.id).toContain("icePatch");
+    expect(kinds(CASTLE)).toContain("brazierFire");
+  });
+
+  it("keeps every hazard but ice off the road, so no zone is a toll", () => {
+    for (const l of LEVELS) {
+      const map = parseLevel(l);
+      for (const z of (l.zones ?? []).filter((q) => q.kind === "cursedPool" || q.kind === "brazierFire")) {
+        for (let y = z.y; y < z.y + z.h; y++) for (let x = z.x; x < z.x + z.w; x++) expect("=HS-hs".includes(map.tile(x, y)), `${l.id} ${x},${y}`).toBe(false);
+      }
+    }
+  });
+
+  it("has two to four required arenas in every peaks level", () => {
+    for (const l of PEAKS) {
+      expect(l.arenas.filter((a) => !a.optional).length, l.id).toBeGreaterThanOrEqual(2);
+      expect(l.arenas.filter((a) => !a.optional).length, l.id).toBeLessThanOrEqual(4);
+    }
+  });
+
   it("has two to four arenas in every forest level", () => {
     for (const l of FOREST) expect(l.arenas.filter((a) => !a.optional).length).toBeGreaterThanOrEqual(2);
     for (const l of FOREST) expect(l.arenas.length).toBeLessThanOrEqual(4);
@@ -111,8 +156,7 @@ describe("LEVELS", () => {
   });
 
   it("gives every arena of every level its own layout", () => {
-    // shortcut: the stand-in peaks maps mirror forest arenas, some of them symmetric; P drops this filter with the real maps.
-    const layouts = LEVELS.filter((l) => !PEAKS.includes(l)).flatMap((l) =>
+    const layouts = LEVELS.flatMap((l) =>
       parseLevel(l).arenas.map((a) => {
         const floor = Array.from({ length: a.inner.h }, (_, dy) =>
           Array.from({ length: a.inner.w }, (_, dx) => {
@@ -149,6 +193,14 @@ describe("LEVELS", () => {
     const walls = castle.tiles.slice(hall.inner.y + 2, hall.inner.y + hall.inner.h - 2).flatMap((r) => [...r.slice(hall.inner.x + 2, hall.inner.x + hall.inner.w - 2)]);
     expect(walls.filter((c) => c === "o").length).toBeGreaterThanOrEqual(4);
     expect(castle.tiles.some((r) => r.includes(","))).toBe(false);
+  });
+
+  it("puts cairns, props and a chest trail along every peaks level", () => {
+    for (const l of PEAKS) {
+      expect(l.props.filter((p) => p.model === "cairn").length, l.id).toBeGreaterThanOrEqual(3);
+      expect(l.props.length, l.id).toBeGreaterThanOrEqual(8);
+      expect(parseLevel(l).chests.length, l.id).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it("puts a landmark, props and a chest trail along every forest level", () => {

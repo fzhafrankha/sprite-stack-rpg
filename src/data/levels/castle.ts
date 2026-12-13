@@ -57,6 +57,8 @@ export const castle: LevelDef = {
     { x: 16, y: 20, w: 22, h: 13, waves: [[{ enemy: "monsterLord", count: 1 }]] },
   ],
   props: [
+    { model: "brazier", tx: 22, ty: 24 },
+    { model: "brazier", tx: 32, ty: 26 },
     { model: "torch", tx: 9, ty: 38 },
     { model: "torch", tx: 17, ty: 38 },
     { model: "torch", tx: 30, ty: 10 },
@@ -64,6 +66,10 @@ export const castle: LevelDef = {
   ],
   canopy: [
 
+  ],
+  zones: [
+    { x: 21, y: 23, w: 3, h: 3, kind: "brazierFire" },
+    { x: 31, y: 25, w: 3, h: 3, kind: "brazierFire" },
   ],
   decorSeed: 1616,
 };

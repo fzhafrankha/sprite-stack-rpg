@@ -93,5 +93,8 @@ export const forest03: LevelDef = {
     { x: 1, y: 12, w: 5, h: 3 },
     { x: 9, y: 29, w: 5, h: 3 },
   ],
+  zones: [
+    { x: 21, y: 30, w: 3, h: 2, kind: "cursedPool" },
+  ],
   decorSeed: 303,
 };

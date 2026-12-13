@@ -1,6 +1,8 @@
+import { BOSSES } from "../config/enemies";
 import { BIOMES, biomeOf } from "../data/levels";
-import { MODELS } from "../stack/models";
+import { MODELS, type ModelName } from "../stack/models";
 import type { LevelDef, LevelMap, Rect } from "../types/level";
+import type { ZoneDef, ZoneKind } from "../types/status";
 import { isWalkableChar, MAIN_ROUTE, parseLevel, SIDE_ROUTE, TILE_SIZE } from "./levelMap";
 
 // The level design rules R1-R10, as numbers. Balance numbers live in src/config; these are level-design limits.
@@ -33,6 +35,12 @@ const CANOPY_CLEARANCE = 3;
 const LANDMARK_RANGE = 3;
 const MIN_SPAWNS = 2;
 const SOLID = "#o~%";
+/** In a biome with an ambient status, a campfire lies on the road at most this many tiles before each required gate. */
+const CAMPFIRE_GAP = 24;
+/** The prop a zone kind is drawn around. */
+const ZONE_PROPS: Partial<Record<ZoneKind, ModelName>> = { campfire: "campfire", brazierFire: "brazier" };
+/** Tiles no zone may cover: spawns, P, G and gates. */
+const NO_ZONE = "EPGDd";
 const INNER = { minW: 8, maxW: 26, minH: 6, maxH: 13 };
 
 const NEIGHBOURS = [
@@ -342,6 +350,31 @@ export function checkLevel(def: LevelDef): string[] {
   if (!biomeOf(def.biome).flowers) {
     const flower = where((c) => c === ",")[0];
     if (flower) out.push(`flower at ${flower.tx},${flower.ty} in the ${biomeOf(def.biome).name}`);
+  }
+
+  // Rule 14: zones. A hazard is always telegraphed by its art; it must also never be the only way through.
+  const biome = biomeOf(def.biome);
+  const zones = def.zones ?? [];
+  const within = (z: Rect, tx: number, ty: number): boolean => rectDistance(z, tx, ty) === 0;
+  zones.forEach((z, i) => {
+    if (!biome.zones.includes(z.kind)) out.push(`zone ${i}: ${z.kind} is not allowed in the ${biome.name}`);
+    const taken = cells.find((c) => NO_ZONE.includes(c.c) && within(z, c.tx, c.ty));
+    if (taken) out.push(`zone ${i}: covers ${taken.c} at ${taken.tx},${taken.ty}`);
+    const model = ZONE_PROPS[z.kind];
+    if (model && !def.props.some((p) => p.model === model && within(z, p.tx, p.ty))) out.push(`zone ${i}: ${z.kind} has no ${model}`);
+  });
+  // Ice only slides, so it may lie across the road, except inside a boss fight.
+  const bossFloors = map.arenas.filter((a) => a.waves.some((w) => w.some((e) => e.enemy in BOSSES))).map((a) => a.inner);
+  const harms = (z: ZoneDef, tx: number, ty: number): boolean =>
+    z.kind !== "campfire" && within(z, tx, ty) && (z.kind !== "icePatch" || bossFloors.some((f) => within(f, tx, ty)));
+  if (!flood([start], (tx, ty) => zones.some((z) => harms(z, tx, ty))).has(key(goal.tx, goal.ty))) out.push("hazard zones cut the way from P to G");
+  if (biome.ambient && chainOk) {
+    const fires = zones.filter((z) => z.kind === "campfire");
+    for (const a of required) {
+      const gate = Math.min(...a.gates.map((g) => chain.findIndex((p) => p.tx === g.tx && p.ty === g.ty)));
+      const warm = chain.slice(Math.max(0, gate - CAMPFIRE_GAP), gate).some((p) => fires.some((z) => within(z, p.tx, p.ty)));
+      if (!warm) out.push(`arena ${a.index}: no campfire in the ${CAMPFIRE_GAP} route tiles before its gate`);
+    }
   }
 
   // Rule 13: the stack-sprite budget; the same test levelLayers uses to decide which trees and rocks are drawn.

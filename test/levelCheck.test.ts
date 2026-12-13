@@ -243,3 +243,39 @@ describe("rule 13, budget", () => {
     expect(has({ ...BASE, props }, /\d+ stacked sprites > 260/)).toBe(true);
   });
 });
+
+describe("zones", () => {
+  type Zone = NonNullable<LevelDef["zones"]>[number];
+  const zone = (kind: Zone["kind"], x: number, y: number, w = 1, h = 1): Zone => ({ kind, x, y, w, h });
+  const zoned = (zones: Zone[], props: LevelDef["props"] = []): LevelDef => ({ ...BASE, zones, props });
+  const brazier = { model: "brazier" as const, tx: 4, ty: 7 };
+  it("a sheltered hazard off the road passes", () => expect(checkLevel(zoned([zone("brazierFire", 3, 7, 2, 2)], [brazier]))).toEqual([]));
+  it("only the biome's kinds", () => expect(has(zoned([zone("cursedPool", 4, 7)]), /zone 0: cursedPool is not allowed/)).toBe(true));
+  it("not on P", () => expect(has(zoned([zone("brazierFire", 2, 26)], [brazier]), /zone 0: covers P at 2,26/)).toBe(true));
+  it("not on a gate", () => expect(has(zoned([zone("brazierFire", 12, 5)], [brazier]), /zone 0: covers D at 12,5/)).toBe(true));
+  it("not on a spawn", () => expect(has(zoned([zone("brazierFire", 15, 3)], [brazier]), /zone 0: covers E at 15,3/)).toBe(true));
+  it("no hazard across the only way", () => {
+    expect(has(zoned([zone("brazierFire", 1, 10, 3, 1)], [brazier]), /hazard zones cut the way from P to G/)).toBe(true);
+  });
+  it("a hazard with a way round is fine", () => expect(has(zoned([zone("brazierFire", 2, 10, 1, 1)], [brazier]), /hazard zones/)).toBe(false));
+  it("a brazier zone holds its brazier", () => expect(has(zoned([zone("brazierFire", 3, 7)]), /zone 0: brazierFire has no brazier/)).toBe(true));
+
+  // The same map as a peaks level, so ice and campfires are allowed and the cold applies.
+  const cold = (zones: Zone[], props: LevelDef["props"] = []): LevelDef => ({ ...FOREST, biome: "frozenPeaks", zones, props: [...FOREST.props, ...props] });
+  const fire = { model: "campfire" as const, tx: 4, ty: 7 };
+  it("ice may cover the road", () => expect(has(cold([zone("icePatch", 1, 10, 3, 1)]), /hazard zones/)).toBe(false));
+  it("but not the whole way through a boss fight", () => {
+    const boss = { ...BASE.arenas[0]!, waves: [[{ enemy: "frostGiant" as const, count: 1 }]] };
+    const def = { ...cold([zone("icePatch", 17, 3, 1, 6)]), arenas: [boss, BASE.arenas[1]!, BASE.arenas[2]!] };
+    expect(has(def, /hazard zones cut the way/)).toBe(true);
+  });
+  it("a campfire zone holds its campfire", () => expect(has(cold([zone("campfire", 3, 7)]), /zone 0: campfire has no campfire/)).toBe(true));
+  it("the cold asks for a fire on the road before every required arena", () => {
+    expect(has(cold([]), /arena 0: no campfire in the 24 route tiles before its gate/)).toBe(true);
+    // Arena 0's first gate is at 12,5; the road passes 2..11,5 just before it.
+    const before = cold([zone("campfire", 4, 5, 1, 3)], [fire]);
+    expect(has(before, /arena 0: no campfire/)).toBe(false);
+    expect(has(before, /arena 1: no campfire/)).toBe(true);
+    expect(has(before, /arena 2: no campfire/)).toBe(false);
+  });
+});
