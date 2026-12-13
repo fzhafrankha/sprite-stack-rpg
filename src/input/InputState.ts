@@ -1,12 +1,13 @@
 import type { Vec } from "../types/shared";
 
-export type Action = "attack" | "skill" | "dash" | "potion" | "pause";
+export type Action = "attack" | "skill" | "dash" | "potion" | "item" | "pause";
 
 const ACTION_KEYS: Record<Action, readonly string[]> = {
   attack: ["KeyJ", "Space"],
   skill: ["KeyK"],
   dash: ["KeyL", "ShiftLeft", "ShiftRight"],
   potion: ["Digit1"],
+  item: ["Digit2"],
   pause: ["Escape"],
 };
 
