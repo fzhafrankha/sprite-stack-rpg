@@ -14,7 +14,8 @@ He fights through the Cursed Forest, one level after another. Near the end of ea
 monsters carry his wife off again, and a short scene shows it. The Goblin King guards the last
 forest level. When he falls, the Monster Lord takes her up into the Frozen Peaks, where the Frost
 Giant holds the last pass. When the Giant falls, the Lord hauls her cage out into the Scorched
-Desert, where the Sand Tyrant guards the way. Beyond it stands the castle, where the Monster Lord
+Desert, where the Sand Tyrant guards the way. When the Tyrant falls, the Lord takes her down into the
+Sunken Crypt, where the Bone Lich rules the dead. Beyond it stands the castle, where the Monster Lord
 waits for a duel, one on one. At the end the two are together again, and they remember their daughters.
 
 ## Biomes and their hazards
@@ -24,6 +25,7 @@ waits for a duel, one on one. At the end the two are together again, and they re
 | Cursed Forest   | 15     | Goblin King  | Spores    | Cursed pools poison                            |
 | Frozen Peaks    | 20     | Frost Giant  | Snow      | Cold, ice patches, ice shards that slow        |
 | Scorched Desert | 20     | Sand Tyrant  | Sandstorm | Heat, quicksand, gusts, stings and sand bolts  |
+| Sunken Crypt    | 20     | Bone Lich    | Mist      | Darkness, grasping hands, poison puddles       |
 | Castle          | 1      | Monster Lord | Embers    | Brazier fire burns                             |
 
 - Poison and burn hurt over a few seconds. Slow lowers your speed.
@@ -36,6 +38,11 @@ waits for a duel, one on one. At the end the two are together again, and they re
 - A sandstorm blows in gusts. Each one is announced by a sound and a sign, then pushes you sideways.
   Monsters are not pushed, and the wind never carries you into quicksand.
 - Scorpion stings poison, and the sand bolts of the dust mages slow.
+- In the crypt the dark closes in while you are away from a lantern. It only narrows your view: it
+  never hurts or slows you, and warnings of attacks stay visible through it.
+- Grasping hands show a mark on the ground, then reach up and hold you where you stand for a moment.
+  Dash to break free.
+- The slam of a bloated corpse leaves a puddle that poisons while you stand in it.
 - Every ground hazard is marked on the ground, and each effect on you is listed under your health
   with a symbol, its name and a bar. Apart from the sandstorm's gusts, weather is only for looks.
 
@@ -188,14 +195,15 @@ Title -> (new game: opening scene) -> Map -> Level -> scene -> Results -> next L
                                                 \-> You fell -> Retry, Shop or Map
 Forest 15 (Goblin King) -> scene: to the peaks -> Results -> Peaks 1 ... Peaks 20 (Frost Giant)
 Peaks 20 -> scene: to the desert -> Results -> Desert 1 ... Desert 20 (Sand Tyrant)
-Desert 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
+Desert 20 -> scene: to the crypt -> Results -> Crypt 1 ... Crypt 20 (Bone Lich)
+Crypt 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
 ```
 
 - A scene plays the first time a level is cleared; replays go straight to the results. The ending plays on the first clear of the castle.
 - Scenes can be skipped with the Skip button or Escape, Enter or Space.
 - The shop opens from the map, the results and the death screen.
 - Each part of the game has its own music: title and map, the forest, the peaks, the desert, the
-  boss fights, the castle and the ending.
+  crypt, the boss fights, the castle and the ending.
 
 ## How it is put together
 
@@ -214,7 +222,7 @@ Desert 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending 
 | `src/audio/`  | Sound effects and the music sequencer, both synthesised with Web Audio                |
 | `src/save/`   | Versioned save in `localStorage`                                                      |
 | `src/config/` | Balance numbers (checked on load) and presentation tuning                             |
-| `src/data/`   | The 56 level maps, the list of biomes and the cutscenes, as data                      |
+| `src/data/`   | The 76 level maps, the list of biomes and the cutscenes, as data                      |
 | `public/art/` | Slice images, backdrops and the map pages                                             |
 | `test/`       | Unit tests                                                                            |
 
