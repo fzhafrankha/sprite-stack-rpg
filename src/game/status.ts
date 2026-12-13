@@ -68,6 +68,11 @@ export class HeroStatus {
     return this.out.sink;
   }
 
+  /** Whether a hero with his feet at `at` stands in quicksand. */
+  onQuicksand(at: Vec): boolean {
+    return this.inZone(at, "quicksand");
+  }
+
   get warmLeftMs(): number {
     return Math.max(0, this.warmMs);
   }
@@ -150,7 +155,7 @@ export class HeroStatus {
   private wade(dtMs: number, at: Vec): void {
     const { speedMul, sunkSpeedMul, sinkMs, riseMs, tickMs, damage } = STATUS.quicksand;
     const { out } = this;
-    if (!this.inZone(at, "quicksand")) {
+    if (!this.onQuicksand(at)) {
       out.sink = Math.max(0, out.sink - dtMs / riseMs);
       this.since.sink = 0;
       return;

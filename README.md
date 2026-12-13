@@ -34,7 +34,7 @@ waits for a duel, one on one. At the end the two are together again, and they re
 - Quicksand slows you and pulls you down the longer you stay. Once you are under it hurts. Dash to
   get out.
 - A sandstorm blows in gusts. Each one is announced by a sound and a sign, then pushes you sideways.
-  Monsters are not pushed.
+  Monsters are not pushed, and the wind never carries you into quicksand.
 - Scorpion stings poison, and the sand bolts of the dust mages slow.
 - Every ground hazard is marked on the ground, and each effect on you is listed under your health
   with a symbol, its name and a bar. Apart from the sandstorm's gusts, weather is only for looks.

@@ -4,6 +4,7 @@ import { STATUS, STORM } from "../src/config/status";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
 import { resolveHero } from "../src/game/loadout";
 import { HeroStatus, STATUS_LABEL, type StatusEnv } from "../src/game/status";
+import { MAX_FRAME_MS } from "../src/game/time";
 import { DEFAULT_SAVE } from "../src/save/save";
 import type { Vec } from "../src/types/shared";
 import type { ZoneKind } from "../src/types/status";
@@ -326,6 +327,40 @@ describe("sandstorm push", () => {
     expect(battle.hero.vx).toBe(hero.speed + STORM.pushPxPerSec);
     expect(battle.enemies[0]!.vx).toBeLessThan(0);
     expect(Math.abs(battle.enemies[0]!.vx)).toBeLessThanOrEqual(BALANCE.enemies.grunt.speed);
+  });
+
+  /** Stands on open ground for a whole gust, with a column of quicksand `tiles` columns away along x. */
+  const gustTowards = (dir: 1 | -1, frameMs: number): { battle: Battle; sand: number } => {
+    const start = Math.floor(OPEN.start.x / 16);
+    const sand = start + dir * 2;
+    const zones = [{ kind: "quicksand" as const, x: sand, y: 0, w: 1, h: 9 }];
+    const battle = new Battle(OPEN, hero, BALANCE, 0, 1, { ambient: null, relief: [], storm: true, zones });
+    battle.step((dir === 1 ? 0 : STORM.everyMs) + STORM.everyMs - STORM.blowMs, idle);
+    for (let t = 0; t < STORM.blowMs; t += frameMs) {
+      battle.hero.x += (battle.hero.vx * frameMs) / 1000;
+      battle.step(frameMs, idle);
+    }
+    return { battle, sand };
+  };
+
+  it.each([
+    [1, DT],
+    [-1, DT],
+    [1, MAX_FRAME_MS],
+  ] as const)("never carries the hero into quicksand (blowing %i, %d ms frames)", (dir, frameMs) => {
+    const { battle, sand } = gustTowards(dir, frameMs);
+    const edge = (dir === 1 ? sand : sand + 1) * 16;
+    // Carried all the way to the edge, and not a step further.
+    expect(Math.abs(edge - battle.hero.x)).toBeLessThanOrEqual(STORM.holdPx);
+    expect((edge - battle.hero.x) * dir).toBeGreaterThan(0);
+    expect(battle.status.sink).toBe(0);
+  });
+
+  it("does not drag a hero who is already in quicksand", () => {
+    const zones = [{ kind: "quicksand" as const, x: 0, y: 0, w: 30, h: 9 }];
+    const battle = new Battle(OPEN, hero, BALANCE, 0, 1, { ambient: null, relief: [], storm: true, zones });
+    battle.step(blowAt, idle);
+    expect(battle.hero.vx).toBe(0);
   });
 
   it("does not make a hero who stands still look like he walks", () => {

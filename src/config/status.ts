@@ -23,9 +23,10 @@ for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`
 
 /**
  * Sandstorm gusts: calm, then warnMs of warning, then blowMs of pushing the hero at pushPxPerSec, at the end
- * of every everyMs. The direction swaps each gust.
+ * of every everyMs. The direction swaps each gust. holdPx: the wind stops this far short of quicksand, more
+ * than the hero can drift in one slow frame.
  */
-export const STORM = { everyMs: 11_000, warnMs: 1200, blowMs: 2200, pushPxPerSec: 38 };
+export const STORM = { everyMs: 11_000, warnMs: 1200, blowMs: 2200, pushPxPerSec: 38, holdPx: 3 };
 numbers(STORM, STORM, "storm");
 
 /**

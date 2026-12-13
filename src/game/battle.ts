@@ -365,7 +365,9 @@ export class Battle {
     hero.vy = this.glide.y += (wantY - this.glide.y) * grip;
     // The gust is added on top, outside the glide, so ice does not pile it up.
     const gust = this.status.env.storm ? stormAt(this.status.clockMs) : null;
-    const blown = gust?.phase === "blow";
+    // The wind never takes him into quicksand, nor drags him about once he is in it.
+    const blown =
+      gust?.phase === "blow" && !this.status.onQuicksand(hero) && !this.status.onQuicksand({ x: hero.x + gust.dir * STORM.holdPx, y: hero.y });
     if (blown) hero.vx += gust.dir * STORM.pushPxPerSec;
     this.drifting = blown && this.glide.x === 0 && this.glide.y === 0;
 
