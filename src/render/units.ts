@@ -339,13 +339,15 @@ export class UnitRenderer {
     }
   }
 
-  /** In the dark a winding enemy also wears a steady ring, since its tint cannot be seen. */
+  /** A steady ring: in the dark every winding enemy wears one, since its tint cannot be seen; a boss always does. */
   private drawWindups(g: Phaser.GameObjects.Graphics): void {
-    if (!this.dark || this.battle.phase !== "playing") return;
+    if (this.battle.phase !== "playing") return;
     const { color, lineAlpha } = FEEL.windupRing;
     for (const enemy of this.battle.enemies) {
-      if (enemy.brain.phase !== "windup") continue;
-      const width = BALANCE.enemies[enemy.kind].bodyPx + 6;
+      if (enemy.brain.phase !== "windup" || !(this.dark || enemy.kind in BOSSES)) continue;
+      // A boss's ring is wide enough to show round its sprite from underneath.
+      const { bodyPx } = BALANCE.enemies[enemy.kind];
+      const width = enemy.kind in BOSSES ? bodyPx * 2 : bodyPx + 6;
       g.lineStyle(1, color, lineAlpha).strokeEllipse(enemy.x, enemy.y, width, width / 2);
     }
   }

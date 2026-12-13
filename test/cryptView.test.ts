@@ -122,20 +122,25 @@ describe("telegraphs in the crypt's dark", () => {
 });
 
 describe("a large boss winding up", () => {
-  it.each(["boneLich", "goblinKing", "frostGiant", "sandTyrant", "monsterLord"] as const)("%s turns red without becoming a solid shape", (kind) => {
+  it.each(["boneLich", "goblinKing", "frostGiant", "sandTyrant", "monsterLord"] as const)("%s turns red without becoming a solid shape, and wears a ring", (kind) => {
     const battle = new Battle(gridOf(PILLARS), resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 0, 1);
     battle.god = true;
     const { things, scene } = stage();
     const app = { hud: { boss: (): void => {} }, sfx: { play: (): void => {} }, save: DEFAULT_SAVE } as unknown as App;
     const units = new UnitRenderer(scene, app, battle, parseLevel(LEVELS[0]!));
     battle.spawn(kind, { x: battle.hero.x - 20, y: battle.hero.y });
+    const [, warnings] = things.filter((t) => t.made === "graphics");
     const modes = new Set<number>();
+    let ringed = false;
     for (let t = 0; t < 6000; t += 16) {
       for (const e of battle.step(16, idle)) if (e.type === "spawn") units.apply(e);
+      warnings!.calls.length = 0;
       units.draw();
+      ringed ||= warnings!.calls.includes("strokeEllipse");
       const image = things.find((x) => x.made === `${BALANCE.enemies[kind].model}-stack`);
       if (battle.enemies[0]?.brain.phase === "windup") modes.add(image!.tintMode);
     }
     expect([...modes]).toEqual([0]);
+    expect(ringed).toBe(true);
   });
 });
