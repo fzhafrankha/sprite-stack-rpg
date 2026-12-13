@@ -10,6 +10,8 @@ import type { BrainState, BrainOut } from "./enemies/types";
 import { TILE_SIZE } from "./levelMap";
 import { clearSpot, steer, type Grid } from "./path";
 import { castSkill } from "./skills";
+import { HeroStatus, NO_STATUS_ENV, type StatusEnv } from "./status";
+import type { StatusView } from "../types/status";
 
 export interface Intent {
   move: Vec;
@@ -115,6 +117,8 @@ function seeded(seed: number): () => number {
 /** One attempt at a level: every combat rule, no rendering. Waves and the win belong to the level run. */
 export class Battle {
   readonly hero: Hero;
+  /** The hero's poison, burn, slow and cold; Battle applies what its step returns. */
+  readonly status: HeroStatus;
   enemies: Enemy[] = [];
   phase: Phase = "playing";
   /** Every hit on the hero is multiplied by this. Writable: assist mode can be switched mid-level. */
@@ -142,7 +146,9 @@ export class Battle {
     private readonly balance: Balance,
     potions: number,
     seed = 1,
+    env: StatusEnv = NO_STATUS_ENV,
   ) {
+    this.status = new HeroStatus(env);
     const { start } = grid;
     this.hero = { ...start, hp: stats.maxHp, potions, vx: 0, vy: 0, facing: 0, ...fresh(start) };
     this.rng = seeded(seed);
@@ -162,6 +168,11 @@ export class Battle {
 
   get dashing(): boolean {
     return this.now < this.dashUntil;
+  }
+
+  /** The hero's statuses as the HUD lists them. */
+  statusViews(): StatusView[] {
+    return this.status.views();
   }
 
   skillReadyIn(): number {

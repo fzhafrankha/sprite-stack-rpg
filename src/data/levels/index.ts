@@ -49,6 +49,9 @@ export const BIOMES: readonly BiomeDef[] = [
     track: "forest",
     intro: null,
     objective: "Reach the shrine",
+    ambient: null,
+    weather: "spores",
+    zones: ["cursedPool"],
   },
   {
     id: "frozenPeaks",
@@ -62,8 +65,21 @@ export const BIOMES: readonly BiomeDef[] = [
     track: "peaks",
     intro: "toPeaks",
     objective: "Reach the shrine",
+    ambient: "cold",
+    weather: "snow",
+    zones: ["icePatch", "campfire"],
   },
-  { id: "castle", name: "Castle", levels: [castle], track: "castle", intro: "toCastle", objective: "Reach the cage" },
+  {
+    id: "castle",
+    name: "Castle",
+    levels: [castle],
+    track: "castle",
+    intro: "toCastle",
+    objective: "Reach the cage",
+    ambient: null,
+    weather: "embers",
+    zones: ["brazierFire"],
+  },
 ];
 
 /** Every level in play order; a level's index here is its number everywhere else (save, flow, map). */

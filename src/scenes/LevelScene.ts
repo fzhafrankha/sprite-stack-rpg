@@ -11,10 +11,12 @@ import { resolveHero } from "../game/loadout";
 import { isPaused, nextMenu, pauseReasons, screenFor, watchPause } from "../game/pause";
 import { LevelRun, type RunEvent } from "../game/run";
 import { clampDelta } from "../game/time";
+import { createWeather, type Weather } from "../fx/weather";
 import { LevelCamera } from "../render/camera";
 import { buildLayers, type LevelLayers } from "../render/levelLayers";
 import { ObjectiveMarker, objectiveText } from "../render/objective";
 import { UnitRenderer } from "../render/units";
+import { drawZones } from "../render/zones";
 import type { App } from "../types/app";
 import type { Screen, TrackId } from "../types/flow";
 import type { LevelMap } from "../types/level";
@@ -34,6 +36,7 @@ export class LevelScene extends Phaser.Scene {
   private run!: LevelRun;
   private units!: UnitRenderer;
   private layers!: LevelLayers;
+  private weather!: Weather;
   private marker!: ObjectiveMarker;
   private camera!: LevelCamera;
   private lineKey = -1;
@@ -67,10 +70,14 @@ export class LevelScene extends Phaser.Scene {
       start: this.map.start,
       solid: (tx: number, ty: number): boolean => this.map.solid(tx, ty) || props.has(ty * this.map.width + tx),
     };
-    const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions));
+    const biome = biomeOf(def.biome);
+    const env = { ambient: biome.ambient, zones: def.zones ?? [] };
+    const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions, undefined, env));
     const chestCoins = chestCoinsAt(this.index);
     this.run = new LevelRun(this.map, battle, save.progress.chests[def.id] ?? [], chestCoins);
     this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
+    drawZones(this, this.map);
+    this.weather = createWeather(this, biome.weather, () => save.settings);
     this.units = new UnitRenderer(this, this.app, battle, this.map);
     this.marker = new ObjectiveMarker(this, () => save.settings.reducedMotion);
     this.bodies = new LevelBodies(this, this.map, battle);
@@ -90,6 +97,8 @@ export class LevelScene extends Phaser.Scene {
       hud.show("none");
       hud.objective("");
       hud.boss(null);
+      hud.status([]);
+      this.weather.destroy();
       unwatch();
     });
   }
@@ -103,12 +112,14 @@ export class LevelScene extends Phaser.Scene {
     const dt = this.paused ? 0 : clampDelta(delta);
     this.camera.update(battle.hero, this.run.locked, dt);
     this.layers.update(battle.hero);
+    this.weather.update(dt);
     this.marker.update(this.run.objective(), this.cameras.main, dt);
     this.showObjective();
     const { hero } = battle;
     const { maxHp } = this.stats;
     const [chunk, skillReadyIn, coins] = [battle.chunk(hero), battle.skillReadyIn(), this.app.save.coins];
     this.app.hud.set({ hp: hero.hp, chunk, maxHp, potions: hero.potions, coins, skillReadyIn });
+    this.app.hud.status(battle.statusViews());
     if (!this.left && battle.phase !== "playing" && battle.sinceEnd() >= END_DELAY_MS) this.end();
   }
 

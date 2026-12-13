@@ -34,7 +34,7 @@ const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {
   dashMs: true,
   dashCooldownMs: true,
 };
-const ENEMY_FIELDS: Record<Exclude<keyof EnemyDef, "behavior" | "model">, true> = {
+const ENEMY_FIELDS: Record<Exclude<keyof EnemyDef, "behavior" | "model" | "inflicts">, true> = {
   maxHp: true,
   speed: true,
   damage: true,

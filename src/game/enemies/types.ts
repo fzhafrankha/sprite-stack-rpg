@@ -1,5 +1,6 @@
 import type { ModelName } from "../../stack/models";
 import type { EnemyDef, EnemyId, Vec } from "../../types/shared";
+import type { StatusId } from "../../types/status";
 import type { Enemy, Hero } from "../battle";
 
 /** An enemy's private memory between steps. phase "windup" lights the warning tint. */
@@ -35,7 +36,16 @@ export interface BrainOut {
   /** Melee, checked at once against the hero's distance. */
   strike?: { reach: number; damage: number };
   /** Every shot of one cast, released in the same step. */
-  shoot?: { angle: number; speed: number; damage: number; model: ModelName; /** Distance from the shooter at which the shot appears; at least muzzlePx. */ startPx?: number }[];
+  shoot?: {
+    angle: number;
+    speed: number;
+    damage: number;
+    model: ModelName;
+    /** Distance from the shooter at which the shot appears; at least muzzlePx. */
+    startPx?: number;
+    /** Put on the hero when the shot hits. */
+    status?: StatusId;
+  }[];
   /** Damage lands after delayMs if the hero is inside. All the areas of one cast are raised in the same step. */
   hazard?: {
     shape: "circle" | "line";

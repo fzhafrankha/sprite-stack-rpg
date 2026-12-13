@@ -2,6 +2,7 @@ import type { Grid } from "../game/path";
 import type { ModelName } from "../stack/models";
 import type { CutsceneId, TrackId } from "./flow";
 import type { EnemyId, Vec } from "./shared";
+import type { StatusId, WeatherId, ZoneDef, ZoneKind } from "./status";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 /** `<prefix>-NN` per biome, and the castle; parseLevel rejects any id that is not in LEVELS. */
@@ -20,6 +21,11 @@ export interface BiomeDef {
   intro: CutsceneId | null;
   /** The HUD line once every arena is cleared. */
   objective: string;
+  /** A status the biome itself puts on the hero (the peaks' cold); null for none. */
+  ambient: StatusId | null;
+  weather: WeatherId | null;
+  /** The zone kinds its levels may mark out. */
+  zones: readonly ZoneKind[];
 }
 
 export interface TilePos {
@@ -68,6 +74,8 @@ export interface LevelDef {
   arenas: ArenaDef[];
   props: PropDef[];
   canopy: Rect[];
+  /** Hazard and shelter areas; only kinds the biome allows. */
+  zones?: ZoneDef[];
   decorSeed: number;
 }
 

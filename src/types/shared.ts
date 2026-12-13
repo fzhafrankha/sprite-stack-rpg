@@ -1,5 +1,6 @@
 import type { ModelName } from "../stack/models";
 import type { LevelId } from "./level";
+import type { StatusId } from "./status";
 
 export interface Vec {
   x: number;
@@ -59,6 +60,8 @@ export interface EnemyDef {
   projectileSpeed: number;
   aoeRadius: number;
   lungeSpeed: number;
+  /** A status its hits put on the hero (the ice shaman's shard slows). */
+  inflicts?: StatusId;
 }
 
 /** A hero with the save's sword, armor and skill tier applied: what a battle uses. */

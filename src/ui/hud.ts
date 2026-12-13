@@ -1,4 +1,5 @@
 import type { InputState } from "../input/InputState";
+import type { StatusView } from "../types/status";
 
 /** What covers the game. The level end screens belong to the router. */
 export type HudScreen = "none" | "pause" | "rotate";
@@ -72,6 +73,12 @@ export class Hud {
     const potion = this.root.ownerDocument.querySelector('#controls [data-action="potion"]');
     if (potion) potion.textContent = `Potion ${v.potions}`;
   }
+
+  /**
+   * The hero's statuses, each a label with its level, never colour alone. Called every frame: it must only touch
+   * the DOM when the list changes. shortcut: a stub that shows nothing; the flow stream fills it in.
+   */
+  status(_views: readonly StatusView[]): void {}
 
   /** What the player should do now; empty hides it. */
   objective(text: string): void {
