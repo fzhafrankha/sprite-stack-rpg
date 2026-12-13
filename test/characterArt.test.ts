@@ -68,7 +68,7 @@ describe("character art", () => {
   }
 
   // A new creature must not ship as a byte copy of the model it was stubbed from.
-  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball, CHARACTER_MODELS.flameDancer, CHARACTER_MODELS.paladin, CHARACTER_MODELS.sword, CHARACTER_MODELS.swordThorn, CHARACTER_MODELS.swordKings, CHARACTER_MODELS.swordEmber, CHARACTER_MODELS.swordFrost, CHARACTER_MODELS.swordVenom]) {
+  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball, CHARACTER_MODELS.flameDancer, CHARACTER_MODELS.paladin, CHARACTER_MODELS.sword, CHARACTER_MODELS.swordThorn, CHARACTER_MODELS.swordKings, CHARACTER_MODELS.swordEmber, CHARACTER_MODELS.swordFrost, CHARACTER_MODELS.swordVenom, CHARACTER_MODELS.sandRaider, CHARACTER_MODELS.scorpion, CHARACTER_MODELS.dustMage, CHARACTER_MODELS.mummy, CHARACTER_MODELS.sandTyrant, CHARACTER_MODELS.sandBolt]) {
     it(`${m.key} has its own art`, async () => {
       const own = JSON.stringify(await indexRows(`public/art/${m.key}.png`));
       for (const other of Object.values(CHARACTER_MODELS)) {

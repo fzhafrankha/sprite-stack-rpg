@@ -120,4 +120,9 @@ export const WEATHER = {
     sandstorm: { frame: 4, count: 30, vx: 40, vy: 6, sway: 3, alpha: 0.7, flicker: false },
   },
   gust: { frame: 3, count: 4, everyMs: 7000, ms: 2000, vx: 300 },
+  /**
+   * The sandstorm's look (its timing is STORM in config/status): a still heat haze, and chevrons on the upwind edge
+   * while it warns and blows (markY: shares of the screen height). grainVx and streakVx are the speeds in a blow.
+   */
+  storm: { grainVx: 260, streakVx: 340, streakTint: 0xecc98a, markFrame: 5, markScale: 2, markInset: 14, markY: [0.34, 0.44, 0.54], haze: 0xf2a24e, hazeAlpha: 0.1 },
 } as const;

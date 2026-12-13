@@ -29,6 +29,20 @@ class Dot {
     this.alpha = a;
     return this;
   }
+  flipX = false;
+  setFlipX(v: boolean): this {
+    this.flipX = v;
+    return this;
+  }
+  setScale(): this {
+    return this;
+  }
+  setTint(): this {
+    return this;
+  }
+  setOrigin(): this {
+    return this;
+  }
   setScrollFactor(): this {
     return this;
   }
@@ -40,13 +54,18 @@ class Dot {
   }
 }
 
-function sky(id: WeatherId | null, over: Partial<Settings> = {}): { dots: Dot[]; settings: Settings; run: (ms: number) => void; destroy: () => void } {
+function sky(id: WeatherId | null, over: Partial<Settings> = {}): { dots: Dot[]; settings: Settings; run: (ms: number) => void; at: (stormMs: number) => void; destroy: () => void } {
   const dots: Dot[] = [];
   const scene = {
     scale: { width: 480, height: 270 },
     add: {
       image: (x: number, y: number, key: string, frame: number): Dot => {
         const dot = new Dot(x, y, key, frame);
+        dots.push(dot);
+        return dot;
+      },
+      rectangle: (x: number, y: number): Dot => {
+        const dot = new Dot(x, y, "haze", -1);
         dots.push(dot);
         return dot;
       },
@@ -57,7 +76,8 @@ function sky(id: WeatherId | null, over: Partial<Settings> = {}): { dots: Dot[];
   const run = (ms: number): void => {
     for (let t = 0; t < ms; t += 16) weather.update(16);
   };
-  return { dots, settings, run, destroy: () => weather.destroy() };
+  const at = (stormMs: number): void => weather.update(16, stormMs);
+  return { dots, settings, run, at, destroy: () => weather.destroy() };
 }
 
 const shown = (dots: Dot[]): Dot[] => dots.filter((d) => d.visible);
@@ -70,7 +90,7 @@ const alphas = (dots: Dot[], run: (ms: number) => void): number => {
   }
   return seen.size;
 };
-const IDS: WeatherId[] = ["spores", "snow", "embers"];
+const IDS: WeatherId[] = ["spores", "snow", "embers", "sandstorm"];
 
 describe("weather", () => {
   it.each(IDS)("%s moves, stays on screen and never passes the particle cap", (id) => {
@@ -78,7 +98,7 @@ describe("weather", () => {
     const start = places(dots);
     run(30_000);
     expect(dots.length).toBeLessThanOrEqual(WEATHER.maxParticles);
-    expect(dots.every((d) => d.key === "weather")).toBe(true);
+    expect(dots.every((d) => d.key === "weather" || d.key === "haze")).toBe(true);
     expect(places(dots)).not.toBe(start);
     for (const d of shown(dots)) {
       expect(d.x).toBeGreaterThanOrEqual(-WEATHER.margin);
@@ -93,7 +113,8 @@ describe("weather", () => {
     run(16);
     const still = places(dots);
     run(20_000);
-    expect(shown(dots).length).toBeLessThanOrEqual(WEATHER.reducedParticles);
+    // The sandstorm's still haze is not a particle.
+    expect(shown(dots).filter((d) => d.key === "weather").length).toBeLessThanOrEqual(WEATHER.reducedParticles);
     expect(places(dots)).toBe(still);
     settings.reducedMotion = false;
     run(16);
@@ -128,5 +149,49 @@ describe("weather", () => {
     destroy();
     expect(dots.every((d) => d.destroyed)).toBe(true);
     expect(sky(null).dots).toHaveLength(0);
+  });
+
+  describe("sandstorm", () => {
+    // STORM: every 11 s, 1.2 s of warning from 7600 ms, 2.2 s of blowing from 8800 ms; the next one blows the other way.
+    const CALM = 1000;
+    const WARN = 8000;
+    const BLOW = 9500;
+    const marks = (dots: Dot[]): Dot[] => shown(dots).filter((d) => d.frame === 5);
+    const streaks = (dots: Dot[]): Dot[] => shown(dots).filter((d) => d.frame === 3);
+
+    it("shows warning marks before and while it blows, on the side it comes from", () => {
+      const { dots, at } = sky("sandstorm");
+      at(CALM);
+      expect(marks(dots)).toHaveLength(0);
+      at(WARN);
+      expect(marks(dots).length).toBeGreaterThan(0);
+      expect(marks(dots).every((d) => d.x < 240 && !d.flipX)).toBe(true);
+      expect(streaks(dots)).toHaveLength(0);
+      at(BLOW);
+      expect(marks(dots).length).toBeGreaterThan(0);
+      expect(streaks(dots).length).toBeGreaterThan(0);
+      at(11_000 + WARN);
+      expect(marks(dots).every((d) => d.x > 240 && d.flipX)).toBe(true);
+    });
+
+    it("keeps still warning marks with reducedMotion, and no streaks", () => {
+      const { dots, at } = sky("sandstorm", { reducedMotion: true });
+      at(WARN);
+      const still = places(dots);
+      expect(marks(dots).length).toBeGreaterThan(0);
+      at(BLOW);
+      expect(places(dots)).toBe(still);
+      expect(streaks(dots)).toHaveLength(0);
+    });
+
+    it("never blinks with flash off", () => {
+      const { dots, at } = sky("sandstorm", { flash: false });
+      at(WARN);
+      const first = dots.map((d) => d.alpha).join();
+      for (const ms of [WARN + 100, BLOW, BLOW + 300, CALM]) {
+        at(ms);
+        expect(dots.map((d) => d.alpha).join()).toBe(first);
+      }
+    });
   });
 });

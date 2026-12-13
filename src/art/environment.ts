@@ -64,8 +64,8 @@ export const ENVIRONMENT_IMAGES = {
   mapDesert: { key: "mapDesert", frameW: 480, frameH: 270, w: 480, h: 270 },
   /** Ground marks of the hazard zones, one frame per ZoneKind in ZONE_FRAMES order. */
   zones: { key: "zones", frameW: 16, frameH: 16, w: 112, h: 16 },
-  /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak, 4 sand grain. */
-  weather: { key: "weather", frameW: 8, frameH: 8, w: 40, h: 8 },
+  /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak, 4 sand grain, 5 storm warning chevron (points +x). */
+  weather: { key: "weather", frameW: 8, frameH: 8, w: 48, h: 8 },
 } as const satisfies Record<string, ImageDef>;
 
 export const BIOME_ART: Record<BiomeId, BiomeArt> = {
@@ -118,7 +118,7 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
       { key: "bgDesertNear", factor: 0.45, y: 150 },
     ],
     /** The bottom rows of bgDesertFar. */
-    fog: 0x4f6a92,
+    fog: 0x6b3f2a,
     goal: "shrine",
     caged: false,
     aligned: false,

@@ -1,5 +1,7 @@
 import type Phaser from "phaser";
 import { WEATHER } from "../config/feel";
+import { STORM } from "../config/status";
+import { stormAt } from "../game/storm";
 import { DEPTH } from "../render/depth";
 import type { Settings } from "../types/shared";
 import type { WeatherId } from "../types/status";
@@ -15,13 +17,14 @@ const spread = (i: number, step: number): number => (i * step) % 1;
 
 /**
  * The biome's weather over a level, screen-fixed above the world. It reads the settings every frame, so the
- * flash and reducedMotion choices apply at once: reducedMotion leaves a few still specks, flash off stops
- * the ember flicker. All images are made once and moved; nothing is allocated per frame.
+ * flash and reducedMotion choices apply at once: reducedMotion leaves a few still specks (and still storm
+ * warning marks), flash off stops the ember flicker. All images are made once and moved.
  */
 export function createWeather(scene: Phaser.Scene, id: WeatherId | null, settings: () => Settings): Weather {
   if (!id) return { update: () => {}, destroy: () => {} };
   const kind = WEATHER.kinds[id];
-  const { margin, gust } = WEATHER;
+  const { margin, gust, storm } = WEATHER;
+  const sandstorm = id === "sandstorm";
   const spanX = scene.scale.width + margin * 2;
   const spanY = scene.scale.height + margin * 2;
   const wrap = (v: number, span: number): number => ((((v + margin) % span) + span) % span) - margin;
@@ -41,8 +44,33 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
     /** Its own pace and sway, 0..1. */
     own: spread(i + 1, 0.569840),
   }));
-  const streaks = id === "snow" ? Array.from({ length: Math.min(gust.count, WEATHER.maxParticles - count) }, () => speck(gust.frame)) : [];
+  const streaks = id === "snow" || sandstorm ? Array.from({ length: Math.min(gust.count, WEATHER.maxParticles - count) }, () => speck(gust.frame)) : [];
+  const marks = sandstorm ? storm.markY.map(() => speck(storm.markFrame).setScale(storm.markScale).setAlpha(1)) : [];
+  const haze = sandstorm
+    ? scene.add
+        .rectangle(0, 0, scene.scale.width, scene.scale.height, storm.haze, storm.hazeAlpha)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(DEPTH.OVERLAY - 2)
+    : null;
+  if (sandstorm) for (const s of streaks) s.setTint(storm.streakTint);
   let time = 0;
+  /** What stormAt() is read with: the battle clock when the level passes it. */
+  let clock = 0;
+
+  /** Warning marks from the warning to the end of the blow, streaks only while it blows, all from stormAt() like the push. */
+  const drawStorm = (reducedMotion: boolean): void => {
+    const { phase, dir } = stormAt(clock);
+    for (let i = 0; i < marks.length; i++) {
+      const x = dir > 0 ? storm.markInset : scene.scale.width - storm.markInset;
+      marks[i]!.setVisible(phase !== "calm").setFlipX(dir < 0).setPosition(x, scene.scale.height * storm.markY[i]!);
+    }
+    const since = (clock % STORM.everyMs) - (STORM.everyMs - STORM.blowMs);
+    for (let i = 0; i < streaks.length; i++) {
+      const x = wrap(spread(i + 1, 0.618034) * spanX + (dir * since * storm.streakVx) / 1000, spanX);
+      streaks[i]!.setVisible(!reducedMotion && phase === "blow").setPosition(x, spread(i + 1, 0.754877) * spanY - margin);
+    }
+  };
 
   const draw = (): void => {
     const { reducedMotion, flash } = settings();
@@ -55,6 +83,7 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
       const flicker = kind.flicker && flash && !reducedMotion ? 0.7 + 0.3 * Math.sin((time / 1000 + p.own) * Math.PI * 4) : 1;
       p.image.setAlpha(kind.alpha * flicker);
     }
+    if (sandstorm) return drawStorm(reducedMotion);
     // A gust crosses the screen at the end of every period. Looks only: nothing is pushed by it.
     const since = (time % gust.everyMs) - (gust.everyMs - gust.ms);
     for (let i = 0; i < streaks.length; i++) {
@@ -67,12 +96,17 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
   draw();
 
   return {
-    update(dtMs: number): void {
-      if (!settings().reducedMotion) {
-        time += dtMs;
+    update(dtMs: number, stormMs?: number): void {
+      const still = settings().reducedMotion;
+      if (!still) time += dtMs;
+      clock = stormMs ?? time;
+      if (!still) {
+        // Sand drifts the way the next gust comes from, and races while it blows.
+        const gustNow = sandstorm ? stormAt(clock) : null;
+        const vx = gustNow ? gustNow.dir * (gustNow.phase === "blow" ? storm.grainVx : kind.vx) : kind.vx;
         for (const p of specks) {
           const pace = (0.7 + p.own * 0.6) * (dtMs / 1000);
-          p.x = wrap(p.x + kind.vx * pace, spanX);
+          p.x = wrap(p.x + vx * pace, spanX);
           p.y = wrap(p.y + kind.vy * pace, spanY);
         }
       }
@@ -80,7 +114,8 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
     },
     destroy(): void {
       for (const p of specks) p.image.destroy();
-      for (const s of streaks) s.destroy();
+      for (const s of [...streaks, ...marks]) s.destroy();
+      haze?.destroy();
     },
   };
 }
