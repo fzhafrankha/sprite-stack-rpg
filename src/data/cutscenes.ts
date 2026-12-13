@@ -143,14 +143,15 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     pan: 0,
     actors: [
       ...treeLine([40, 440], 188),
-      { model: "knight", keys: keys([0, 150, 202, E], [4200, 150, 202, E], [5400, 250, 202, E]) },
+      { model: "knight", keys: keys([0, 150, 202, E], [4300, 150, 202, E], [5500, 260, 202, E]) },
       { model: "goblinKing", keys: keys([0, 240, 200, W], [1000, 240, 200, W], [1700, 240, 200, W + TURN * 2, 8], [2500, 240, 200, W + TURN * 3, 0, 0]) },
-      { model: "beloved", keys: keys([1800, 330, 202, W], [3900, 330, 202, W], [4100, 330, 202, E], [5500, 560, 202, E]) },
+      // Swept off her feet and carried away.
+      { model: "beloved", keys: keys([1800, 330, 202, W], [3900, 330, 202, W], [4200, 340, 202, W, 12], [5500, 560, 202, W, 20]) },
       // The Lord is only a shadow: a dark silhouette striding in from the right.
       {
         model: "monsterLord",
         tint: 0x1a1c2c,
-        keys: keys([2400, 540, 198, W, 0, 0], [2800, 520, 198, W], [3900, 350, 198, W], [4100, 350, 198, E], [5500, 575, 198, E]),
+        keys: keys([2400, 540, 198, W, 0, 0], [2800, 520, 198, W], [3900, 350, 198, W], [4200, 350, 198, E], [5500, 575, 198, E]),
       },
     ],
     captions: [
@@ -163,23 +164,23 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     id: "toCastle",
     biome: "frozenPeaks",
     durationMs: 6000,
-    pan: 0,
+    pan: 30,
     actors: [
-      ...[40, 440].map((x) => prop("treeSnow", x, 188)),
-      { model: "knight", keys: keys([0, 150, 202, E], [4200, 150, 202, E], [5400, 250, 202, E]) },
-      { model: "frostGiant", keys: keys([0, 240, 200, W], [1000, 240, 200, W], [1700, 240, 200, W + TURN * 2, 8], [2500, 240, 200, W + TURN * 3, 0, 0]) },
-      { model: "beloved", keys: keys([1800, 330, 202, W], [3900, 330, 202, W], [4100, 330, 202, E], [5500, 560, 202, E]) },
-      // The Lord is only a shadow: a dark silhouette striding in from the right.
-      {
-        model: "monsterLord",
-        tint: 0x1a1c2c,
-        keys: keys([2400, 540, 198, W, 0, 0], [2800, 520, 198, W], [3900, 350, 198, W], [4100, 350, 198, E], [5500, 575, 198, E]),
-      },
+      prop("treeSnow", 40, 188),
+      prop("treeBare", 96, 186),
+      prop("cairn", 440, 188),
+      // The Giant topples and sinks into the snow.
+      { model: "frostGiant", keys: keys([0, 230, 200, W], [800, 230, 200, W], [1300, 230, 200, W, 10], [2200, 230, 200, W, -30, 0]) },
+      // This time the Lord shows himself, and her cage is waiting.
+      { model: "monsterLord", keys: keys([0, 420, 198, W], [3200, 420, 198, W], [3400, 420, 198, E], [5600, 590, 198, E]) },
+      { model: "cage", keys: keys([0, 360, 202, E], [3400, 360, 202, E], [5600, 530, 202, E]) },
+      { model: "beloved", keys: keys([0, 360, 201, W], [3400, 360, 201, W], [5600, 530, 201, W]) },
+      { model: "knight", keys: keys([0, 130, 202, E], [3600, 130, 202, E], [6000, 330, 202, E]) },
     ],
     captions: [
       { t: 0, text: "The Frost Giant falls." },
-      { t: 2600, text: "But a greater shadow stands over the peaks." },
-      { t: 4100, text: "The Monster Lord carries her off to his castle." },
+      { t: 2200, text: "The Monster Lord has her locked in an iron cage." },
+      { t: 4000, text: "He hauls it away to his castle. The knight follows." },
     ],
   },
   ending: {

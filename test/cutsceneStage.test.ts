@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actorAt, CUTSCENE, CUTSCENES, depthOf, type CutActor } from "../src/data/cutscenes";
 
-const SCENERY = ["treeOak", "treePine", "totem", "wall", "pillar", "torch"];
+const SCENERY = ["treeOak", "treePine", "totem", "wall", "pillar", "torch", "treeSnow", "treeBare", "cairn", "iceBoulder", "campfire", "brazier"];
 
 /** Every depth the actor is drawn at over the scene. */
 const depths = (actor: CutActor): number[] =>
@@ -57,5 +57,23 @@ describe("kidnap3 gorge", () => {
       }
     }
     for (const plank of gorge!.planks) expect(actorAt(plank, def.durationMs)!.a).toBe(0);
+  });
+});
+
+describe("biome intros", () => {
+  const cast = (id: "toPeaks" | "toCastle"): string => CUTSCENES[id].actors.map((a) => a.model).join();
+
+  it("shows each boss falling and the Lord taking her on", () => {
+    expect(cast("toPeaks")).toContain("goblinKing");
+    expect(cast("toCastle")).toContain("frostGiant");
+    for (const id of ["toPeaks", "toCastle"] as const) {
+      expect(cast(id)).toContain("monsterLord");
+      expect(cast(id)).toContain("beloved");
+    }
+  });
+
+  it("stages the road to the castle as its own scene, with her caged", () => {
+    expect(cast("toCastle")).toContain("cage");
+    expect(cast("toPeaks")).not.toContain("cage");
   });
 });
