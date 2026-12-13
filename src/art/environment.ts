@@ -83,7 +83,7 @@ export const ENVIRONMENT_IMAGES = {
   mist: { key: "mist", frameW: 64, frameH: 32, w: 64, h: 32 },
   wisp: { key: "wisp", frameW: 8, frameH: 8, w: 8, h: 8 },
   /** Ground marks of the hazard zones, one frame per ZoneKind in ZONE_FRAMES order. */
-  zones: { key: "zones", frameW: 16, frameH: 16, w: 112, h: 16 },
+  zones: { key: "zones", frameW: 16, frameH: 16, w: 144, h: 16 },
   /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak, 4 sand grain, 5 storm warning chevron (points +x). */
   weather: { key: "weather", frameW: 8, frameH: 8, w: 48, h: 8 },
 } as const satisfies Record<string, ImageDef>;
@@ -156,7 +156,7 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
       { key: "bgCryptNear", factor: 0.45, y: 150 },
     ],
     /** The bottom rows of bgCryptFar. */
-    fog: 0x6b3f2a,
+    fog: 0x1a1423,
     goal: "shrine",
     caged: false,
     aligned: false,
