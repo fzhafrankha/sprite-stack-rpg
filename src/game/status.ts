@@ -100,6 +100,8 @@ export class HeroStatus {
     this.left.poison = this.left.burn = this.left.slow = 0;
     this.since.poison = this.since.burn = this.since.ambient = this.since.sink = 0;
     this.meter = this.warmMs = this.out.sink = 0;
+    // Back to the calm start of the storm, so no gust is left hanging over a finished fight.
+    this.clock = 0;
   }
 
   /** Advances by dtMs with the hero's feet at `at`, in pixels. The returned object is reused. */

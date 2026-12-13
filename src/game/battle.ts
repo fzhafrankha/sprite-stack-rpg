@@ -2,7 +2,7 @@ import { BOSSES, COMBAT } from "../config/enemies";
 import { BODY_SIZE, FEEL } from "../config/feel";
 import { HIT } from "../config/hit";
 import { ITEMS } from "../config/shop";
-import { ENEMY_STATUS } from "../config/status";
+import { ENEMY_STATUS, STORM } from "../config/status";
 import type { ModelName } from "../stack/models";
 import type { Balance, EnemyDef, EnemyId, HeroStats, ItemId, SkillId, SwordEffect, Vec } from "../types/shared";
 import { applyDamage, Cooldown, nearestTarget, usePotion } from "./combat";
@@ -13,6 +13,7 @@ import type { BrainState, BrainOut } from "./enemies/types";
 import { TILE_SIZE } from "./levelMap";
 import { clearSpot, steer, type Grid } from "./path";
 import { castSkill } from "./skills";
+import { stormAt } from "./storm";
 import { HeroStatus, NO_STATUS_ENV, type StatusEnv } from "./status";
 import type { StatusId, StatusView } from "../types/status";
 
@@ -171,6 +172,8 @@ export class Battle {
   private nextThreat = 0;
   /** The hero's own velocity of the last step, before knockback; ice eases out of it. */
   private readonly glide: Vec = { x: 0, y: 0 };
+  /** The hero only moved because the wind pushed him, so it is no walk. */
+  private drifting = false;
   private readonly rng: () => number;
   private readonly attackCooldown: Cooldown;
   private readonly skillCooldown: Cooldown;
@@ -325,7 +328,7 @@ export class Battle {
   private trackWalk(unit: Unit, before: number): void {
     const gained = Math.hypot(unit.x - unit.from.x, unit.y - unit.from.y);
     unit.from = { x: unit.x, y: unit.y };
-    if (gained === 0 || before - unit.hitAt < HIT.knockbackMs) return;
+    if (gained === 0 || before - unit.hitAt < HIT.knockbackMs || (unit === this.hero && this.drifting)) return;
     unit.walked += gained;
     unit.movedAt = this.now;
   }
@@ -360,6 +363,11 @@ export class Battle {
     const grip = this.dashing ? 1 : 1 - (slide * stats.slideMul) ** ((dtMs * 60) / 1000);
     hero.vx = this.glide.x += (wantX - this.glide.x) * grip;
     hero.vy = this.glide.y += (wantY - this.glide.y) * grip;
+    // The gust is added on top, outside the glide, so ice does not pile it up.
+    const gust = this.status.env.storm ? stormAt(this.status.clockMs) : null;
+    const blown = gust?.phase === "blow";
+    if (blown) hero.vx += gust.dir * STORM.pushPxPerSec;
+    this.drifting = blown && this.glide.x === 0 && this.glide.y === 0;
 
     const power = this.tonicLeftMs > 0 ? ITEMS.tonic.damageMul : 1;
     if (intent.skill && this.skillCooldown.tryUse(this.now)) {

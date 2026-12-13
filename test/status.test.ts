@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
-import { STATUS } from "../src/config/status";
+import { STATUS, STORM } from "../src/config/status";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
 import { resolveHero } from "../src/game/loadout";
 import { HeroStatus, STATUS_LABEL, type StatusEnv } from "../src/game/status";
@@ -293,5 +293,59 @@ describe("in the battle", () => {
     const before = battle.statusViews();
     while (battle.hitStopped) battle.step(DT, idle);
     expect(battle.statusViews()).toBe(before);
+  });
+});
+
+describe("sandstorm push", () => {
+  const OPEN = gridOf(["#".repeat(30), ...Array.from({ length: 7 }, (_, i) => (i === 3 ? "#..............P.............#" : `#${".".repeat(28)}#`)), "#".repeat(30)]);
+  const hero = resolveHero(DEFAULT_SAVE, BALANCE);
+  const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
+  const env = (storm: boolean): StatusEnv => ({ ambient: null, relief: [], zones: [], storm });
+  /** A battle whose clock stands at ms after that step. */
+  const at = (ms: number, storm = true): Battle => {
+    const battle = new Battle(OPEN, hero, BALANCE, 0, 1, env(storm));
+    battle.step(ms, idle);
+    return battle;
+  };
+  const blowAt = STORM.everyMs - STORM.blowMs + DT;
+
+  it("pushes the hero only while it blows, one way and then the other", () => {
+    expect(at(DT).hero.vx).toBe(0);
+    expect(at(STORM.everyMs - STORM.blowMs - STORM.warnMs + DT).hero.vx).toBe(0);
+    expect(at(blowAt).hero.vx).toBe(STORM.pushPxPerSec);
+    expect(at(blowAt + STORM.everyMs).hero.vx).toBe(-STORM.pushPxPerSec);
+    expect(at(blowAt, false).hero.vx).toBe(0);
+  });
+
+  it("adds to the hero's own walk without building up, and leaves enemies alone", () => {
+    const battle = at(blowAt);
+    battle.spawn("grunt", { x: battle.hero.x + 200, y: battle.hero.y });
+    const right = { ...idle, move: { x: 1, y: 0 } };
+    battle.step(DT, right);
+    battle.step(DT, right);
+    expect(battle.hero.vx).toBe(hero.speed + STORM.pushPxPerSec);
+    expect(battle.enemies[0]!.vx).toBeLessThan(0);
+    expect(Math.abs(battle.enemies[0]!.vx)).toBeLessThanOrEqual(BALANCE.enemies.grunt.speed);
+  });
+
+  it("does not make a hero who stands still look like he walks", () => {
+    const battle = at(blowAt);
+    for (let i = 0; i < 5; i++) {
+      battle.hero.x += (battle.hero.vx * DT) / 1000;
+      battle.step(DT, idle);
+    }
+    expect(battle.walking(battle.hero)).toBe(false);
+  });
+
+  it("waits out a hit stop, and its clock is calm again once the fight ends", () => {
+    const battle = at(blowAt);
+    battle.spawn("grunt", { x: battle.hero.x + 20, y: battle.hero.y });
+    battle.step(DT, { ...idle, attack: true });
+    expect(battle.hitStopped).toBe(true);
+    const clock = battle.status.clockMs;
+    battle.step(DT, idle);
+    expect(battle.status.clockMs).toBe(clock);
+    battle.finish();
+    expect(battle.status.clockMs).toBe(0);
   });
 });
