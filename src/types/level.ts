@@ -5,8 +5,8 @@ import type { EnemyId, Vec } from "./shared";
 
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 /** `<prefix>-NN` per biome, and the castle; parseLevel rejects any id that is not in LEVELS. */
-export type LevelId = `forest-${"0" | "1"}${Digit}` | "castle";
-export type BiomeId = "cursedForest" | "castle";
+export type LevelId = `forest-${"0" | "1"}${Digit}` | `peaks-${"0" | "1" | "2"}${Digit}` | "castle";
+export type BiomeId = "cursedForest" | "frozenPeaks" | "castle";
 
 /** One stretch of the journey: its levels in play order and what the game shows and plays there. */
 export interface BiomeDef {

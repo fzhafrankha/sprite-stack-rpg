@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
 import { BOSSES } from "../config/enemies";
-import { ECONOMY } from "../config/shop";
+import { chestCoinsAt } from "../config/shop";
 import { biomeOf, LEVELS } from "../data/levels";
 import { next } from "../flow/flow";
 import { Battle, type BattleEvent, type Enemy, type Intent } from "../game/battle";
@@ -68,7 +68,7 @@ export class LevelScene extends Phaser.Scene {
       solid: (tx: number, ty: number): boolean => this.map.solid(tx, ty) || props.has(ty * this.map.width + tx),
     };
     const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions));
-    const chestCoins = ECONOMY.chestCoins + ECONOMY.chestCoinsPerLevel * this.index;
+    const chestCoins = chestCoinsAt(this.index);
     this.run = new LevelRun(this.map, battle, save.progress.chests[def.id] ?? [], chestCoins);
     this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
     this.units = new UnitRenderer(this, this.app, battle, this.map);

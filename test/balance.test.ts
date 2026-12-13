@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
-import { ENEMIES } from "../src/config/enemies";
-import { ARMOR, ECONOMY, HEROES, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
+import { BOSSES, ENEMIES } from "../src/config/enemies";
+import { ARMOR, chestCoinsAt, HEROES, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
 import { LEVELS } from "../src/data/levels";
 import { Battle } from "../src/game/battle";
 import { parseLevel } from "../src/game/levelMap";
@@ -12,6 +12,10 @@ import { gridOf } from "./helpers/grid";
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 const MAPS = LEVELS.map(parseLevel);
+/** 1-based numbers of the boss levels: the Goblin King, the Frost Giant and the castle. */
+const KING = LEVELS.findIndex((l) => l.id === "forest-15") + 1;
+const GIANT = LEVELS.findIndex((l) => l.id === "peaks-20") + 1;
+const CASTLE = LEVELS.length;
 
 /** Coins of a first clear: every wave's kill coins and every chest; optional arenas only when asked. */
 function firstClear(levels: number, optional: boolean): number {
@@ -20,7 +24,7 @@ function firstClear(levels: number, optional: boolean): number {
       const kills = map.arenas
         .filter((a) => optional || !a.optional)
         .flatMap((a) => a.waves.flat().map((e) => e.count * ENEMIES[e.enemy].coins));
-      return sum(kills) + map.chests.length * (ECONOMY.chestCoins + ECONOMY.chestCoinsPerLevel * i);
+      return sum(kills) + map.chests.length * chestCoinsAt(i);
     }),
   );
 }
@@ -76,7 +80,7 @@ function botDamage(level: number): { damage: number; seconds: number; boss: numb
       const at: Vec = { x: FLOOR.start.x + Math.cos(i * 2.4) * (80 + (i % 3) * 15), y: FLOOR.start.y + Math.sin(i * 2.4) * (80 + (i % 3) * 15) };
       battle.spawn(kind, at);
     });
-    const isBoss = kinds.some((k) => k === "goblinKing" || k === "monsterLord");
+    const isBoss = kinds.some((k) => k in BOSSES);
     for (let t = 0; battle.enemies.length > 0; t += DT) {
       if (t > 600_000) throw new Error(`level ${level}: wave never ends`);
       const near = battle.enemies.reduce((a, b) => (Math.hypot(a.x - battle.hero.x, a.y - battle.hero.y) <= Math.hypot(b.x - battle.hero.x, b.y - battle.hero.y) ? a : b));
@@ -135,7 +139,7 @@ describe("boss fights", () => {
   });
 
   it("lasts 60-120 s against the Monster Lord with kingsbane 1 and armor 2", () => {
-    const seconds = killSeconds(ENEMIES.monsterLord.maxHp, gear(16));
+    const seconds = killSeconds(ENEMIES.monsterLord.maxHp, gear(CASTLE));
     expect(seconds).toBeGreaterThanOrEqual(60);
     expect(seconds).toBeLessThanOrEqual(120);
   });
@@ -149,6 +153,6 @@ describe("survival", () => {
   });
 
   it("still kills a player who never dodges a boss", () => {
-    for (const level of [15, 16]) expect(results[level - 1]!.boss, `level ${level}`).toBeGreaterThan(HEROES.knight.maxHp);
+    for (const level of [KING, GIANT, CASTLE]) expect(results[level - 1]!.boss, `level ${level}`).toBeGreaterThan(HEROES.knight.maxHp);
   });
 });

@@ -98,12 +98,13 @@ describe("heroes", () => {
   it("buys the warden, then selects and upgrades them", () => {
     expect(reason(selectHero(rich(1000), "warden"))).toBe("locked");
     expect(reason(upgradeSkill(rich(1000), "warden"))).toBe("locked");
-    const bought = ok(buyHero(rich(400), "warden"));
+    const price = PRICES.heroes.warden;
+    const bought = ok(buyHero(rich(price + 100), "warden"));
     expect(bought.heroes).toContain("warden");
-    expect(bought.coins).toBe(400 - PRICES.heroes.warden);
+    expect(bought.coins).toBe(100);
     expect(reason(buyHero(bought, "warden"))).toBe("owned");
     expect(ok(selectHero(bought, "warden")).hero).toBe("warden");
-    expect(reason(buyHero(rich(299), "warden"))).toBe("coins");
+    expect(reason(buyHero(rich(price - 1), "warden"))).toBe("coins");
   });
 
   it("upgrades a skill three times at the listed prices", () => {

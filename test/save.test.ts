@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
+import { LEVELS } from "../src/data/levels";
 import { DEFAULT_SAVE, loadSave, migrate, writeSave } from "../src/save/save";
 import { DEFAULT_SETTINGS, nextSetting, readSettings } from "../src/save/settings";
 import type { SaveData } from "../src/types/shared";
@@ -90,7 +91,7 @@ describe("save", () => {
     expect(d.coins).toBe(40);
     expect([d.hero, d.heroes]).toEqual(["knight", ["knight"]]);
     expect([d.sword, d.swords, d.armor, d.skills]).toEqual(["iron", { iron: 0, thorn: 0 }, 0, { knight: 2, warden: 0 }]);
-    expect(d.progress).toEqual({ unlocked: 16, cleared: ["forest-01"], chests: { "forest-01": [1] }, finished: false });
+    expect(d.progress).toEqual({ unlocked: LEVELS.length, cleared: ["forest-01"], chests: { "forest-01": [1] }, finished: false });
     expect(loadSave(stored('{"version":2,"progress":{"unlocked":0}}')).progress.unlocked).toBe(1);
   });
 
@@ -124,5 +125,36 @@ describe("settings", () => {
   it("reads defaults for anything missing or wrong", () => {
     expect(readSettings({})).toEqual(DEFAULT_SETTINGS);
     expect(readSettings({ textScale: 130, music: "no", assist: true })).toEqual({ ...DEFAULT_SETTINGS, assist: true });
+  });
+});
+
+describe("saves from before the Frozen Peaks", () => {
+  const forest = Array.from({ length: 15 }, (_, i) => `forest-${String(i + 1).padStart(2, "0")}`);
+  const before = (finished: boolean): string =>
+    JSON.stringify({
+      version: 2,
+      coins: 321,
+      potions: 2,
+      hero: "warden",
+      heroes: ["knight", "warden"],
+      sword: "kingsbane",
+      swords: { iron: 0, thorn: 2, kingsbane: 1 },
+      armor: 2,
+      skills: { knight: 1, warden: 2 },
+      // Before the peaks, 16 open levels meant every forest level and the castle.
+      progress: { unlocked: 16, cleared: finished ? [...forest, "castle"] : forest, chests: { "forest-15": [0, 1], ...(finished && { castle: [0] }) }, finished },
+    });
+
+  it.each([false, true])("opens the peaks next and keeps everything earned (castle cleared: %s)", (finished) => {
+    const d = loadSave(stored(before(finished)));
+    const open = LEVELS.slice(0, d.progress.unlocked).map((l) => l.id);
+    expect(open.at(-1)).toBe("peaks-01");
+    expect(open).not.toContain("castle");
+    expect(d.progress.cleared).toEqual(finished ? [...forest, "castle"] : forest);
+    expect(d.progress.chests).toEqual({ "forest-15": [0, 1], ...(finished && { castle: [0] }) });
+    expect(d.progress.finished).toBe(finished);
+    expect([d.coins, d.potions, d.hero, d.heroes, d.sword, d.swords, d.armor, d.skills]).toEqual([
+      321, 2, "warden", ["knight", "warden"], "kingsbane", { iron: 0, thorn: 2, kingsbane: 1 }, 2, { knight: 1, warden: 2 },
+    ]);
   });
 });

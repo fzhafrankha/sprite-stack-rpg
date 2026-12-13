@@ -115,6 +115,9 @@ export const TRACKS: Record<TrackId, Track> = {
   ]),
 
   // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
+  // Stand-in until the peaks song is written: a slow cold drone.
+  peaks: track(84, 32, [["triangle", 0.6, 0.03, seq(8, "D3", "A2", "Bb2", "F2")]]),
+
   boss: track(144, 32, [
     // Triangle, not sine, so a phone speaker gets harmonics; a short high click on the beat carries the attack.
     ["triangle", 0.9, 0.001, times(32, "E2:0.5 .:0.5")],

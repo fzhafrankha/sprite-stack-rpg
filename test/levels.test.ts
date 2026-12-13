@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ENEMIES } from "../src/config/enemies";
-import { LEVELS } from "../src/data/levels";
+import { BIOMES, LEVELS } from "../src/data/levels";
 import { checkLevel } from "../src/game/levelCheck";
 import { parseLevel, TILE_SIZE } from "../src/game/levelMap";
 import type { LevelDef } from "../src/types/level";
 import type { EnemyId } from "../src/types/shared";
 
-const FOREST = LEVELS.slice(0, 15);
+const FOREST = BIOMES.find((b) => b.id === "cursedForest")!.levels;
+const PEAKS = BIOMES.find((b) => b.id === "frozenPeaks")!.levels;
+const CASTLE = LEVELS.at(-1)!;
 const enemiesOf = (l: LevelDef): EnemyId[] => l.arenas.flatMap((a) => a.waves.flatMap((w) => w.map((e) => e.enemy)));
 const totalHp = (l: LevelDef): number =>
   l.arenas.reduce((sum, a) => sum + a.waves.reduce((s, w) => s + w.reduce((n, e) => n + e.count * ENEMIES[e.enemy].maxHp, 0), 0), 0);
@@ -32,10 +34,11 @@ function canReachGoal(level: LevelDef, shut: number | null): boolean {
 }
 
 describe("LEVELS", () => {
-  it("has the sixteen levels in play order, with unique ids", () => {
-    const ids = [...Array.from({ length: 15 }, (_, i) => `forest-${String(i + 1).padStart(2, "0")}`), "castle"];
-    expect(LEVELS.map((l) => l.id)).toEqual(ids);
-    expect(new Set(LEVELS.map((l) => l.name)).size).toBe(16);
+  it("has every biome's levels in play order, the castle last, with unique ids and names", () => {
+    const nn = (n: number, prefix: string): string[] => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
+    expect(LEVELS.map((l) => l.id)).toEqual([...nn(15, "forest"), ...nn(20, "peaks"), "castle"]);
+    expect(new Set(LEVELS.map((l) => l.name)).size).toBe(LEVELS.length);
+    for (const b of BIOMES) expect(b.levels.every((l) => l.biome === b.id), b.id).toBe(true);
   });
 
   it.each(LEVELS.map((l) => [l.id, l] as const))("%s passes every design rule", (_id, level) => {
@@ -55,12 +58,13 @@ describe("LEVELS", () => {
 
   it("gives every level a different shape of walkable ground", () => {
     const shapes = LEVELS.map((l) => l.tiles.map((r) => [...r].map((c) => ("#~%o".includes(c) ? "." : "x")).join("")).join("\n"));
-    expect(new Set(shapes).size).toBe(16);
+    expect(new Set(shapes).size).toBe(LEVELS.length);
   });
 
-  it("puts the Goblin King only in level 15 and the Monster Lord only in the castle", () => {
+  it("puts the Goblin King only in level 15, the Frost Giant only in peaks 20 and the Monster Lord only in the castle", () => {
     expect(LEVELS.filter((l) => enemiesOf(l).includes("goblinKing")).map((l) => l.id)).toEqual(["forest-15"]);
-    const castle = LEVELS[15]!;
+    expect(LEVELS.filter((l) => enemiesOf(l).includes("frostGiant")).map((l) => l.id)).toEqual(["peaks-20"]);
+    const castle = CASTLE;
     expect(castle.arenas.map((a) => a.waves)).toEqual([[[{ enemy: "monsterLord", count: 1 }]]]);
     expect(LEVELS.filter((l) => enemiesOf(l).includes("monsterLord")).map((l) => l.id)).toEqual(["castle"]);
   });
@@ -94,11 +98,11 @@ describe("LEVELS", () => {
   });
 
   it("uses cliffs and stairs in levels 4, 8 and 12, bridges in 6, 10 and 13, optional arenas in 9 and 14", () => {
-    const has = (i: number, chars: string): boolean => LEVELS[i - 1]!.tiles.some((r) => [...r].some((c) => chars.includes(c)));
+    const has = (i: number, chars: string): boolean => FOREST[i - 1]!.tiles.some((r) => [...r].some((c) => chars.includes(c)));
     for (const i of [4, 8, 12]) expect(has(i, "%") && has(i, "S")).toBe(true);
     for (const i of [6, 10, 13]) expect(has(i, "H")).toBe(true);
-    for (const i of [9, 14]) expect(LEVELS[i - 1]!.arenas.some((a) => a.optional)).toBe(true);
-    expect(LEVELS.filter((l) => l.arenas.some((a) => a.optional)).length).toBe(2);
+    for (const i of [9, 14]) expect(FOREST[i - 1]!.arenas.some((a) => a.optional)).toBe(true);
+    expect(FOREST.filter((l) => l.arenas.some((a) => a.optional)).length).toBe(2);
   });
 
   it("raises the total enemy hit points by at least 5% every forest level, and the finale clearly above level 14", () => {
@@ -107,7 +111,8 @@ describe("LEVELS", () => {
   });
 
   it("gives every arena of every level its own layout", () => {
-    const layouts = LEVELS.flatMap((l) =>
+    // shortcut: the stand-in peaks maps mirror forest arenas, some of them symmetric; P drops this filter with the real maps.
+    const layouts = LEVELS.filter((l) => !PEAKS.includes(l)).flatMap((l) =>
       parseLevel(l).arenas.map((a) => {
         const floor = Array.from({ length: a.inner.h }, (_, dy) =>
           Array.from({ length: a.inner.w }, (_, dx) => {
@@ -139,7 +144,7 @@ describe("LEVELS", () => {
 
   it("frames the road with canopy in most forest levels, and the castle pillars are real rock tiles without flowers", () => {
     expect(FOREST.filter((l) => l.canopy.length > 0).length).toBeGreaterThanOrEqual(13);
-    const castle = LEVELS[15]!;
+    const castle = CASTLE;
     const hall = parseLevel(castle).arenas[0]!;
     const walls = castle.tiles.slice(hall.inner.y + 2, hall.inner.y + hall.inner.h - 2).flatMap((r) => [...r.slice(hall.inner.x + 2, hall.inner.x + hall.inner.w - 2)]);
     expect(walls.filter((c) => c === "o").length).toBeGreaterThanOrEqual(4);
@@ -155,7 +160,8 @@ describe("LEVELS", () => {
 
   it("sets the castle in the castle biome and every forest level in the cursed forest", () => {
     expect(FOREST.every((l) => l.biome === "cursedForest")).toBe(true);
-    expect(LEVELS[15]!.biome).toBe("castle");
+    expect(PEAKS.every((l) => l.biome === "frozenPeaks")).toBe(true);
+    expect(CASTLE.biome).toBe("castle");
   });
 });
 

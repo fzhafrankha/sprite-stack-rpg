@@ -73,6 +73,24 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
     aligned: false,
     decals: null,
   },
+  frozenPeaks: {
+    ground: "peaksGround",
+    cliff: "iceCliff",
+    trees: ["treeSnow", "treeBare"],
+    boulder: "iceBoulder",
+    gate: "gate",
+    parallax: [
+      { key: "bgPeaksFar", factor: 0.05, y: 0 },
+      { key: "bgPeaksMid", factor: 0.2, y: 90 },
+      { key: "bgPeaksNear", factor: 0.45, y: 150 },
+    ],
+    /** The bottom rows of bgPeaksFar. */
+    fog: 0x9fbfc4,
+    goal: "shrine",
+    caged: false,
+    aligned: false,
+    decals: null,
+  },
   castle: {
     ground: "castleGround",
     cliff: "cliff",

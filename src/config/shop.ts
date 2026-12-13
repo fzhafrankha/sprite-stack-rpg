@@ -41,14 +41,14 @@ export const HEROES: Record<HeroId, HeroDef> = validateHeroes({
 
 export const SWORDS: Record<SwordId, SwordDef> = {
   iron: { price: 0, damage: [20, 23, 26, 30], upgrade: [40, 80, 130], unlockLevel: 0, model: "sword" },
-  thorn: { price: 150, damage: [26, 30, 34, 39], upgrade: [60, 110, 180], unlockLevel: 0, model: "swordThorn" },
-  kingsbane: { price: 420, damage: [34, 39, 45, 52], upgrade: [120, 200, 300], unlockLevel: 8, model: "swordKings" },
+  thorn: { price: 150, damage: [26, 30, 34, 39], upgrade: [60, 140, 240], unlockLevel: 0, model: "swordThorn" },
+  kingsbane: { price: 700, damage: [34, 39, 45, 52], upgrade: [150, 320, 520], unlockLevel: 8, model: "swordKings" },
 };
 
 /** Tier 0 is no armor; price[i] buys tier i + 1, in order. */
 export const ARMOR: { damageTakenMul: PerTier; price: UpgradeCosts } = {
   damageTakenMul: [1, 0.88, 0.76, 0.64],
-  price: [90, 220, 450],
+  price: [90, 300, 800],
 };
 
 export const SKILLS: Record<SkillId, SkillDef> = {
@@ -69,14 +69,17 @@ export const SKILLS: Record<SkillId, SkillDef> = {
 };
 
 export const PRICES: { heroes: Record<HeroId, number>; skillUpgrade: UpgradeCosts } = {
-  heroes: { knight: 0, warden: 300 },
-  skillUpgrade: [100, 200, 320],
+  heroes: { knight: 0, warden: 600 },
+  skillUpgrade: [120, 320, 560],
 };
 
 export const POTION = { ...validatePotion({ heal: 40, maxCarry: 3, start: 1 }), price: 15 };
 
-/** A chest pays chestCoins + chestCoinsPerLevel x level index. Assist mode multiplies damage taken. */
-export const ECONOMY = { chestCoins: 8, chestCoinsPerLevel: 2, assistDamageMul: 0.5 };
+/** A chest pays chestCoinsAt(level index). Assist mode multiplies damage taken. */
+export const ECONOMY = { chestCoins: 8, chestCoinsPerLevel: 2, chestCoinsMax: 24, assistDamageMul: 0.5 };
+
+/** What a fresh chest pays in level `index` (0-based): it grows with the journey up to chestCoinsMax. */
+export const chestCoinsAt = (index: number): number => Math.min(ECONOMY.chestCoinsMax, ECONOMY.chestCoins + ECONOMY.chestCoinsPerLevel * index);
 
 const list = (value: readonly number[], length: number, path: string): void => {
   if (value.length !== length) throw new Error(`Invalid balance: ${path} needs ${length} values`);

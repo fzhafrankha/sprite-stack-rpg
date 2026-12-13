@@ -136,8 +136,8 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { t: 4200, text: "The knight must find another way." },
     ],
   },
-  toCastle: {
-    id: "toCastle",
+  toPeaks: {
+    id: "toPeaks",
     biome: "cursedForest",
     durationMs: 6000,
     pan: 0,
@@ -156,6 +156,29 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     captions: [
       { t: 0, text: "The Goblin King falls." },
       { t: 2600, text: "But a greater shadow stands over the forest." },
+      { t: 4100, text: "The Monster Lord carries her off to the frozen peaks." },
+    ],
+  },
+  toCastle: {
+    id: "toCastle",
+    biome: "frozenPeaks",
+    durationMs: 6000,
+    pan: 0,
+    actors: [
+      ...[40, 440].map((x) => prop("treeSnow", x, 188)),
+      { model: "knight", keys: keys([0, 150, 202, E], [4200, 150, 202, E], [5400, 250, 202, E]) },
+      { model: "frostGiant", keys: keys([0, 240, 200, W], [1000, 240, 200, W], [1700, 240, 200, W + TURN * 2, 8], [2500, 240, 200, W + TURN * 3, 0, 0]) },
+      { model: "beloved", keys: keys([1800, 330, 202, W], [3900, 330, 202, W], [4100, 330, 202, E], [5500, 560, 202, E]) },
+      // The Lord is only a shadow: a dark silhouette striding in from the right.
+      {
+        model: "monsterLord",
+        tint: 0x1a1c2c,
+        keys: keys([2400, 540, 198, W, 0, 0], [2800, 520, 198, W], [3900, 350, 198, W], [4100, 350, 198, E], [5500, 575, 198, E]),
+      },
+    ],
+    captions: [
+      { t: 0, text: "The Frost Giant falls." },
+      { t: 2600, text: "But a greater shadow stands over the peaks." },
       { t: 4100, text: "The Monster Lord carries her off to his castle." },
     ],
   },

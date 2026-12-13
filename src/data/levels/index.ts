@@ -14,6 +14,26 @@ import { forest12 } from "./forest12";
 import { forest13 } from "./forest13";
 import { forest14 } from "./forest14";
 import { forest15 } from "./forest15";
+import { peaks01 } from "./peaks01";
+import { peaks02 } from "./peaks02";
+import { peaks03 } from "./peaks03";
+import { peaks04 } from "./peaks04";
+import { peaks05 } from "./peaks05";
+import { peaks06 } from "./peaks06";
+import { peaks07 } from "./peaks07";
+import { peaks08 } from "./peaks08";
+import { peaks09 } from "./peaks09";
+import { peaks10 } from "./peaks10";
+import { peaks11 } from "./peaks11";
+import { peaks12 } from "./peaks12";
+import { peaks13 } from "./peaks13";
+import { peaks14 } from "./peaks14";
+import { peaks15 } from "./peaks15";
+import { peaks16 } from "./peaks16";
+import { peaks17 } from "./peaks17";
+import { peaks18 } from "./peaks18";
+import { peaks19 } from "./peaks19";
+import { peaks20 } from "./peaks20";
 import { castle } from "./castle";
 
 /** The journey in play order. A new biome is a new entry here (before the castle), its level files and its art. */
@@ -28,6 +48,19 @@ export const BIOMES: readonly BiomeDef[] = [
     ],
     track: "forest",
     intro: null,
+    objective: "Reach the shrine",
+  },
+  {
+    id: "frozenPeaks",
+    name: "Frozen Peaks",
+    levels: [
+      peaks01, peaks02, peaks03, peaks04, peaks05,
+      peaks06, peaks07, peaks08, peaks09, peaks10,
+      peaks11, peaks12, peaks13, peaks14, peaks15,
+      peaks16, peaks17, peaks18, peaks19, peaks20,
+    ],
+    track: "peaks",
+    intro: "toPeaks",
     objective: "Reach the shrine",
   },
   { id: "castle", name: "Castle", levels: [castle], track: "castle", intro: "toCastle", objective: "Reach the cage" },

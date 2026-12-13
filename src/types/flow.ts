@@ -1,5 +1,5 @@
-export type CutsceneId = "kidnap1" | "kidnap2" | "kidnap3" | "toCastle" | "ending";
-export type TrackId = "title" | "forest" | "boss" | "castle" | "ending";
+export type CutsceneId = "kidnap1" | "kidnap2" | "kidnap3" | "toPeaks" | "toCastle" | "ending";
+export type TrackId = "title" | "forest" | "peaks" | "boss" | "castle" | "ending";
 
 export interface LevelResult {
   coins: number;
@@ -21,7 +21,7 @@ export type FlowEvent =
   | { type: "back" }
   | { type: "done" };
 
-/** `level` is an index 0..15: forest-01 .. forest-15, then 15 = the castle. */
+/** `level` is an index into LEVELS: every biome's levels in play order, the castle last. */
 export type Screen =
   | { kind: "title" }
   | { kind: "map" }

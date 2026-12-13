@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNewGame, kidnapAfter, next, trackFor } from "../src/flow/flow";
+import { isNewGame, kidnapAfter, LAST_LEVEL, next, trackFor } from "../src/flow/flow";
 import { KeyGuard } from "../src/flow/keyGuard";
 import type { LevelResult, Screen } from "../src/types/flow";
 import type { SaveData } from "../src/types/shared";
@@ -15,7 +15,9 @@ function saveWith(unlocked: number, cleared = 0, finished = false): SaveData {
 }
 const fresh = saveWith(1);
 const midgame = saveWith(2, 1);
-const done = saveWith(16, 15, true);
+const done = saveWith(LAST_LEVEL + 1, LAST_LEVEL, true);
+/** Index of the Frost Giant's level, the last of the peaks. */
+const GIANT = LAST_LEVEL - 1;
 
 describe("next: play and map", () => {
   it("starts a new game with the opening scene, then the map", () => {
@@ -35,7 +37,7 @@ describe("next: play and map", () => {
 
   it("never enters a locked level", () => {
     expect(next({ kind: "map" }, { type: "pick", level: 2 }, midgame)).toEqual({ kind: "map" });
-    expect(next({ kind: "map" }, { type: "pick", level: 16 }, done)).toEqual({ kind: "map" });
+    expect(next({ kind: "map" }, { type: "pick", level: LAST_LEVEL + 1 }, done)).toEqual({ kind: "map" });
     expect(next({ kind: "map" }, { type: "pick", level: -1 }, done)).toEqual({ kind: "map" });
   });
 });
@@ -59,17 +61,20 @@ describe("next: winning", () => {
     }
   });
 
-  it("level 15 walks to the castle, then shows the results", () => {
-    expect(won(14)).toEqual({ kind: "cutscene", id: "toCastle", then: { kind: "results", level: 14, result } });
+  it("level 15 walks to the peaks and the Frost Giant's level to the castle, then the results", () => {
+    expect(won(14)).toEqual({ kind: "cutscene", id: "toPeaks", then: { kind: "results", level: 14, result } });
+    expect(won(GIANT)).toEqual({ kind: "cutscene", id: "toCastle", then: { kind: "results", level: GIANT, result } });
+    expect(won(15)).toEqual({ kind: "cutscene", id: kidnapAfter(15), then: { kind: "results", level: 15, result } });
+    expect(["kidnap1", "kidnap2", "kidnap3"]).toContain(kidnapAfter(15));
   });
 
   it("the castle ends the story, then the ending screen", () => {
-    expect(won(15)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
+    expect(won(LAST_LEVEL)).toEqual({ kind: "cutscene", id: "ending", then: { kind: "ending" } });
   });
 
   it("a replay skips the story and shows the results", () => {
     expect(won(3, replay)).toEqual({ kind: "results", level: 3, result: replay });
-    expect(won(15, replay)).toEqual({ kind: "results", level: 15, result: replay });
+    expect(won(LAST_LEVEL, replay)).toEqual({ kind: "results", level: LAST_LEVEL, result: replay });
   });
 
   it("the scene hands over to its next screen, and the ending returns to the title", () => {
@@ -85,10 +90,10 @@ describe("next: results, dead, shop, settings", () => {
     const results: Screen = { kind: "results", level: 0, result };
     expect(next(results, { type: "next" }, midgame)).toEqual({ kind: "level", level: 1 });
     expect(next({ kind: "results", level: 1, result }, { type: "next" }, midgame)).toEqual({ kind: "map" });
-    expect(next({ kind: "results", level: 15, result }, { type: "next" }, done)).toEqual({ kind: "map" });
+    expect(next({ kind: "results", level: LAST_LEVEL, result }, { type: "next" }, done)).toEqual({ kind: "map" });
   });
 
-  it("unlocks the level after a first clear: the castle follows level 15", () => {
+  it("unlocks the level after a first clear: the peaks follow level 15", () => {
     const afterKing = saveWith(16, 15);
     expect(next({ kind: "results", level: 14, result }, { type: "next" }, afterKing)).toEqual({ kind: "level", level: 15 });
   });
@@ -125,7 +130,11 @@ describe("trackFor", () => {
     expect(trackFor({ kind: "level", level: 0 })).toBe("forest");
     expect(trackFor({ kind: "level", level: 13 })).toBe("forest");
     expect(trackFor({ kind: "level", level: 14 })).toBe("forest");
-    expect(trackFor({ kind: "level", level: 15 })).toBe("castle");
+    expect(trackFor({ kind: "level", level: 15 })).toBe("peaks");
+    expect(trackFor({ kind: "level", level: GIANT })).toBe("peaks");
+    expect(trackFor({ kind: "level", level: LAST_LEVEL })).toBe("castle");
+    expect(trackFor({ kind: "cutscene", id: "toPeaks", then: { kind: "map" } })).toBe("peaks");
+    expect(trackFor({ kind: "cutscene", id: "toCastle", then: { kind: "map" } })).toBe("castle");
     expect(trackFor({ kind: "ending" })).toBe("ending");
     expect(trackFor({ kind: "cutscene", id: "ending", then: { kind: "ending" } })).toBe("ending");
   });
