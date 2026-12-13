@@ -13,7 +13,7 @@ export function isNewGame(save: SaveData): boolean {
 
 /**
  * The scene shown after winning level `n` (0-based), before its results: the next biome's intro after a biome's last
- * level, otherwise one of its own biome's kidnap scenes, if it has any. Level 1 shows the second: kidnap1 opens the game.
+ * level, otherwise one of its own biome's kidnap scenes, if it has any. A biome's first level shows the second of its scenes.
  */
 export function kidnapAfter(n: number): CutsceneId | undefined {
   const biome = biomeAt(n);
@@ -27,7 +27,7 @@ export function next(s: Screen, e: FlowEvent, save: SaveData): Screen {
   const open = (level: number): boolean => level >= 0 && level <= LAST_LEVEL && level < save.progress.unlocked;
   switch (e.type) {
     case "play":
-      return isNewGame(save) ? { kind: "cutscene", id: "kidnap1", then: { kind: "map" } } : { kind: "map" };
+      return isNewGame(save) ? { kind: "cutscene", id: "opening", then: { kind: "map" } } : { kind: "map" };
     case "pick":
       return open(e.level) ? { kind: "level", level: e.level } : s;
     case "won": {

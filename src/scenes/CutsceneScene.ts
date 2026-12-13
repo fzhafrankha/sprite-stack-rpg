@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { BIOME_ART } from "../art/environment";
-import { actorAt, captionAt, CUTSCENE, CUTSCENES, CutscenePlayer, depthOf, walkedAt, type CutActor, type CutsceneDef } from "../data/cutscenes";
+import { actorAt, captionAt, curtainAt, CUTSCENE, CUTSCENES, CutscenePlayer, depthOf, walkedAt, type CutActor, type CutsceneDef } from "../data/cutscenes";
 import { next } from "../flow/flow";
 import { clampDelta } from "../game/time";
 import { DEPTH } from "../render/depth";
@@ -22,6 +22,7 @@ export class CutsceneScene extends Phaser.Scene {
   private layers: ParallaxLayer[] = [];
   private actors: Phaser.GameObjects.Image[] = [];
   private planks: Phaser.GameObjects.Image[] = [];
+  private curtain: Phaser.GameObjects.Rectangle | null = null;
   private caption: HTMLElement | null = null;
   private skipButton: HTMLButtonElement | null = null;
   private shownCaption = "";
@@ -55,6 +56,8 @@ export class CutsceneScene extends Phaser.Scene {
         .setVisible(false)
         .setTint(actor.tint ?? 0xffffff),
     );
+    // Over every actor; the caption and Skip are HTML, so they stay readable in the dark.
+    this.curtain = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0).setOrigin(0, 0).setDepth(Number.MAX_SAFE_INTEGER).setAlpha(0);
     this.buildOverlay();
     if (!this.reduced) this.cameras.main.fadeIn(CUTSCENE.fadeInMs);
     this.events.once("shutdown", () => this.teardown());
@@ -76,6 +79,8 @@ export class CutsceneScene extends Phaser.Scene {
       const at = actorAt(plank, t)!;
       this.planks[i]!.setPosition(Math.round(at.x), Math.round(at.y - at.z)).setAlpha(at.a);
     });
+    const { color, alpha } = curtainAt(def, t, this.app.save.settings);
+    this.curtain?.setFillStyle(color).setAlpha(alpha);
     if (this.skipButton && t >= CUTSCENE.skipGraceMs) this.skipButton.removeAttribute("aria-disabled");
     const text = captionAt(def, t);
     if (text !== this.shownCaption && this.caption) this.caption.textContent = this.shownCaption = text;
@@ -164,6 +169,7 @@ export class CutsceneScene extends Phaser.Scene {
 
   private teardown(): void {
     window.removeEventListener("keydown", this.onKey, { capture: true });
+    this.curtain = null;
     this.caption = null;
     this.skipButton = null;
     this.player = null;

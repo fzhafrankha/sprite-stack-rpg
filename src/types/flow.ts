@@ -1,6 +1,7 @@
 import type { BiomeId } from "./level";
 
 export type CutsceneId =
+  | "opening"
   | "kidnap1"
   | "kidnap2"
   | "kidnap3"

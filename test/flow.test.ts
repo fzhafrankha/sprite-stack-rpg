@@ -25,7 +25,7 @@ describe("next: play and map", () => {
   it("starts a new game with the opening scene, then the map", () => {
     expect(next({ kind: "title" }, { type: "play" }, fresh)).toEqual({
       kind: "cutscene",
-      id: "kidnap1",
+      id: "opening",
       then: { kind: "map" },
     });
     expect(isNewGame(midgame)).toBe(false);

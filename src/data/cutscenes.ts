@@ -35,6 +35,10 @@ export interface CutsceneDef {
   actors: CutActor[];
   /** A chasm cut into the ground strip from `x`, and the planks that bridge it, left to right. */
   gorge?: { x: number; w: number; planks: Pick<CutActor, "keys">[] };
+  /** When a single white flash goes off. */
+  flashAt?: number;
+  /** Black from `from` until `to`, lifting over the last `darkFadeMs`: what happens under it is never seen. */
+  dark?: { from: number; to: number };
   /** The caption shown from `t` until the next one. */
   captions: { t: number; text: string }[];
 }
@@ -44,6 +48,11 @@ export const CUTSCENE = {
   /** Skip is ignored this long after a scene starts, so a button mashed in the fight does not skip it. */
   skipGraceMs: 250,
   fadeInMs: 400,
+  flashMs: 150,
+  flashColor: 0xffffff,
+  flashAlpha: 0.7,
+  darkColor: 0x000000,
+  darkFadeMs: 500,
   /** Top of the ground strip, in screen pixels. */
   groundY: 176,
   /** A walker is standing still when it moves less than this many pixels in `moveWindowMs`. */
@@ -72,8 +81,42 @@ const prop = (model: ModelName, x: number, y: number, facing = S): CutActor => (
 const treeLine = (xs: number[], y: number): CutActor[] =>
   xs.map((x, i) => prop(i % 2 ? "treePine" : "treeOak", x, y));
 
+/** The girls' ribbons, left lying on the ground: faded in between `from` and `to`. */
+const ribbons = (xs: [number, number], y: number, from: number, to: number): CutActor[] =>
+  (["ribbonElder", "ribbonYounger"] as const).map((model, i) => ({ model, keys: keys([from, xs[i]!, y, S, 0, 0], [to, xs[i]!, y, S]) }));
+
 /** Every scene, authored in screen pixels (480 x 270). Walkers stand on y 196..206. */
 export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
+  opening: {
+    id: "opening",
+    biome: "cursedForest",
+    durationMs: 13_500,
+    pan: 0,
+    flashAt: 4450,
+    dark: { from: 4600, to: 6200 },
+    actors: [
+      ...treeLine([30, 70, 410, 450], 186),
+      prop("campfire", 190, 192),
+      // The family at the fire. Under the dark the girls are gone and the knight is on his knees.
+      { model: "knight", keys: keys([0, 140, 200, E], [4700, 140, 200, E], [4701, 140, 200, E, 0, 0], [9800, 182, 204, E, 0, 0], [9801, 182, 204, E], [11_200, 182, 204, E], [13_500, 330, 204, E]) },
+      { model: "knightKneel", keys: keys([4700, 182, 204, E, 0, 0], [4701, 182, 204, E], [9800, 182, 204, E], [9801, 182, 204, E, 0, 0]) },
+      { model: "daughterElder", keys: keys([0, 168, 208, E], [1400, 196, 208, E], [1700, 196, 208, W], [3000, 172, 208, W], [3200, 172, 208, E], [4700, 172, 208, E], [4701, 172, 208, E, 0, 0]) },
+      { model: "daughterYounger", keys: keys([0, 222, 210, W], [900, 204, 210, W], [1200, 204, 210, E], [2500, 226, 210, E], [4700, 226, 210, E], [4701, 226, 210, E, 0, 0]) },
+      { model: "beloved", keys: keys([0, 246, 200, W], [3200, 246, 200, W], [3500, 246, 200, E], [4700, 246, 200, E], [4701, 356, 199, W, 10], [7400, 356, 199, W, 10], [9800, 556, 199, W, 10]) },
+      // They are still well short of the family when the screen cuts out.
+      { model: "runner", keys: keys([3000, 520, 198, W], [4600, 310, 198, W], [4700, 310, 198, W], [4701, 310, 198, W, 0, 0]) },
+      { model: "runner", keys: keys([3200, 520, 210, W], [4600, 330, 210, W], [4700, 330, 210, W], [4701, 330, 210, W, 0, 0]) },
+      { model: "brute", keys: keys([3000, 540, 200, W], [4600, 380, 200, W], [4700, 380, 200, W], [4701, 340, 200, E], [7400, 340, 200, E], [9800, 540, 200, E]) },
+      ...ribbons([170, 214], 212, 4700, 4701),
+    ],
+    captions: [
+      { t: 0, text: "A quiet holiday: the knight, his wife and their two daughters." },
+      { t: 3000, text: "Monsters burst from the trees." },
+      { t: 5000, text: "His daughters will never come home." },
+      { t: 7400, text: "The monsters carry his wife away." },
+      { t: 9800, text: "He swears to save her, and to cut down all who stand in his way." },
+    ],
+  },
   kidnap1: {
     id: "kidnap1",
     biome: "cursedForest",
@@ -88,7 +131,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
     ],
     captions: [
-      { t: 0, text: "Two runners drag her into the deep forest." },
+      { t: 0, text: "Two runners drag his wife into the deep forest." },
       { t: 2000, text: "She reaches back for him." },
       { t: 3600, text: "The knight follows, sword in hand." },
     ],
@@ -108,8 +151,8 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     ],
     captions: [
       { t: 0, text: "A brute hauls a cage on wheels through the trees." },
-      { t: 2200, text: "Inside, she calls his name." },
-      { t: 3800, text: "The knight runs after the dust." },
+      { t: 2200, text: "Inside, his wife calls his name." },
+      { t: 3800, text: "He swore to save her. He runs on." },
     ],
   },
   kidnap3: {
@@ -131,9 +174,9 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { model: "knight", keys: keys([3400, -20, 200, E], [4600, 120, 200, E]) },
     ],
     captions: [
-      { t: 0, text: "A slinger marches her over a rickety bridge." },
+      { t: 0, text: "A slinger marches his wife over a rickety bridge." },
       { t: 2600, text: "Behind them, the planks crash into the gorge." },
-      { t: 4200, text: "The knight must find another way." },
+      { t: 4200, text: "His vow holds: he will find another way." },
     ],
   },
   peaksKidnap1: {
@@ -149,7 +192,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { model: "knight", keys: keys([2400, -20, 202, E], [4600, 150, 202, E]) },
     ],
     captions: [
-      { t: 0, text: "Two frost imps drag her across the ice." },
+      { t: 0, text: "Two frost imps drag his wife across the ice." },
       { t: 2000, text: "She digs in her heels and reaches back." },
       { t: 3600, text: "The knight follows their tracks." },
     ],
@@ -169,9 +212,9 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { model: "knight", keys: keys([2800, -20, 206, E], [5000, 200, 206, E]) },
     ],
     captions: [
-      { t: 0, text: "A yeti hauls her cage up the pass." },
+      { t: 0, text: "A yeti hauls his wife up the pass in a cage." },
       { t: 2200, text: "A wolf guards the way behind them." },
-      { t: 3800, text: "The knight climbs after her." },
+      { t: 3800, text: "He has lost too much to turn back." },
     ],
   },
   peaksKidnap3: {
@@ -192,7 +235,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       { model: "knight", keys: keys([3400, -20, 200, E], [4600, 120, 200, E]) },
     ],
     captions: [
-      { t: 0, text: "An ice shaman marches her over a frozen bridge." },
+      { t: 0, text: "An ice shaman marches his wife over a frozen bridge." },
       { t: 2600, text: "Behind them, the ice breaks into the chasm." },
       { t: 4200, text: "The knight must find another way." },
     ],
@@ -218,7 +261,7 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     captions: [
       { t: 0, text: "The Goblin King falls." },
       { t: 2600, text: "But a greater shadow stands over the forest." },
-      { t: 4100, text: "The Monster Lord carries her off to the frozen peaks." },
+      { t: 4100, text: "The Monster Lord carries his wife off to the frozen peaks." },
     ],
   },
   toCastle: {
@@ -240,14 +283,14 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     ],
     captions: [
       { t: 0, text: "The Frost Giant falls." },
-      { t: 2200, text: "The Monster Lord has her locked in an iron cage." },
-      { t: 4000, text: "He hauls it away to his castle. The knight follows." },
+      { t: 2200, text: "The Monster Lord has his wife locked in an iron cage." },
+      { t: 4000, text: "He hauls it to his castle. Nothing will stop the knight." },
     ],
   },
   ending: {
     id: "ending",
     biome: "castle",
-    durationMs: 11_000,
+    durationMs: 12_000,
     pan: 0,
     actors: [
       prop("pillar", 60, 188),
@@ -255,19 +298,30 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
       prop("torch", 120, 190),
       prop("torch", 370, 190),
       { model: "monsterLord", keys: keys([0, 300, 200, W], [1500, 300, 200, W], [2300, 300, 200, W + TURN * 2, 10], [3200, 300, 200, W + TURN * 3, 0, 0]) },
-      { model: "knight", keys: keys([0, -20, 202, E], [1500, 160, 202, E], [5200, 160, 202, E], [6300, 280, 202, E], [7200, 280, 202, E], [10_200, 540, 202, E]) },
+      { model: "knight", keys: keys([0, -20, 202, E], [1500, 160, 202, E], [5200, 160, 202, E], [6300, 250, 202, E]) },
       { model: "cage", keys: keys([0, 390, 202, S, 0, 1], [3600, 390, 202, S, 0, 1], [4400, 390, 202, S, 6, 0]) },
-      { model: "beloved", keys: keys([0, 390, 201, W], [4400, 390, 201, W], [6000, 310, 201, W], [6300, 310, 201, E], [7200, 310, 201, E], [10_200, 560, 201, E]) },
+      { model: "beloved", keys: keys([0, 390, 201, W], [4400, 390, 201, W], [6300, 270, 201, W]) },
+      ...ribbons([238, 282], 214, 7600, 8600),
     ],
     captions: [
       { t: 0, text: "The Monster Lord falls." },
       { t: 3400, text: "The cage swings open." },
-      { t: 5400, text: "She is free." },
-      { t: 7400, text: "Together, they leave the dark castle behind." },
-      { t: 10_000, text: "The end" },
+      { t: 5400, text: "The knight and his wife are together again." },
+      { t: 7800, text: "They will always remember their two daughters." },
+      { t: 10_600, text: "The end" },
     ],
   },
 };
+
+/** What lies over the whole picture at time `t`: nothing, the flash or the dark. */
+export function curtainAt(def: CutsceneDef, t: number, settings: { flash: boolean; reducedMotion: boolean }): { color: number; alpha: number } {
+  const { dark, flashAt } = def;
+  if (dark && t >= dark.from && t < dark.to) {
+    return { color: CUTSCENE.darkColor, alpha: settings.reducedMotion ? 1 : Math.min(1, (dark.to - t) / CUTSCENE.darkFadeMs) };
+  }
+  const flashing = settings.flash && flashAt !== undefined && t >= flashAt && t < flashAt + CUTSCENE.flashMs;
+  return { color: CUTSCENE.flashColor, alpha: flashing ? CUTSCENE.flashAlpha : 0 };
+}
 
 /** Where an actor sorts among the others. */
 export const depthOf = (actor: CutActor, at: { y: number }): number => actor.depth ?? at.y;

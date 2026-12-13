@@ -5,11 +5,16 @@ slices, so it can turn to face any direction. Built with Phaser, TypeScript and 
 
 ## The story
 
-A knight's beloved is taken by monsters. He fights through the Cursed Forest to bring her back,
-one level after another. Near the end of each level the monsters carry her off again, and a short
-scene shows it. The Goblin King guards the last forest level. When he falls, the Monster Lord takes
-her up into the Frozen Peaks, where the Frost Giant holds the last pass. Beyond it stands the castle,
-where the Monster Lord waits for a duel, one on one.
+A knight is on holiday with his wife and their two daughters when monsters attack. The girls are
+killed and his wife is taken. He swears to save her and to cut down everything that stands in his
+way. The violence is never shown: the opening scene cuts to dark and comes back to two ribbons on
+the ground.
+
+He fights through the Cursed Forest, one level after another. Near the end of each level the
+monsters carry his wife off again, and a short scene shows it. The Goblin King guards the last
+forest level. When he falls, the Monster Lord takes her up into the Frozen Peaks, where the Frost
+Giant holds the last pass. Beyond it stands the castle, where the Monster Lord waits for a duel,
+one on one. At the end the two are together again, and they remember their daughters.
 
 ## Biomes and their hazards
 

@@ -17,7 +17,7 @@ export interface BiomeDef {
   levels: readonly LevelDef[];
   /** Music in its levels until a boss arena locks. */
   track: TrackId;
-  /** The scene after the last level of the biome before; null for the first biome (kidnap1 opens the game). */
+  /** The scene after the last level of the biome before; null for the first biome (the opening scene comes before it). */
   intro: CutsceneId | null;
   /** The scenes after its other levels, in turn; empty goes straight to the results. */
   kidnaps: readonly CutsceneId[];

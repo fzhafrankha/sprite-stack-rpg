@@ -8,7 +8,8 @@ import { openSettings } from "./settings";
 import { openShop } from "./shop";
 
 const TITLE = "Sprite Stack RPG";
-const BLURB = "A lone knight fights through the monsters of the Cursed Forest to bring back the one they took from him.";
+const BLURB =
+  "Monsters killed his two daughters and carried off his wife. The knight has sworn to save her and to cut down all who stand in his way.";
 const CREDITS = [
   "Built with Phaser and pixelfx, both under the MIT License.",
   "Pictures are stacks of flat slices, drawn as pixel art for this game.",
@@ -48,7 +49,7 @@ function title(root: HTMLElement, app: App, send: (e: FlowEvent) => void): () =>
 
 /** The closing screen: the story's last words and the credits. */
 function ending(root: HTMLElement, app: App, send: (e: FlowEvent) => void): () => void {
-  const { panel, menu } = panelOf(root, "The End", ["The monsters are beaten and the two are together again.", ...CREDITS]);
+  const { panel, menu } = panelOf(root, "The End", ["The monsters are beaten. The knight and his wife are together again, and they will remember their daughters.", ...CREDITS]);
   button(menu, app, "Title", () => send({ type: "done" })).focus();
   return () => panel.remove();
 }

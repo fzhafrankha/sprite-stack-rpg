@@ -7,11 +7,13 @@ const ids = Object.keys(CUTSCENES) as CutsceneId[];
 
 describe("scene data", () => {
   it("keeps the story scenes between 4 and 6 seconds and the ending within 12", () => {
-    for (const id of ids.filter((i) => i !== "ending")) {
+    for (const id of ids.filter((i) => i !== "ending" && i !== "opening")) {
       expect(CUTSCENES[id].durationMs).toBeGreaterThanOrEqual(4000);
       expect(CUTSCENES[id].durationMs).toBeLessThanOrEqual(6000);
     }
     expect(CUTSCENES.ending.durationMs).toBeLessThanOrEqual(12_000);
+    expect(CUTSCENES.opening.durationMs).toBeGreaterThanOrEqual(10_000);
+    expect(CUTSCENES.opening.durationMs).toBeLessThanOrEqual(14_000);
   });
 
   it("uses only registered models", () => {
