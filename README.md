@@ -13,23 +13,31 @@ the ground.
 He fights through the Cursed Forest, one level after another. Near the end of each level the
 monsters carry his wife off again, and a short scene shows it. The Goblin King guards the last
 forest level. When he falls, the Monster Lord takes her up into the Frozen Peaks, where the Frost
-Giant holds the last pass. Beyond it stands the castle, where the Monster Lord waits for a duel,
-one on one. At the end the two are together again, and they remember their daughters.
+Giant holds the last pass. When the Giant falls, the Lord hauls her cage out into the Scorched
+Desert, where the Sand Tyrant guards the way. Beyond it stands the castle, where the Monster Lord
+waits for a duel, one on one. At the end the two are together again, and they remember their daughters.
 
 ## Biomes and their hazards
 
-| Biome         | Levels | Boss         | Weather | Hazards                                              |
-| ------------- | ------ | ------------ | ------- | ---------------------------------------------------- |
-| Cursed Forest | 15     | Goblin King  | Spores  | Cursed pools poison                                  |
-| Frozen Peaks  | 20     | Frost Giant  | Snow    | Cold, ice patches, ice shards that slow              |
-| Castle        | 1      | Monster Lord | Embers  | Brazier fire burns                                   |
+| Biome           | Levels | Boss         | Weather   | Hazards                                        |
+| --------------- | ------ | ------------ | --------- | ---------------------------------------------- |
+| Cursed Forest   | 15     | Goblin King  | Spores    | Cursed pools poison                            |
+| Frozen Peaks    | 20     | Frost Giant  | Snow      | Cold, ice patches, ice shards that slow        |
+| Scorched Desert | 20     | Sand Tyrant  | Sandstorm | Heat, quicksand, gusts, stings and sand bolts  |
+| Castle          | 1      | Monster Lord | Embers    | Brazier fire burns                             |
 
 - Poison and burn hurt over a few seconds. Slow lowers your speed.
 - In the peaks the cold builds up while you are away from a fire. Once it is full it slows and hurts
   you, until you stand in the ring of a campfire.
 - On ice you keep sliding.
-- Every hazard is marked on the ground, and each effect on you is listed under your health with a
-  symbol, its name and a bar. Weather is only for looks.
+- In the desert the heat builds up in the same way. An oasis or a patch of shade cools you.
+- Quicksand slows you and pulls you down the longer you stay. Once you are under it hurts. Dash to
+  get out.
+- A sandstorm blows in gusts. Each one is announced by a sound and a sign, then pushes you sideways.
+  Monsters are not pushed.
+- Scorpion stings poison, and the sand bolts of the dust mages slow.
+- Every ground hazard is marked on the ground, and each effect on you is listed under your health
+  with a symbol, its name and a bar. Apart from the sandstorm's gusts, weather is only for looks.
 
 ## How to play
 
@@ -54,7 +62,7 @@ buy is saved.
 | ----------- | -------------------------------------------------------------------------------------- |
 | Items       | Potion, Antidote, Hot Drink, Bomb and Strength Tonic. Buy one, or fill up to the limit |
 | Swords      | Iron, Thorn, Kingsbane, Venom, Ember and Frost, each with its own effect. Upgradable    |
-| Armor       | Three tiers of armor, plus Herbal Mail (poison), Ashen Plate (burn) and Fur Mantle (cold) |
+| Armor       | Three tiers of armor, plus Herbal Mail (poison), Ashen Plate (burn and heat) and Fur Mantle (cold) |
 | Accessories | Swift Boots, Coin Ring, Ice Cleats, Warm Charm and Life Amulet                         |
 | Heroes      | Knight, Frost Warden, Flame Dancer and Paladin, each with its own skill and upgrades   |
 
@@ -62,7 +70,7 @@ Iron pushes monsters farther, Thorn strikes twice on every third hit, Kingsbane 
 to bosses, Venom poisons, Ember burns and Frost slows.
 
 You use one kind of item at a time: put it in the item slot in the shop, then press Item in a level.
-You wear one armor and one accessory at a time. A cold, poison or burn armor is worn in place of the
+You wear one armor and one accessory at a time. A resistance armor is worn in place of the
 tiered armor, and you can switch back whenever you like.
 
 ## Run
@@ -179,14 +187,15 @@ Never.
 Title -> (new game: opening scene) -> Map -> Level -> scene -> Results -> next Level or Map
                                                 \-> You fell -> Retry, Shop or Map
 Forest 15 (Goblin King) -> scene: to the peaks -> Results -> Peaks 1 ... Peaks 20 (Frost Giant)
-Peaks 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
+Peaks 20 -> scene: to the desert -> Results -> Desert 1 ... Desert 20 (Sand Tyrant)
+Desert 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending scene -> credits -> Title
 ```
 
 - A scene plays the first time a level is cleared; replays go straight to the results. The ending plays on the first clear of the castle.
 - Scenes can be skipped with the Skip button or Escape, Enter or Space.
 - The shop opens from the map, the results and the death screen.
-- Each part of the game has its own music: title and map, the forest, the peaks, the boss fights,
-  the castle and the ending.
+- Each part of the game has its own music: title and map, the forest, the peaks, the desert, the
+  boss fights, the castle and the ending.
 
 ## How it is put together
 
@@ -205,7 +214,7 @@ Peaks 20 -> scene: to the castle -> Results -> Castle (Monster Lord) -> ending s
 | `src/audio/`  | Sound effects and the music sequencer, both synthesised with Web Audio                |
 | `src/save/`   | Versioned save in `localStorage`                                                      |
 | `src/config/` | Balance numbers (checked on load) and presentation tuning                             |
-| `src/data/`   | The 36 level maps, the list of biomes and the cutscenes, as data                      |
+| `src/data/`   | The 56 level maps, the list of biomes and the cutscenes, as data                      |
 | `public/art/` | Slice images, backdrops and the map pages                                             |
 | `test/`       | Unit tests                                                                            |
 
