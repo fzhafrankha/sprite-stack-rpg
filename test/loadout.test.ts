@@ -76,3 +76,8 @@ describe("resolveHero", () => {
     expect(resolveHero(paladin, BALANCE)).toMatchObject({ skill: "holyShield", skillHeal: SKILLS.holyShield.heal[3], skillShieldMs: SKILLS.holyShield.shieldMs[3] });
   });
 });
+
+it("turns the desert's heat too with the fire armor", () => {
+  const save = { ...DEFAULT_SAVE, armors: ["fireArmor" as const], wornArmor: "fireArmor" as const };
+  expect(resolveHero(save, BALANCE).resist).toEqual({ cold: 1, poison: 1, burn: 0.25, heat: 0.25 });
+});

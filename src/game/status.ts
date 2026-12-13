@@ -34,15 +34,15 @@ const NOTCHES = 20;
 
 /**
  * The hero's statuses. Pure and step-driven like Battle, so tests can run it without a scene.
- * A new dose refreshes a status and never stacks it. Cold comes only from the biome's ambient.
+ * A new dose refreshes a status and never stacks it. Cold and heat come only from the biome's ambient.
  */
 export class HeroStatus {
   /** Time left of poison, burn and slow. */
   private readonly left = { poison: 0, burn: 0, slow: 0 };
   /** Time gathered towards the next damage tick. */
-  private readonly since = { poison: 0, burn: 0, cold: 0 };
-  /** The cold meter, 0..1. */
-  private cold = 0;
+  private readonly since = { poison: 0, burn: 0, ambient: 0 };
+  /** The biome's cold or heat meter, 0..1. */
+  private meter = 0;
   /** Time left of a hot drink: the meter stays empty. */
   private warmMs = 0;
   /** The battle clock the sandstorm runs on. */
@@ -75,7 +75,7 @@ export class HeroStatus {
   /** Empties the cold meter and holds it for ms; false where it is not cold or a drink is still working. */
   warm(ms: number): boolean {
     if (this.env.ambient !== "cold" || this.warmMs > 0) return false;
-    this.cold = this.since.cold = 0;
+    this.meter = this.since.ambient = 0;
     this.warmMs = ms;
     return true;
   }
@@ -91,8 +91,8 @@ export class HeroStatus {
 
   clear(): void {
     this.left.poison = this.left.burn = this.left.slow = 0;
-    this.since.poison = this.since.burn = this.since.cold = 0;
-    this.cold = this.warmMs = 0;
+    this.since.poison = this.since.burn = this.since.ambient = 0;
+    this.meter = this.warmMs = 0;
   }
 
   /** Advances by dtMs with the hero's feet at `at`, in pixels. The returned object is reused. */
@@ -112,7 +112,7 @@ export class HeroStatus {
       this.left.slow -= dtMs;
     }
     if (this.warmMs > 0) this.warmMs -= dtMs;
-    else if (this.env.ambient === "cold") this.chill(dtMs, at);
+    else if (this.env.ambient === "cold" || this.env.ambient === "heat") this.expose(this.env.ambient, dtMs, at);
     return out;
   }
 
@@ -121,8 +121,8 @@ export class HeroStatus {
     let changed = false;
     for (let i = 0; i < ORDER.length; i++) {
       const id = ORDER[i]!;
-      // Placeholder: the heat meter never builds yet.
-      const level = id === "cold" ? this.cold : id === "heat" ? 0 : Math.max(0, this.left[id]) / STATUS[id].durationMs;
+      const level =
+        id === "cold" || id === "heat" ? (id === this.env.ambient ? this.meter : 0) : Math.max(0, this.left[id]) / STATUS[id].durationMs;
       // The tolerance keeps a meter summed in small steps from showing one notch too many.
       const notch = Math.ceil(level * NOTCHES - 1e-6);
       if (notch !== this.notches[i]) {
@@ -146,18 +146,20 @@ export class HeroStatus {
     this.out.damage += damage;
   }
 
-  private chill(dtMs: number, at: Vec): void {
-    const { buildPerSec, warmPerSec, speedMul, tickMs, damage } = STATUS.cold;
-    const rate = this.env.relief.some((kind) => this.inZone(at, kind)) ? -warmPerSec : buildPerSec * this.resist.cold;
-    this.cold = Math.min(1, Math.max(0, this.cold + (rate * dtMs) / 1000));
-    if (this.cold < 1 - 1e-9) {
-      this.since.cold = 0;
+  /** Cold and heat are the same meter: it builds out in the open, drains in a relief zone and bites when full. */
+  private expose(id: "cold" | "heat", dtMs: number, at: Vec): void {
+    const { buildPerSec, speedMul, tickMs, damage } = STATUS[id];
+    const drain = id === "cold" ? STATUS.cold.warmPerSec : STATUS.heat.coolPerSec;
+    const rate = this.env.relief.some((kind) => this.inZone(at, kind)) ? -drain : buildPerSec * this.resist[id];
+    this.meter = Math.min(1, Math.max(0, this.meter + (rate * dtMs) / 1000));
+    if (this.meter < 1 - 1e-9) {
+      this.since.ambient = 0;
       return;
     }
     this.out.speedMul *= speedMul;
-    this.since.cold += dtMs * this.resist.cold;
-    if (this.since.cold < tickMs) return;
-    this.since.cold -= tickMs;
+    this.since.ambient += dtMs * this.resist[id];
+    if (this.since.ambient < tickMs) return;
+    this.since.ambient -= tickMs;
     this.out.damage += damage;
   }
 

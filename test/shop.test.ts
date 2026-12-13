@@ -317,7 +317,7 @@ describe("shop offers for items, armor, accessories and skills", () => {
     expect(offer(save, "swords", "equip-iron").detail).toBe("Damage 20, next level 23. Level 0 of 3. Pushes enemies farther.");
     expect(offer(save, "swords", "buy-thorn").detail).toBe("Damage 22. Every 3rd hit strikes twice.");
     expect(offer(save, "swords", "buy-kingsbane").detail).toBe("Damage 30. Deals 20% more damage to bosses.");
-    expect(offer(save, "armor", "buy-fireArmor").detail).toBe("You take 18% less damage and burn is 75% weaker. Replaces Armor 1 to 3 while worn.");
+    expect(offer(save, "armor", "buy-fireArmor").detail).toBe("You take 18% less damage and burn and heat are 75% weaker. Replaces Armor 1 to 3 while worn.");
     expect(offer(save, "accessories", "buy-iceCleats").detail).toBe("You do not slide on ice.");
     expect(offer(save, "accessories", "buy-lifeAmulet").detail).toBe("+20 maximum HP.");
     expect(offer(save, "items", "buy-tonic").detail).toBe("You deal 50% more damage for 10 s. You carry 0 of 3.");

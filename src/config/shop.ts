@@ -31,6 +31,8 @@ export interface ArmorDef {
   unlockLevel: number;
   damageTakenMul: number;
   resist: ResistId;
+  /** A second status it holds off just as well. */
+  alsoResist?: ResistId;
   /** Share of that status's effect still suffered. */
   resistMul: number;
 }
@@ -103,7 +105,7 @@ export const ARMOR: { damageTakenMul: PerTier; price: UpgradeCosts } = {
 
 export const ARMORS: Record<ArmorId, ArmorDef> = {
   poisonArmor: { price: 250, unlockLevel: 3, damageTakenMul: 0.85, resist: "poison", resistMul: 0.25 },
-  fireArmor: { price: 350, unlockLevel: 8, damageTakenMul: 0.82, resist: "burn", resistMul: 0.25 },
+  fireArmor: { price: 350, unlockLevel: 8, damageTakenMul: 0.82, resist: "burn", alsoResist: "heat", resistMul: 0.25 },
   coldArmor: { price: 450, unlockLevel: 15, damageTakenMul: 0.8, resist: "cold", resistMul: 0.25 },
 };
 
@@ -203,6 +205,7 @@ const share = (n: number, path: string): void => {
 for (const [id, armor] of Object.entries(ARMORS)) {
   numbers(armor, { price: true, unlockLevel: true, damageTakenMul: true, resistMul: true }, `armors.${id}`);
   oneOf(armor.resist, RESISTS, `armors.${id}.resist`);
+  if ("alsoResist" in armor) oneOf(armor.alsoResist, RESISTS, `armors.${id}.alsoResist`);
   share(armor.damageTakenMul, `armors.${id}.damageTakenMul`);
   share(armor.resistMul, `armors.${id}.resistMul`);
 }

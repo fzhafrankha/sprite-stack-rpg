@@ -297,7 +297,7 @@ export function shopOffers(save: SaveData, tab: ShopTab): Offer[] {
           good: id,
           icon: ICON.armor[id],
           name: NAMES.armor[id],
-          detail: `You take ${percent(def.damageTakenMul)}% less damage and ${RESIST_NAMES[def.resist]} is ${percent(def.resistMul)}% weaker. Replaces Armor 1 to 3 while worn.`,
+          detail: `You take ${percent(def.damageTakenMul)}% less damage and ${[def.resist, def.alsoResist].flatMap((r) => (r ? [RESIST_NAMES[r]] : [])).join(" and ")} ${def.alsoResist ? "are" : "is"} ${percent(def.resistMul)}% weaker. Replaces Armor 1 to 3 while worn.`,
         };
         return save.armors.includes(id)
           ? make(good, `wear-${id}`, 0, (s) => wearArmor(s, id), { own: "Worn" })

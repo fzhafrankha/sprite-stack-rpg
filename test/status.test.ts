@@ -106,6 +106,38 @@ describe("cold", () => {
   });
 });
 
+describe("heat", () => {
+  const fullMs = 1000 / STATUS.heat.buildPerSec;
+  const desert = (kind: ZoneKind): StatusEnv => ({ ambient: "heat", relief: ["oasis", "shade"], storm: false, zones: [{ kind, x: 1, y: 1, w: 2, h: 2 }] });
+
+  it("builds in the desert, then slows and hurts once full", () => {
+    const status = new HeroStatus(desert("oasis"));
+    run(status, fullMs / 2, OUT);
+    expect(status.views()).toEqual([{ id: "heat", label: "Overheating", level: 0.5 }]);
+    run(status, fullMs / 2 + DT, OUT);
+    const full = run(status, STATUS.heat.tickMs * 3, OUT);
+    expect(full.speedMul).toBe(STATUS.heat.speedMul);
+    expect(full.damage).toBe(3 * STATUS.heat.damage);
+  });
+
+  it.each(["oasis", "shade"] as const)("is cooled away in the %s", (kind) => {
+    const status = new HeroStatus(desert(kind));
+    run(status, fullMs + 100, OUT);
+    expect(run(status, DT, IN)).toMatchObject({ damage: 0, speedMul: 1 });
+    run(status, 1000 / STATUS.heat.coolPerSec, IN);
+    expect(status.views()).toEqual([]);
+  });
+
+  it("builds slower under a resistance, and a hot drink does nothing for it", () => {
+    const status = new HeroStatus(desert("oasis"), { cold: 1, poison: 1, burn: 1, heat: 0.5 });
+    expect(status.warm(5000)).toBe(false);
+    run(status, fullMs, OUT);
+    expect(status.views()).toMatchObject([{ id: "heat", level: 0.5 }]);
+    status.clear();
+    expect(status.views()).toEqual([]);
+  });
+});
+
 describe("views", () => {
   it("keep one order, name each status in text, and are the same list until something changes", () => {
     const status = new HeroStatus({ ambient: "cold", relief: ["campfire"], storm: false, zones: [] });
