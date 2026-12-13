@@ -410,6 +410,16 @@ describe("sunken crypt art", () => {
     expect(wrong).toBe(0);
   });
 
+  // A checker dither turns into coarse blocks once the picture is scaled up at a low meter.
+  it("fades the darkness outwards in steps, never going clear again", async () => {
+    const png = await readPng(`${ART}/darkness.png`);
+    let wrong = 0;
+    for (const y of [png.h / 2, png.h / 2 + 1, png.h / 2 + 7]) {
+      for (let x = png.w / 2 + 1; x < png.w; x++) if (rgb(png, x, y)[3]! < rgb(png, x - 1, y)[3]!) wrong++;
+    }
+    expect(wrong).toBe(0);
+  });
+
   it("draws three different hand frames, a puddle, mist and a wisp", async () => {
     const hands = await readPng(`${ART}/hands.png`);
     const shapes = [0, 1, 2].map((f) => Array.from({ length: 256 }, (_, i) => (opaque(hands, f * 16 + (i % 16), Math.floor(i / 16)) ? "1" : "0")).join(""));
