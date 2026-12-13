@@ -28,7 +28,7 @@ export function noiseStep(ageMs: number, { flash, reducedMotion }: Look): number
 /** Lightning and ice drawn as plain shapes on one reused Graphics: cheap on a phone, however many are struck. */
 export class SkillFx {
   private readonly g: Phaser.GameObjects.Graphics;
-  private bolt: { points: Vec[]; ageMs: number } | null = null;
+  private bolt: { points: Vec[]; ageMs: number; tier: number } | null = null;
   private nova: { at: Vec; radius: number; ageMs: number } | null = null;
 
   constructor(scene: Phaser.Scene) {
@@ -36,8 +36,8 @@ export class SkillFx {
   }
 
   /** points: the caster, then every struck enemy in order. */
-  chain(points: Vec[]): void {
-    this.bolt = { points, ageMs: 0 };
+  chain(points: Vec[], tier = 0): void {
+    this.bolt = { points, ageMs: 0, tier };
   }
 
   /** A ring of ice spikes round the caster. */
@@ -46,7 +46,7 @@ export class SkillFx {
   }
 
   update(dtMs: number): void {
-    if (this.bolt && (this.bolt.ageMs += dtMs) >= FEEL.chain.ms) this.bolt = null;
+    if (this.bolt && (this.bolt.ageMs += dtMs) >= FEEL.chain.ms + this.bolt.tier * FEEL.chain.msPerTier) this.bolt = null;
     if (this.nova && (this.nova.ageMs += dtMs) >= FEEL.spikes.novaMs) this.nova = null;
   }
 
@@ -73,18 +73,19 @@ export class SkillFx {
     this.g.lineStyle(1, edge, 1).lineBetween(x, y - height, x + halfWidth, y);
   }
 
-  private drawBolt({ points, ageMs }: { points: Vec[]; ageMs: number }, look: Look): void {
-    const { lift, glow, core, ms } = FEEL.chain;
+  private drawBolt({ points, ageMs, tier }: { points: Vec[]; ageMs: number; tier: number }, look: Look): void {
+    const { lift, glow, core, ms, msPerTier, widthPerTier } = FEEL.chain;
+    const thicker = tier * widthPerTier;
     const step = noiseStep(ageMs, look);
-    const alpha = 1 - (ageMs / ms) ** 2;
+    const alpha = 1 - (ageMs / (ms + tier * msPerTier)) ** 2;
     const up = ({ x, y }: Vec): Vec => ({ x, y: y - lift });
     const lines = points.slice(1).map((to, i) => jagged(up(points[i]!), up(to), step * 17 + i + 1));
     for (const [width, color] of [[4, glow], [1.5, core]] as const) {
-      this.g.lineStyle(width, color, alpha);
+      this.g.lineStyle(width + thicker, color, alpha);
       for (const line of lines) for (let i = 1; i < line.length; i++) this.g.lineBetween(line[i - 1]!.x, line[i - 1]!.y, line[i]!.x, line[i]!.y);
     }
     // A spark where each jump lands.
     this.g.fillStyle(core, alpha);
-    for (const to of points.slice(1)) this.g.fillCircle(to.x, to.y - lift, 3);
+    for (const to of points.slice(1)) this.g.fillCircle(to.x, to.y - lift, 3 + thicker);
   }
 }

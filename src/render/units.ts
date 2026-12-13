@@ -5,6 +5,7 @@ import { FEEL, type SwordLook } from "../config/feel";
 import { STATUS } from "../config/status";
 import { FxManager } from "../fx/FxManager";
 import { SkillFx } from "../fx/skillFx";
+import { SkillShow } from "../fx/skillShow";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH, warnLit } from "../fx/hitFeedback";
 import type { Battle, BattleEvent, Enemy, Hazard, Unit } from "../game/battle";
 import { gravePose } from "../game/death";
@@ -46,6 +47,9 @@ export class UnitRenderer {
   private readonly fx: FxManager;
   private readonly numbers: DamageNumbers;
   private readonly skillFx: SkillFx;
+  private readonly show: SkillShow;
+  /** A skill was cast in this step, so the blows that are not the sword's are its own. */
+  private casting = false;
   private readonly bars: Phaser.GameObjects.Graphics;
   private readonly flash: Phaser.GameObjects.Rectangle;
   private readonly hero: Phaser.GameObjects.Image;
@@ -53,8 +57,8 @@ export class UnitRenderer {
   private readonly enemies = new Map<number, Phaser.GameObjects.Image>();
   private readonly shots = new Map<number, { image: Phaser.GameObjects.Image; seen: number }>();
   private readonly warnings: Phaser.GameObjects.Graphics;
-  /** Outlines and rings: above the darkness in the crypt, else the same layer as the fills. */
-  private readonly edges: Phaser.GameObjects.Graphics;
+  /** Outlines and rings that have to show over the darkness or a skill effect. */
+  private readonly above: Phaser.GameObjects.Graphics;
   /** In the dark every warning of harm is drawn above the darkness. */
   private readonly dark: boolean;
   private readonly puddles: Phaser.GameObjects.Image[] = [];
@@ -75,11 +79,12 @@ export class UnitRenderer {
     this.fx = new FxManager(scene);
     this.numbers = new DamageNumbers(scene);
     this.skillFx = new SkillFx(scene);
+    this.show = new SkillShow(scene, this.fx, () => app.save.settings);
     this.bars = scene.add.graphics().setDepth(OVERLAY_DEPTH);
     this.dark = battle.status.env.ambient === "dark";
     // Fills stay under the units even in the dark, or a slam paints its boss solid red.
     this.warnings = scene.add.graphics().setDepth(DEPTH.SHADOW - 0.1);
-    this.edges = this.dark ? scene.add.graphics().setDepth(DEPTH.TELEGRAPH) : this.warnings;
+    this.above = scene.add.graphics().setDepth(DEPTH.TELEGRAPH);
     // The bar outlives a level, so it is cleared on the way in and on the way out.
     app.hud.boss(null);
     scene.events.once("shutdown", () => app.hud.boss(null));
@@ -107,29 +112,31 @@ export class UnitRenderer {
       }
       case "swing":
       case "skill":
-        if (event.type === "skill" && event.skill === "frostNova") {
-          // The nova is a burst of ice round the hero: the sword does not turn.
-          this.fx.play("frost", hero.x, hero.y);
-          this.skillFx.frostNova(hero, this.battle.stats.skillRadius);
-          sfx.play("frost");
-          break;
-        }
-        if (event.type === "skill" && event.skill === "chainLightning") {
-          // With nothing in reach the sparks still show the cast was spent.
-          this.fx.play("hit", hero.x, hero.y);
-          this.skillFx.chain([{ x: hero.x, y: hero.y }, ...(event.chain ?? [])]);
-          sfx.play("slam");
-          break;
-        }
-        if (event.type === "skill" && event.skill === "fireRing") {
-          this.fireRing();
-          sfx.play("slam");
-          break;
-        }
-        if (event.type === "skill" && event.skill === "holyShield") {
-          this.fx.play("chest", hero.x, hero.y);
-          sfx.play("chest");
-          break;
+        if (event.type === "skill") {
+          const { skillRadius, skillShieldMs } = this.battle.stats;
+          const tier = this.tier();
+          this.casting = true;
+          this.show.cast(event.skill, tier, hero, event.chain ?? [], skillRadius, skillShieldMs);
+          if (event.skill === "frostNova") {
+            // The nova is a burst of ice round the hero: the sword does not turn.
+            this.skillFx.frostNova(hero, skillRadius);
+            sfx.play("frost");
+            break;
+          }
+          if (event.skill === "chainLightning") {
+            this.skillFx.chain([{ x: hero.x, y: hero.y }, ...(event.chain ?? [])], tier);
+            sfx.play("slam");
+            break;
+          }
+          if (event.skill === "fireRing") {
+            if (tier >= FEEL.flamesFrom) this.fireRing();
+            sfx.play("slam");
+            break;
+          }
+          if (event.skill === "holyShield") {
+            sfx.play("chest");
+            break;
+          }
         }
         this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
         this.swingStarted = true;
@@ -144,7 +151,8 @@ export class UnitRenderer {
           break;
         }
         if (event.sword === "double") this.fx.play(this.look().double ?? this.look().hit, event.enemy.x, event.enemy.y);
-        else this.fx.play(event.sword ? this.look().hit : "hit", event.enemy.x, event.enemy.y);
+        else if (event.sword) this.fx.play(this.look().hit, event.enemy.x, event.enemy.y);
+        else if (!(this.casting && this.show.impact(event.enemy))) this.fx.play("hit", event.enemy.x, event.enemy.y);
         this.numbers.show(event.amount, event.enemy.x, event.enemy.y, DEALT_NUMBER);
         sfx.play("hit");
         break;
@@ -212,6 +220,8 @@ export class UnitRenderer {
   update(dtMs: number): void {
     if (this.swing && !this.swingStarted && (this.swing.leftMs -= dtMs) <= 0) this.swing = null;
     this.swingStarted = false;
+    this.casting = false;
+    this.show.update(dtMs);
     // The effects started by an impact below begin at their first frame.
     this.fx.update(dtMs);
     this.skillFx.update(dtMs);
@@ -309,6 +319,7 @@ export class UnitRenderer {
       this.paint(image, this.flashing(enemy), warn && !shade ? FEEL.windupTint : null, shade ?? tint);
     }
     this.skillFx.draw(frozen, this.app.save.settings);
+    this.show.draw(this.paused);
     this.drawShots();
     this.drawPuddles();
     this.drawWarnings();
@@ -328,7 +339,7 @@ export class UnitRenderer {
       entry.image
         .setPosition(shot.x, shot.y - FEEL.shotLift)
         .setFrame(angleToStep(Math.atan2(shot.vy, shot.vx)))
-        .setDepth(this.dark ? DEPTH.TELEGRAPH : shot.y);
+        .setDepth(this.dark || this.show.covering ? DEPTH.TELEGRAPH : shot.y);
     }
     for (const [id, entry] of this.shots) {
       if (entry.seen === seen) continue;
@@ -357,12 +368,12 @@ export class UnitRenderer {
     }
   }
 
-  /** A steady ring: in the dark every winding enemy wears one, since its tint cannot be seen; a boss always does. */
+  /** A steady ring: every winding enemy wears one in the dark or under a skill effect, which hide its tint; a boss always does. */
   private drawWindups(g: Phaser.GameObjects.Graphics): void {
     if (this.battle.phase !== "playing") return;
     const { color, lineAlpha } = FEEL.windupRing;
     for (const enemy of this.battle.enemies) {
-      if (enemy.brain.phase !== "windup" || !(this.dark || enemy.kind in BOSSES)) continue;
+      if (enemy.brain.phase !== "windup" || !(this.dark || this.show.covering || enemy.kind in BOSSES)) continue;
       // A boss's ring is wide enough to show round its sprite from underneath.
       const { bodyPx } = BALANCE.enemies[enemy.kind];
       const width = enemy.kind in BOSSES ? bodyPx * 2 : bodyPx + 6;
@@ -376,7 +387,8 @@ export class UnitRenderer {
    */
   private drawWarnings(): void {
     const g = this.warnings.clear();
-    const edges = this.edges.clear();
+    this.above.clear();
+    const edges = this.dark || this.show.covering ? this.above : g;
     this.drawWindups(edges);
     const { color, baseAlpha, fillAlpha, lineAlpha } = FEEL.hazard;
     const seen = ++this.drawn;
@@ -423,6 +435,11 @@ export class UnitRenderer {
   /** The held sword's look; validated to exist for every sword by the fx tests. */
   private look(): SwordLook {
     return FEEL.swordLooks[this.battle.stats.swordModel] ?? FEEL.swordLooks.sword!;
+  }
+
+  /** The bought tier of the hero's skill. */
+  private tier(): number {
+    return this.app.save.skills[this.battle.stats.id];
   }
 
   private fireRing(): void {

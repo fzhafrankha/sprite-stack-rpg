@@ -1,5 +1,6 @@
 import type { FxName } from "../fx/FxManager";
 import type { ModelName } from "../stack/models";
+import type { SkillId } from "../types/shared";
 /**
  * How a sword looks in play, by its model. grip: from the hand to the centre of the model. hit, double: the
  * effect where a blow lands, and where its second strike does. palette (7 steps, dark to white) and sparks (4)
@@ -20,6 +21,91 @@ const SWORD_LOOKS: Partial<Record<ModelName, SwordLook>> = {
   swordEmber: { grip: 4.5, hit: "hitEmber", palette: ["#7a2a18", "#b1421f", "#d95d1f", "#f2801d", "#ff9f3a", "#ffcd75", "#fff4c2"], sparks: ["#fff3a6", "#ffcd75", "#ef7d57", "#b13e53"] },
   swordFrost: { grip: 4.5, hit: "hitFrost", palette: ["#2a6fb0", "#4a9ad4", "#7ec3ea", "#a6e4ff", "#c8f0ff", "#e6f9ff", "#ffffff"], sparks: ["#ffffff", "#dcfbff", "#a6ecff", "#62c8f4"] },
   swordVenom: { grip: 4.5, hit: "hitVenom", palette: ["#3a1f5c", "#5a2d86", "#7a3fb0", "#b57bee", "#8cc152", "#c6ec7a", "#f4ffe0"], sparks: ["#e4ffb0", "#a7d65a", "#b57bee", "#7a3fb0"] },
+};
+
+/** One picture of a skill cast, drawn by pixelfx. */
+export interface ShowLayer {
+  fx: FxName;
+  delayMs?: number;
+  /** The skill tiers (0..3) it shows at. */
+  from?: number;
+  to?: number;
+  /** At the first enemy struck instead of on the hero. */
+  atStrike?: boolean;
+  follow?: boolean;
+  /** Lasts as long as the shield blocks, or starts as it runs out. */
+  shield?: "during" | "end";
+  /** The effect's ground reach as a share of the skill's radius. */
+  reach?: number;
+  palette?: readonly string[];
+  /** Left out with reducedMotion. */
+  extra?: boolean;
+  /** It strobes: left out with flashes off. */
+  flashy?: boolean;
+}
+
+/** hit: the burst on each enemy the skill strikes. tint: the colour washed over the screen. */
+export interface SkillShowDef {
+  layers: readonly ShowLayer[];
+  hit?: { fx: FxName; palette: readonly string[] };
+  tint: number;
+}
+
+/** Dark to white. */
+const GOLD = ["#3a2408", "#6b4a12", "#9c7420", "#c9a23a", "#ffcd75", "#ffe9a8", "#fff4c2", "#ffffff"] as const;
+const ICE = ["#151a3d", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#a6ecff", "#dcfbff", "#ffffff"] as const;
+const FIRE = ["#2a0510", "#5c0a1c", "#a3142a", "#e0302c", "#ff7a2a", "#ffc23d", "#fff09a", "#ffffff"] as const;
+const VOLT = ["#0d1030", "#1f2470", "#3a3fc0", "#6a5cff", "#62a8ff", "#a6ecff", "#fff6a8", "#ffffff"] as const;
+
+const SKILL_SHOWS: Record<SkillId, SkillShowDef> = {
+  spinSlash: {
+    layers: [
+      { fx: "charge", palette: GOLD, follow: true },
+      { fx: "landing", delayMs: 90, to: 1 },
+      { fx: "quake", delayMs: 90, from: 2, reach: 1 },
+      { fx: "burst", from: 3, palette: GOLD, extra: true },
+    ],
+    hit: { fx: "crit", palette: GOLD },
+    tint: 0xffcd75,
+  },
+  frostNova: {
+    // The nova opens with its own wind-up, a spinning snowflake.
+    layers: [
+      { fx: "nova", reach: 1 },
+      { fx: "flake", delayMs: 200, from: 1, extra: true },
+      { fx: "burst", from: 3, palette: ICE, extra: true },
+    ],
+    hit: { fx: "crit", palette: ICE },
+    tint: 0x62c8f4,
+  },
+  fireRing: {
+    layers: [
+      { fx: "charge", palette: FIRE, follow: true },
+      { fx: "inferno", delayMs: 60, reach: 1 },
+      { fx: "burst", delayMs: 60, from: 3, palette: FIRE, extra: true },
+    ],
+    hit: { fx: "crit", palette: FIRE },
+    tint: 0xff7a2a,
+  },
+  holyShield: {
+    layers: [
+      { fx: "burst", palette: GOLD },
+      { fx: "grace", delayMs: 60, reach: 1, palette: GOLD },
+      { fx: "bubble", follow: true, shield: "during" },
+      { fx: "feathers", delayMs: 150, from: 1, extra: true },
+      { fx: "feathers", from: 2, shield: "end" },
+    ],
+    tint: 0xffcd75,
+  },
+  chainLightning: {
+    layers: [
+      { fx: "charge", palette: VOLT, follow: true },
+      { fx: "clap", delayMs: 90, atStrike: true, reach: 0.45, flashy: true },
+      { fx: "burst", delayMs: 90, from: 3, atStrike: true, palette: VOLT, extra: true },
+    ],
+    hit: { fx: "zap", palette: VOLT },
+    tint: 0x6a5cff,
+  },
 };
 
 /** Side of the square physics body at a character's feet, in pixels. Changes collision and pathfinding. */
@@ -91,10 +177,25 @@ export const FEEL = {
   invulnerableAlpha: 0.6,
   /** An enemy's tint while it burns, is poisoned or is slowed. */
   ailmentTint: { burn: 0xff9a5a, poison: 0x9be870, slow: 0x8ad8ff },
-  /** The fire ring is this many flames on the skill's radius. */
+  /**
+   * Skill casts. impacts, shake and tint are by skill tier. calm: the share of the shake and tint left with
+   * reducedMotion. coverMs: how long after a cast the windup rings and shots are drawn above the effects.
+   */
+  skillShow: {
+    skills: SKILL_SHOWS,
+    impacts: [3, 4, 5, 6],
+    shake: { ms: [140, 170, 200, 240], intensity: [0.006, 0.008, 0.01, 0.012] },
+    tint: { alpha: [0.16, 0.2, 0.24, 0.28], ms: [260, 300, 340, 400] },
+    calm: 0.5,
+    /** The pictures' own glow with flashes off. */
+    dimLight: 0.25,
+    coverMs: 1400,
+  },
+  /** The fire ring is this many flames on the skill's radius, from tier flamesFrom. */
   fireRingFlames: 6,
+  flamesFrom: 2,
   /** Chain lightning: shown for ms, a new jag every flickerMs, corners segmentPx apart and up to jagPx aside; lift: above the feet. */
-  chain: { ms: 260, flickerMs: 60, segmentPx: 10, jagPx: 6, lift: 8, glow: 0x6a5cff, core: 0xfff6a8 },
+  chain: { ms: 260, msPerTier: 40, widthPerTier: 0.75, flickerMs: 60, segmentPx: 10, jagPx: 6, lift: 8, glow: 0x6a5cff, core: 0xfff6a8 },
   /** Ice spikes: a ring at the Frost Nova's edge, and a few at the feet of a frozen enemy (dx, dy, height share). */
   spikes: {
     novaMs: 450,

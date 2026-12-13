@@ -1,4 +1,4 @@
-// Small effects drawn from pixelfx primitives. The library's own versions of these (frost nova, ground
+// Small effects drawn from pixelfx primitives. The library's own versions of these (ground
 // slam, chest, loot beam, implosion, flame pillar) use frames up to 288x264 px, too slow for a phone
 // when several are alive. Each effect here fits in 128x128 and is a closed-form function of its age.
 import { hex, type FxModule, type Painter } from "pixelfx";
@@ -89,25 +89,6 @@ export const slam = effect({
     wave(p, u, 46, DUST, 24, 3);
     spray(p, t, 14, 90, DUST, 0.5);
     if (u < 0.2) p.glow(0, -4, 22, FIRE[2]!, 0.6 * (1 - u / 0.2));
-  },
-});
-
-export const frost = effect({
-  size: [128, 80],
-  origin: [64, 48],
-  duration: 0.7,
-  fps: 20,
-  draw(p, t, u) {
-    p.ellipse(0, 0, 12 + 46 * ease(u), 6 + 23 * ease(u), ICE[0]!, 0.4 * (1 - u));
-    wave(p, u, 50, ICE, 28, 3);
-    // Shards of ice standing up round the caster, then sinking back.
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU;
-      const h = 14 * Math.sin(Math.PI * Math.min(1, u * 1.4)) * (0.6 + noise(i));
-      const [x, y] = [Math.cos(a) * 34 * ease(u), Math.sin(a) * 17 * ease(u)];
-      p.rect(x - 1, y - h, 3, h, ICE[1 + (i % 2)]!, 1 - u * u);
-    }
-    p.glow(0, -4, 40, ICE[1]!, 0.5 * (1 - u));
   },
 });
 

@@ -13,8 +13,9 @@ import { bolt, dirt } from "../src/fx/graveFx";
 import * as primitives from "../src/fx/primitives";
 import { DEATH_MS } from "../src/game/death";
 import { DamageNumbers, warnLit } from "../src/fx/hitFeedback";
-import { FxManager, placeFx } from "../src/fx/FxManager";
+import { EFFECTS, FxManager, placeFx, type FxName } from "../src/fx/FxManager";
 import { admit, MAX_FX } from "../src/fx/pool";
+import { DEPTH } from "../src/render/depth";
 
 describe("admit", () => {
   it("drops the oldest effect past the limit", () => {
@@ -130,17 +131,24 @@ interface Fake {
   depths: number[];
   counts: { uploads: number; destroys: number };
   shutdown: () => void;
+  sizes: Map<string, string>;
+  scales: number[];
+  moves: string[];
 }
 
 function fakeScene(): Fake {
   const textures = new Set<string>();
   const depths: number[] = [];
   const counts = { uploads: 0, destroys: 0 };
+  const sizes = new Map<string, string>();
+  const scales: number[] = [];
+  const moves: string[] = [];
   const listeners = new Map<string, () => void>();
   const scene = {
     textures: {
       createCanvas: (key: string, w: number, h: number) => {
         textures.add(key);
+        sizes.set(key, `${w}x${h}`);
         return {
           context: {
             createImageData: () => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -161,6 +169,14 @@ function fakeScene(): Fake {
             depths.push(depth);
             return image;
           },
+          setScale: (scale: number) => {
+            scales.push(scale);
+            return image;
+          },
+          setPosition: (x: number, y: number) => {
+            moves.push(`${x},${y}`);
+            return image;
+          },
           destroy: () => {
             counts.destroys++;
           },
@@ -171,7 +187,7 @@ function fakeScene(): Fake {
     events: { once: (event: string, listener: () => void) => listeners.set(event, listener) },
   };
   const shutdown = (): void => listeners.get("shutdown")?.();
-  return { scene: scene as unknown as Phaser.Scene, textures, depths, counts, shutdown };
+  return { scene: scene as unknown as Phaser.Scene, textures, depths, counts, shutdown, sizes, scales, moves };
 }
 
 describe("FxManager", () => {
@@ -281,6 +297,80 @@ describe("FxManager", () => {
     shutdown();
     expect(textures.size).toBe(0);
     expect(counts.destroys).toBe(3);
+  });
+});
+
+describe("large skill effects", () => {
+  const large = (Object.keys(EFFECTS) as FxName[]).filter((name) => EFFECTS[name].large);
+  const run = (fx: FxManager, ms: number): void => {
+    for (let t = 0; t < ms; t += 1000 / 60) fx.update(1000 / 60);
+  };
+
+  it("renders each from a frame of at most 128x128, scaled up, at 20 fps or less", () => {
+    expect(large.length).toBeGreaterThan(3);
+    for (const name of large) {
+      const { scale = 1, fps = EFFECTS[name].mod.meta.fps } = EFFECTS[name];
+      const { w, h } = placeFx(name, 0);
+      expect([name, w * h <= 128 * 128, scale >= 2, fps <= 20]).toEqual([name, true, true, true]);
+      const fake = fakeScene();
+      new FxManager(fake.scene).play(name, 0, 0);
+      expect([...fake.sizes.values()]).toContain(`${w}x${h}`);
+      expect(fake.scales).toContain(scale);
+    }
+  });
+
+  it("draws the large ones under every character and warning", () => {
+    for (const name of large) {
+      const { scene, depths } = fakeScene();
+      new FxManager(scene).play(name, 100, 120);
+      expect(depths).toHaveLength(1);
+      expect(depths[0]).toBeLessThan(DEPTH.SHADOW - 0.1);
+      expect(depths[0]).toBeGreaterThan(DEPTH.DECAL);
+    }
+  });
+
+  it("keeps only one alive, and a crowd of small ones never drops it", () => {
+    const { scene, textures } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("nova", 0, 0);
+    const first = [...textures];
+    fx.play("inferno", 0, 0);
+    expect(first.some((key) => textures.has(key))).toBe(false);
+    const alive = [...textures];
+    for (let i = 0; i < MAX_FX + 3; i++) fx.play("hit", i, i);
+    expect(alive.every((key) => textures.has(key))).toBe(true);
+  });
+
+  it("redraws at the capped rate, not the module's 30 fps", () => {
+    const { scene, counts } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("nova", 0, 0);
+    const layers = counts.uploads;
+    run(fx, 500);
+    expect(counts.uploads / layers).toBeLessThanOrEqual(11);
+    expect(counts.uploads / layers).toBeGreaterThan(8);
+  });
+
+  it("ends at its life, even a looping effect", () => {
+    const { scene, textures } = fakeScene();
+    const fx = new FxManager(scene);
+    fx.play("bubble", 0, 0, 0, 0, {}, { life: 1 });
+    run(fx, 900);
+    expect(textures.size).toBeGreaterThan(0);
+    run(fx, 500);
+    expect(textures.size).toBe(0);
+  });
+
+  it("moves with whoever it follows", () => {
+    const { scene, moves } = fakeScene();
+    const fx = new FxManager(scene);
+    const hero = { x: 100, y: 100 };
+    fx.play("bubble", hero.x, hero.y, 0, hero.y, {}, { follow: hero });
+    hero.x = 130;
+    fx.update(1000 / 60);
+    const { left, top } = placeFx("bubble", 0);
+    const [dx, dy] = EFFECTS.bubble.offset!;
+    expect(moves.at(-1)).toBe(`${130 + dx + left},${100 + dy + top}`);
   });
 });
 

@@ -14,6 +14,7 @@ import { gridOf, PILLARS } from "./helpers/grid";
 
 vi.mock("phaser", () => ({ default: { TintModes: { MULTIPLY: 0, FILL: 1 } } }));
 vi.mock("../src/fx/FxManager", () => ({
+  EFFECTS: new Proxy({}, { get: () => ({}) }),
   FxManager: class {
     play(): void {}
     update(): void {}
@@ -21,6 +22,7 @@ vi.mock("../src/fx/FxManager", () => ({
 }));
 vi.mock("../src/fx/skillFx", () => ({
   SkillFx: class {
+    frostNova(): void {}
     update(): void {}
     draw(): void {}
   },
@@ -147,6 +149,27 @@ describe("a large boss winding up", () => {
       if (battle.enemies[0]?.brain.phase === "windup") modes.add(image!.tintMode);
     }
     expect([...modes]).toEqual([0]);
+    expect(ringed).toBe(true);
+  });
+});
+
+describe("telegraphs under a skill effect", () => {
+  it("moves the rings of every winding enemy above it, in daylight too", () => {
+    const battle = new Battle(gridOf(PILLARS), resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 0, 1);
+    battle.god = true;
+    const { things, scene } = stage();
+    const app = { hud: { boss: (): void => {} }, sfx: { play: (): void => {} }, save: DEFAULT_SAVE } as unknown as App;
+    const units = new UnitRenderer(scene, app, battle, parseLevel(LEVELS[0]!));
+    const above = things.find((t) => t.made === "graphics" && t.depth === DEPTH.TELEGRAPH)!;
+    battle.spawn("boneArcher", { x: battle.hero.x + 60, y: battle.hero.y });
+    let ringed = false;
+    for (let t = 0; t < 4000; t += 16) {
+      for (const e of battle.step(16, idle)) if (e.type === "spawn") units.apply(e);
+      units.apply({ type: "skill", skill: "frostNova", aim: 0 });
+      above.calls.length = 0;
+      units.draw();
+      ringed ||= above.calls.includes("strokeEllipse");
+    }
     expect(ringed).toBe(true);
   });
 });
