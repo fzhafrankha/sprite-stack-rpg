@@ -290,4 +290,16 @@ describe("zones", () => {
     const def = { ...desert([zone("quicksand", 14, 7)]), arenas: [boss, BASE.arenas[1]!, BASE.arenas[2]!] };
     expect(has(def, /zone 0: quicksand in a boss arena/)).toBe(true);
   });
+
+  const crypt = (zones: Zone[]): LevelDef => ({ ...FOREST, biome: "sunkenCrypt", zones });
+  it("grasping hands may lie across the road: they are warned and a dash breaks free", () => {
+    expect(has(crypt([zone("grasp", 1, 10, 3, 2)]), /hazard zones cut the way|grasp (in|beside)/)).toBe(false);
+  });
+  it("no grasp beside a gate", () => expect(has(crypt([zone("grasp", 11, 5)]), /zone 0: grasp beside the gate at 12,5/)).toBe(true));
+  it("no grasp in a boss arena", () => {
+    const boss = { ...BASE.arenas[0]!, waves: [[{ enemy: "boneLich" as const, count: 1 }]] };
+    const def = { ...crypt([zone("grasp", 17, 3, 1, 6)]), arenas: [boss, BASE.arenas[1]!, BASE.arenas[2]!] };
+    expect(has(def, /zone 0: grasp in a boss arena/)).toBe(true);
+    expect(has(def, /hazard zones cut the way/)).toBe(true);
+  });
 });

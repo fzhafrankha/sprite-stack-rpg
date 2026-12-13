@@ -9,6 +9,7 @@ import type { EnemyId } from "../src/types/shared";
 const FOREST = BIOMES.find((b) => b.id === "cursedForest")!.levels;
 const PEAKS = BIOMES.find((b) => b.id === "frozenPeaks")!.levels;
 const DESERT = BIOMES.find((b) => b.id === "scorchedDesert")!.levels;
+const CRYPT = BIOMES.find((b) => b.id === "sunkenCrypt")!.levels;
 const CASTLE = LEVELS.at(-1)!;
 const enemiesOf = (l: LevelDef): EnemyId[] => l.arenas.flatMap((a) => a.waves.flatMap((w) => w.map((e) => e.enemy)));
 const totalHp = (l: LevelDef): number =>
@@ -157,8 +158,7 @@ describe("LEVELS", () => {
   });
 
   it("gives every arena of every level its own layout", () => {
-    // The crypt is still stand-in copies of the desert; drop this filter with cryptStub.ts.
-    const layouts = LEVELS.filter((l) => l.biome !== "sunkenCrypt").flatMap((l) =>
+    const layouts = LEVELS.flatMap((l) =>
       parseLevel(l).arenas.map((a) => {
         const floor = Array.from({ length: a.inner.h }, (_, dy) =>
           Array.from({ length: a.inner.w }, (_, dx) => {
@@ -253,6 +253,76 @@ describe("LEVELS", () => {
     }
   });
 
+  it("brings in the crypt creatures on schedule, and no others", () => {
+    const first = (enemy: EnemyId): number => CRYPT.findIndex((l) => enemiesOf(l).includes(enemy)) + 1;
+    expect([first("skeleton"), first("ghoul"), first("boneArcher"), first("bloatedCorpse")]).toEqual([1, 3, 5, 7]);
+    for (const l of CRYPT) expect(enemiesOf(l).every((e) => ["skeleton", "ghoul", "boneArcher", "bloatedCorpse", "boneLich"].includes(e)), l.id).toBe(true);
+  });
+
+  it("makes the Bone Lich the whole of his wave, only in crypt 20, on a floor of 13x12 or more without grasping hands", () => {
+    expect(LEVELS.filter((l) => enemiesOf(l).includes("boneLich")).map((l) => l.id)).toEqual(["crypt-20"]);
+    const hall = CRYPT[19]!.arenas.at(-1)!;
+    expect(hall.waves).toEqual([[{ enemy: "boneLich", count: 1 }]]);
+    expect(hall.w - 2).toBeGreaterThanOrEqual(13);
+    expect(hall.h - 2).toBeGreaterThanOrEqual(12);
+    const inHall = (CRYPT[19]!.zones ?? []).filter((z) => z.kind === "grasp" && z.x < hall.x + hall.w && hall.x < z.x + z.w && z.y < hall.y + hall.h && hall.y < z.y + z.h);
+    expect(inHall).toEqual([]);
+  });
+
+  it("raises the total enemy hit points by at least 5% every crypt level, and the finale clearly above level 19", () => {
+    CRYPT.slice(1).forEach((l, i) => expect(totalHp(l), l.id).toBeGreaterThanOrEqual(1.05 * totalHp(CRYPT[i]!)));
+    expect(totalHp(CRYPT[19]!)).toBeGreaterThanOrEqual(1.15 * totalHp(CRYPT[18]!));
+  });
+
+  it("puts a lantern on every crypt arena floor, and grasping hands from crypt 2 that never cover a light", () => {
+    for (const l of CRYPT) {
+      const zones = l.zones ?? [];
+      const lanterns = zones.filter((z) => z.kind === "lantern");
+      for (const [i, a] of l.arenas.entries()) {
+        expect(lanterns.some((z) => z.x > a.x && z.y > a.y && z.x + z.w < a.x + a.w && z.y + z.h < a.y + a.h), `${l.id} arena ${i}`).toBe(true);
+      }
+      const hands = zones.filter((z) => z.kind === "grasp");
+      expect(hands.length > 0, l.id).toBe(l.id !== "crypt-01");
+      for (const h of hands) {
+        expect(lanterns.filter((z) => z.x < h.x + h.w && h.x < z.x + z.w && z.y < h.y + h.h && h.y < z.y + z.h), l.id).toEqual([]);
+      }
+    }
+  });
+
+  // The crypt is dark: the road must be followable from light to light.
+  it("never leaves more than 18 road tiles without a lantern's light in the crypt", () => {
+    for (const l of CRYPT) {
+      const map = parseLevel(l);
+      const lanterns = (l.zones ?? []).filter((z) => z.kind === "lantern");
+      let at = [Math.floor(map.start.x / TILE_SIZE), Math.floor(map.start.y / TILE_SIZE)] as const;
+      let prev = "";
+      let dark = 0;
+      for (let steps = 0; steps < 300 && map.tile(...at) !== "G"; steps++) {
+        const next = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+          .map(([dx, dy]) => [at[0] + dx, at[1] + dy] as const)
+          .find(([x, y]) => "=HSDG".includes(map.tile(x, y)) && `${x},${y}` !== prev)!;
+        prev = `${at[0]},${at[1]}`;
+        at = next;
+        dark = lanterns.some((z) => at[0] >= z.x && at[0] < z.x + z.w && at[1] >= z.y && at[1] < z.y + z.h) ? 0 : dark + 1;
+        expect(dark, `${l.id} at ${at}`).toBeLessThanOrEqual(18);
+      }
+      expect(map.tile(...at), l.id).toBe("G");
+    }
+  });
+
+  it("puts angel statues, props, a chest trail and two to four required arenas along every crypt level, 37 chests at most", () => {
+    for (const l of CRYPT) {
+      expect(l.props.filter((p) => p.model === "angelStatue" && p.landmark).length, l.id).toBeGreaterThanOrEqual(3);
+      expect(l.props.length, l.id).toBeGreaterThanOrEqual(8);
+      expect(parseLevel(l).chests.length, l.id).toBeGreaterThanOrEqual(1);
+      const required = l.arenas.filter((a) => !a.optional).length;
+      expect(required, l.id).toBeGreaterThanOrEqual(2);
+      expect(required, l.id).toBeLessThanOrEqual(4);
+    }
+    // The crypt's chest pay times this stays under the shop's first-clear cap (config/shop.ts).
+    expect(CRYPT.reduce((n, l) => n + parseLevel(l).chests.length, 0)).toBeLessThanOrEqual(37);
+  });
+
   it("sets the castle in the castle biome and every forest level in the cursed forest", () => {
     expect(FOREST.every((l) => l.biome === "cursedForest")).toBe(true);
     expect(PEAKS.every((l) => l.biome === "frozenPeaks")).toBe(true);
@@ -261,13 +331,18 @@ describe("LEVELS", () => {
 });
 
 describe("boss arenas", () => {
-  // The awning stands taller than a boss walks behind it, so it would hide him mid-fight.
-  it("put no awning where a boss fights", () => {
+  // These stand taller than a boss walks behind them, so they would hide him mid-fight.
+  it("put no awning, statue, dead tree or column where a boss fights", () => {
     for (const l of LEVELS) {
       for (const { inner, waves } of parseLevel(l).arenas) {
         if (!waves.some((w) => w.some((e) => e.enemy === "goblinKing" || e.enemy === "frostGiant" || e.enemy === "sandTyrant" || e.enemy === "boneLich" || e.enemy === "monsterLord"))) continue;
-        const roofs = l.props.filter((p) => p.model === "awning" && p.tx >= inner.x && p.ty >= inner.y && p.tx < inner.x + inner.w && p.ty < inner.y + inner.h);
+        const roofs = l.props.filter((p) => ["awning", "angelStatue", "deadTree", "cryptColumn"].includes(p.model) && p.tx >= inner.x && p.ty >= inner.y && p.tx < inner.x + inner.w && p.ty < inner.y + inner.h);
         expect(roofs, l.id).toEqual([]);
+        // In the crypt a `#` tile is drawn as a dead tree or a column.
+        if (l.biome === "sunkenCrypt") {
+          const floor = l.tiles.slice(inner.y, inner.y + inner.h).map((r) => r.slice(inner.x, inner.x + inner.w));
+          expect(floor.some((r) => r.includes("#")), l.id).toBe(false);
+        }
       }
     }
   });
