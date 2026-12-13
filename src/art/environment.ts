@@ -19,6 +19,12 @@ export const ENVIRONMENT_MODELS = {
   pillar: { key: "pillar", frameW: 16, frameH: 16, slices: 28 },
   torch: { key: "torch", frameW: 16, frameH: 16, slices: 12 },
   cage: { key: "cage", frameW: 16, frameH: 16, slices: 16 },
+  treeSnow: { key: "treeSnow", frameW: 16, frameH: 16, slices: 28 },
+  treeBare: { key: "treeBare", frameW: 16, frameH: 16, slices: 28 },
+  iceBoulder: { key: "iceBoulder", frameW: 16, frameH: 16, slices: 10 },
+  cairn: { key: "cairn", frameW: 16, frameH: 16, slices: 26 },
+  campfire: { key: "campfire", frameW: 16, frameH: 16, slices: 8 },
+  brazier: { key: "brazier", frameW: 16, frameH: 16, slices: 12 },
 } as const satisfies Record<string, StackModel>;
 
 /**
@@ -37,6 +43,15 @@ export const ENVIRONMENT_IMAGES = {
   bgCastleFar: { key: "bgCastleFar", frameW: 480, frameH: 270, w: 480, h: 270 },
   bgCastleMid: { key: "bgCastleMid", frameW: 512, frameH: 180, w: 512, h: 180 },
   mapForest: { key: "mapForest", frameW: 480, frameH: 270, w: 480, h: 270 },
+  peaksGround: { key: "peaksGround", frameW: 16, frameH: 16, w: 128, h: 64 },
+  iceCliff: { key: "iceCliff", frameW: 16, frameH: 32, w: 48, h: 32 },
+  bgPeaksFar: { key: "bgPeaksFar", frameW: 480, frameH: 270, w: 480, h: 270 },
+  bgPeaksMid: { key: "bgPeaksMid", frameW: 512, frameH: 180, w: 512, h: 180 },
+  bgPeaksNear: { key: "bgPeaksNear", frameW: 512, frameH: 120, w: 512, h: 120 },
+  mapPeaks: { key: "mapPeaks", frameW: 480, frameH: 270, w: 480, h: 270 },
+  mapCastle: { key: "mapCastle", frameW: 480, frameH: 270, w: 480, h: 270 },
+  /** Ground marks of the hazard zones, one frame per ZoneKind in ZONE_FRAMES order. */
+  zones: { key: "zones", frameW: 16, frameH: 16, w: 64, h: 16 },
 } as const satisfies Record<string, ImageDef>;
 
 export const BIOME_ART: Record<BiomeId, BiomeArt> = {
