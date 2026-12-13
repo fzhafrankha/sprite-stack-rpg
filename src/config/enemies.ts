@@ -335,19 +335,20 @@ export const BOSSES: Record<BossId, BossDef> = validateBosses({
     },
     invulnerableMs: 1500,
   },
-  // Stand-in: the Frost Giant's pattern.
+  // He rushes and stamps; later the sand opens in pits (fireField), scorpions crawl out and he bursts into a ring of sand.
   sandTyrant: {
     name: "Sand Tyrant",
     phases: [
-      { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["slam", "volley"] },
-      { hpBelow: 0.66, windupMul: 1, speedMul: 1, attacks: ["slam", "volley", "shockLine"] },
-      { hpBelow: 0.33, windupMul: 0.8, speedMul: 1.1, attacks: ["slam", "volley", "shockLine", "fireField"] },
+      { hpBelow: 1, windupMul: 1, speedMul: 1, attacks: ["charge", "slam"] },
+      { hpBelow: 0.66, windupMul: 1, speedMul: 1, attacks: ["charge", "slam", "fireField", "summon"] },
+      { hpBelow: 0.33, windupMul: 0.8, speedMul: 1.15, attacks: ["charge", "slam", "fireField", "summon", "orbRing"] },
     ],
     attacks: {
-      slam: { ...ATTACK, cooldownMs: 2000, damage: 18, radius: 36 },
-      volley: { ...ATTACK, cooldownMs: 2000, damage: 9, count: 3, speed: 120 },
-      shockLine: { ...ATTACK, windupMs: 850, cooldownMs: 1900, damage: 20, radius: 8, length: 160 },
-      fireField: { ...ATTACK, windupMs: 900, cooldownMs: 2100, damage: 16, radius: 20, count: 3, maxAlive: 4 },
+      charge: { ...ATTACK, windupMs: 850, cooldownMs: 1800, damage: 18, radius: 12, length: 140, speed: 240 },
+      slam: { ...ATTACK, cooldownMs: 2000, damage: 18, radius: 40 },
+      fireField: { ...ATTACK, windupMs: 900, cooldownMs: 2000, damage: 15, radius: 22, count: 4, maxAlive: 4 },
+      summon: { ...ATTACK, windupMs: 900, cooldownMs: 2000, count: 2, maxAlive: 3, kind: "scorpion" },
+      orbRing: { ...ATTACK, windupMs: 900, cooldownMs: 2000, damage: 9, count: 8, speed: 90 },
     },
     invulnerableMs: 1500,
   },

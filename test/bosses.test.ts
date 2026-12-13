@@ -83,7 +83,7 @@ class Sim {
 
 /** A hero that outlasts any number of hits, so a long fight can be watched. */
 const TANK: HeroStats = { ...HERO, maxHp: 1_000_000 };
-type Kind = "goblinKing" | "frostGiant" | "monsterLord";
+type Kind = "goblinKing" | "frostGiant" | "monsterLord" | "sandTyrant";
 
 const types = (events: BattleEvent[]): string[] => events.map((e) => e.type);
 /** Hazards raised in a log, as a compact description. */
@@ -409,5 +409,43 @@ describe("boss config", () => {
 
   it("accepts the shipped numbers", () => {
     expect(() => validateBosses(copy())).not.toThrow();
+  });
+});
+
+describe("Sand Tyrant", () => {
+  const data = BOSSES.sandTyrant;
+
+  it("has a pattern of his own, with every windup at least 600 ms", () => {
+    const patterns = (id: "sandTyrant" | "frostGiant"): string => BOSSES[id].phases.map((p) => p.attacks.join()).join("|");
+    expect(patterns("sandTyrant")).not.toBe(patterns("frostGiant"));
+    for (const phase of data.phases) {
+      for (const name of phase.attacks) expect(data.attacks[name]!.windupMs * phase.windupMul, name).toBeGreaterThanOrEqual(600);
+    }
+  });
+
+  it("opens with charges and slams only", () => {
+    const sim = boss("sandTyrant");
+    sim.run(60_000);
+    const seen = new Set(hazards(sim).map((h) => h.split(":").slice(0, 3).join(":")));
+    expect([...seen].sort()).toEqual([`circle:${data.attacks.slam!.radius}:0`, `line:${data.attacks.charge!.radius}:${data.attacks.charge!.length}`].sort());
+    expect(types(sim.log.map(({ e }) => e))).not.toContain("shoot");
+  });
+
+  it("calls scorpions and opens sand pits from two thirds on", () => {
+    const sim = boss("sandTyrant", 0.6);
+    sim.run(120_000);
+    const called = sim.battle.enemies.slice(1);
+    expect(called.length).toBeGreaterThan(0);
+    expect(called.length).toBeLessThanOrEqual(data.attacks.summon!.maxAlive);
+    expect(new Set(called.map((e) => e.kind))).toEqual(new Set(["scorpion"]));
+    expect(hazards(sim).some((h) => h.startsWith(`circle:${data.attacks.fireField!.radius}:`))).toBe(true);
+  });
+
+  it("bursts a ring of sand bolts below a third", () => {
+    const sim = boss("sandTyrant", 0.3);
+    const events = sim.run(120_000, idle, (e) => e.type === "shoot");
+    expect(events.find((e) => e.type === "shoot")).toMatchObject({ projectile: { model: "sandBolt" } });
+    sim.run(DT);
+    expect(sim.battle.projectiles.length).toBeGreaterThanOrEqual(data.attacks.orbRing!.count - 1);
   });
 });

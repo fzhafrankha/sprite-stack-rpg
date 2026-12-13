@@ -337,3 +337,36 @@ describe("slow", () => {
     expect(walked(true) / walked(false)).toBeCloseTo(0.5, 1);
   });
 });
+
+describe("desert minions", () => {
+  const hurts = (e: BattleEvent): boolean => e.type === "hurt";
+  const statuses = (sim: Sim): string[] => sim.battle.statusViews().map((v) => v.id);
+
+  it("sand raider strikes in melee and leaves nothing behind", () => {
+    const sim = new Sim("sandRaider", 16);
+    expect(sim.run(3000, idle, hurts).some(hurts)).toBe(true);
+    expect(statuses(sim)).toEqual([]);
+  });
+
+  it("scorpion lunges and poisons what it stings", () => {
+    const sim = new Sim("scorpion", 30);
+    expect(sim.run(3000, idle, hurts).some(hurts)).toBe(true);
+    expect(statuses(sim)).toEqual(["poison"]);
+  });
+
+  it("dust mage throws a bolt of sand that slows", () => {
+    const sim = new Sim("dustMage", 90);
+    const events = sim.run(4000, idle, hurts);
+    expect(events.find((e) => e.type === "shoot")).toMatchObject({ projectile: { model: "sandBolt" } });
+    expect(statuses(sim)).toEqual(["slow"]);
+  });
+
+  it("mummy warns with a wide circle before it hits", () => {
+    const sim = new Sim("mummy", 20);
+    const events = sim.run(3000, idle, hurts);
+    const warned = sim.log.map(({ e }) => e).find((e) => e.type === "hazard");
+    expect(warned).toMatchObject({ hazard: { shape: "circle", radius: BALANCE.enemies.mummy.aoeRadius } });
+    expect(BALANCE.enemies.mummy.windupMs).toBeGreaterThanOrEqual(600);
+    expect(events.some(hurts)).toBe(true);
+  });
+});

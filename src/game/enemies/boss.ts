@@ -164,7 +164,7 @@ export const boss: Brain = (ctx, s) => {
           angle: ring ? aim + (i * Math.PI * 2) / a.count : aim + (i - (a.count - 1) / 2) * COMBAT.volleySpreadRad,
           speed: a.speed,
           damage: a.damage,
-          model: ring ? ("orb" as const) : (SHOT_MODELS[self.kind] ?? "rock"),
+          model: SHOT_MODELS[self.kind] ?? (ring ? ("orb" as const) : "rock"),
           ...(ring && { startPx: COMBAT.ringStartPx }),
         }));
         return rest({ shoot });
