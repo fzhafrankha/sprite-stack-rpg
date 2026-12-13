@@ -92,12 +92,12 @@ const FLOOR = gridOf([
  * that walks to the nearest enemy, attacks without pause, casts when ready and never dodges or dashes.
  * The bot cannot die; the damage it takes is summed over the whole level, as HP carries between arenas.
  */
-function botDamage(level: number): { damage: number; status: number; seconds: number; boss: number } {
+function botDamage(level: number, heatless = false): { damage: number; status: number; seconds: number; boss: number } {
   const hero = gear(level);
   const map = MAPS[level - 1]!;
   // The biome's ambient status is on for the whole fight: the bot never looks for a campfire mid-arena.
   const { ambient, relief } = biomeOf(map.def.biome);
-  const env = { ambient, relief, storm: false, zones: [] };
+  const env = { ambient: heatless ? null : ambient, relief, storm: false, zones: [] };
   const battle = new Battle(FLOOR, { ...hero, maxHp: 1_000_000 }, BALANCE, 0, level, env);
   let damage = 0;
   /** Damage over time, which no dodge avoids. */
@@ -150,7 +150,7 @@ describe("economy", () => {
     expect(firstClear(8, false)).toBeGreaterThanOrEqual(SWORDS.thorn.price + ARMOR.price[0]);
   });
 
-  it("pays desert monsters in the same range as the other biomes'", () => {
+  it("pays desert monsters in the same range as the other biomes", () => {
     for (const id of ["sandRaider", "scorpion", "dustMage", "mummy"] as const) expect(ENEMIES[id].coins, id).toBeGreaterThanOrEqual(3);
     expect(ENEMIES.sandTyrant.coins).toBe(ENEMIES.frostGiant.coins);
   });
@@ -177,7 +177,9 @@ describe("statuses in the survival model", () => {
 
   it("is under the cold in the peaks and the heat in the desert, and nowhere else", () => {
     expect(status("peaks-20")).toBeGreaterThan(0);
-    expect(status("desert-20")).toBeGreaterThan(0);
+    // Scorpions poison as well, so the desert is measured against itself without its ambient.
+    const desert = LEVELS.findIndex((l) => l.id === "desert-20") + 1;
+    expect(status("desert-20")).toBeGreaterThan(botDamage(desert, true).status);
     expect(status("forest-15")).toBe(0);
   });
 });
@@ -214,6 +216,14 @@ describe("survival", () => {
   it.each(LEVELS.map((l, i) => [l.id, i + 1] as const))("%s can be won by a player who dodges reasonably", (_id, level) => {
     const { damage, status } = results[level - 1]!;
     expect(damage * DODGER + status).toBeLessThanOrEqual(pool(level));
+  });
+
+  it("leaves a tenth of the pool to spare in the desert, for the quicksand and gusts the model leaves out", () => {
+    LEVELS.forEach((l, i) => {
+      if (!l.id.startsWith("desert")) return;
+      const { damage, status } = results[i]!;
+      expect(damage * DODGER + status, l.id).toBeLessThanOrEqual(0.9 * pool(i + 1));
+    });
   });
 
   it("still kills a player who never dodges a boss", () => {
