@@ -65,6 +65,25 @@ describe("desert story", () => {
   });
 });
 
+describe("crypt story", () => {
+  const cast = (id: CutsceneId): string[] => CUTSCENES[id].actors.map((a) => a.model);
+
+  it("shows what each caption names", () => {
+    expect(cast("cryptKidnap1")).toEqual(expect.arrayContaining(["skeleton", "tombstone", "beloved", "knight"]));
+    expect(cast("cryptKidnap2")).toEqual(expect.arrayContaining(["ghoul", "sarcophagus", "lantern"]));
+    expect(cast("cryptKidnap3")).toEqual(expect.arrayContaining(["boneArcher", "boneArrow"]));
+    expect(cast("toCrypt")).toEqual(expect.arrayContaining(["lantern", "tombstone"]));
+    expect(cast("toCastle")).toEqual(expect.arrayContaining(["skeleton", "angelStatue"]));
+  });
+
+  it("takes her below ground where a caption says down", () => {
+    for (const id of ["cryptKidnap1", "toCrypt"] as const) {
+      const her = CUTSCENES[id].actors.find((a) => a.model === "beloved")!;
+      expect(Math.min(...her.keys.map((k) => k.z ?? 0)), id).toBeLessThan(0);
+    }
+  });
+});
+
 describe("sampling", () => {
   const actor: CutActor = {
     model: "knight",

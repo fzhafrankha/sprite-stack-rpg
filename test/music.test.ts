@@ -46,7 +46,7 @@ describe("tracks", () => {
   });
 });
 
-describe.each(["peaks", "desert"] as const)("%s song", (id) => {
+describe.each(["peaks", "desert", "crypt"] as const)("%s song", (id) => {
   it("is a full song, not a drone, with a loop about as long as the others", () => {
     const { voices, lengthBeats, bpm } = TRACKS[id];
     expect(voices.length).toBeGreaterThanOrEqual(3);

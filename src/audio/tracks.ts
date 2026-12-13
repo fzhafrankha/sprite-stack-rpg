@@ -152,8 +152,19 @@ export const TRACKS: Record<TrackId, Track> = {
     ],
   ]),
 
-  // Stand-in: one drone until the crypt song is written.
-  crypt: track(72, 32, [["triangle", 0.35, 0.5, seq(8, "C3", "C#3", "C3", "G2")]]),
+  // C minor, hollow and slow: a low drone, a tolling bass, water dripping in the dark and a thin voice.
+  crypt: track(72, 32, [
+    ["triangle", 0.3, 0.6, seq(4, "C3", "C3", "Ab2", "G2", "C3", "Eb3", "Db3", "G2")],
+    ["triangle", 0.65, 0.01, "C2:3 .:1  C2:3 .:1  Ab1:3 .:1  G1:2 G1:1 .:1  C2:3 .:1  Eb2:3 .:1  Db2:3 .:1  G1:2 G1:1 .:1"],
+    [
+      "square", 0.06, 0.001,
+      times(2, ".:1.5 G5:0.25 .:2.25  .:2.75 Eb5:0.25 .:1  .:0.5 C6:0.25 .:1.75 Ab5:0.25 .:1.25  .:3.25 D5:0.25 .:0.5"),
+    ],
+    [
+      "sine", 0.5, 0.15,
+      ".:4  .:1 G4:1 C5:1 D5:1  Eb5:3 C5:1  D5:3 .:1  .:2 G5:2  F5:1 Eb5:2 .:1  Db5:2 F5:1 Ab5:1  G5:2 B4:1 .:1",
+    ],
+  ]),
 
   // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
   boss: track(144, 32, [
