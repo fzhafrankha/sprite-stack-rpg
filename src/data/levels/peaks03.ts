@@ -95,12 +95,11 @@ export const peaks03: LevelDef = {
   zones: [
     { x: 28, y: 41, w: 3, h: 3, kind: "campfire" },
     { x: 26, y: 25, w: 3, h: 3, kind: "campfire" },
-    { x: 32, y: 9, w: 3, h: 3, kind: "campfire" },
+    { x: 32, y: 9, w: 2, h: 2, kind: "campfire" },
     { x: 11, y: 42, w: 3, h: 3, kind: "campfire" },
     { x: 42, y: 24, w: 3, h: 3, kind: "campfire" },
     { x: 20, y: 8, w: 3, h: 3, kind: "campfire" },
     { x: 43, y: 36, w: 3, h: 3, kind: "icePatch" },
-    { x: 30, y: 26, w: 4, h: 3, kind: "icePatch" },
   ],
   decorSeed: 2303,
 };

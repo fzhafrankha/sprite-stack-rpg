@@ -69,7 +69,7 @@ export const peaks13: LevelDef = {
     { x: 11, y: 4, w: 26, h: 14, waves: [[{ enemy: "frostImp", count: 2 }, { enemy: "snowWolf", count: 2 }, { enemy: "iceShaman", count: 2 }, { enemy: "yeti", count: 1 }], [{ enemy: "frostImp", count: 3 }, { enemy: "snowWolf", count: 3 }, { enemy: "iceShaman", count: 2 }, { enemy: "yeti", count: 1 }], [{ enemy: "frostImp", count: 4 }, { enemy: "snowWolf", count: 3 }, { enemy: "iceShaman", count: 3 }, { enemy: "yeti", count: 1 }]] },
   ],
   props: [
-    { model: "campfire", tx: 37, ty: 46 },
+    { model: "campfire", tx: 39, ty: 46 },
     { model: "campfire", tx: 35, ty: 28 },
     { model: "campfire", tx: 24, ty: 10 },
     { model: "campfire", tx: 53, ty: 46, landmark: true },
@@ -97,7 +97,7 @@ export const peaks13: LevelDef = {
   ],
   canopy: [],
   zones: [
-    { x: 36, y: 45, w: 3, h: 3, kind: "campfire" },
+    { x: 38, y: 45, w: 3, h: 3, kind: "campfire" },
     { x: 34, y: 27, w: 3, h: 3, kind: "campfire" },
     { x: 23, y: 9, w: 3, h: 3, kind: "campfire" },
     { x: 52, y: 46, w: 3, h: 3, kind: "campfire" },
@@ -105,11 +105,9 @@ export const peaks13: LevelDef = {
     { x: 41, y: 10, w: 3, h: 3, kind: "campfire" },
     { x: 23, y: 36, w: 3, h: 3, kind: "icePatch" },
     { x: 43, y: 28, w: 3, h: 3, kind: "icePatch" },
-    { x: 32, y: 44, w: 4, h: 3, kind: "icePatch" },
-    { x: 39, y: 44, w: 4, h: 3, kind: "icePatch" },
-    { x: 31, y: 30, w: 4, h: 3, kind: "icePatch" },
-    { x: 19, y: 8, w: 4, h: 3, kind: "icePatch" },
-    { x: 27, y: 8, w: 4, h: 3, kind: "icePatch" },
+    { x: 32, y: 48, w: 4, h: 3, kind: "icePatch" },
+    { x: 23, y: 12, w: 4, h: 3, kind: "icePatch" },
+    { x: 26, y: 8, w: 4, h: 3, kind: "icePatch" },
   ],
   decorSeed: 3313,
 };

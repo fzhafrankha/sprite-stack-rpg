@@ -69,8 +69,8 @@ export const peaks08: LevelDef = {
   ],
   props: [
     { model: "campfire", tx: 27, ty: 45 },
-    { model: "campfire", tx: 26, ty: 27 },
-    { model: "campfire", tx: 37, ty: 11 },
+    { model: "campfire", tx: 26, ty: 29 },
+    { model: "campfire", tx: 38, ty: 11 },
     { model: "campfire", tx: 11, ty: 45, landmark: true },
     { model: "campfire", tx: 39, ty: 27, landmark: true },
     { model: "campfire", tx: 19, ty: 9, landmark: true },
@@ -97,13 +97,12 @@ export const peaks08: LevelDef = {
   canopy: [],
   zones: [
     { x: 26, y: 44, w: 3, h: 3, kind: "campfire" },
-    { x: 25, y: 26, w: 3, h: 3, kind: "campfire" },
-    { x: 36, y: 10, w: 3, h: 3, kind: "campfire" },
+    { x: 25, y: 28, w: 2, h: 2, kind: "campfire" },
+    { x: 37, y: 10, w: 3, h: 3, kind: "campfire" },
     { x: 10, y: 45, w: 3, h: 3, kind: "campfire" },
     { x: 38, y: 27, w: 3, h: 3, kind: "campfire" },
     { x: 18, y: 9, w: 3, h: 3, kind: "campfire" },
     { x: 38, y: 40, w: 3, h: 3, kind: "icePatch" },
-    { x: 21, y: 25, w: 4, h: 3, kind: "icePatch" },
   ],
   decorSeed: 2808,
 };

@@ -47,8 +47,8 @@ export const peaks02: LevelDef = {
     { x: 46, y: 21, w: 16, h: 11, waves: [[{ enemy: "frostImp", count: 6 }], [{ enemy: "frostImp", count: 7 }]] },
   ],
   props: [
-    { model: "campfire", tx: 25, ty: 11 },
-    { model: "campfire", tx: 54, ty: 27 },
+    { model: "campfire", tx: 23, ty: 11 },
+    { model: "campfire", tx: 52, ty: 27 },
     { model: "campfire", tx: 10, ty: 12, landmark: true },
     { model: "campfire", tx: 40, ty: 25, landmark: true },
     { model: "cairn", tx: 12, ty: 22, landmark: true },
@@ -73,12 +73,11 @@ export const peaks02: LevelDef = {
   ],
   canopy: [],
   zones: [
-    { x: 24, y: 10, w: 3, h: 3, kind: "campfire" },
-    { x: 53, y: 26, w: 3, h: 3, kind: "campfire" },
+    { x: 22, y: 10, w: 3, h: 3, kind: "campfire" },
+    { x: 51, y: 26, w: 3, h: 3, kind: "campfire" },
     { x: 10, y: 11, w: 3, h: 3, kind: "campfire" },
     { x: 39, y: 25, w: 3, h: 3, kind: "campfire" },
     { x: 38, y: 17, w: 3, h: 3, kind: "icePatch" },
-    { x: 55, y: 23, w: 4, h: 3, kind: "icePatch" },
   ],
   decorSeed: 2202,
 };

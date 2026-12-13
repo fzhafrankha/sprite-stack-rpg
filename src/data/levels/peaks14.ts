@@ -66,7 +66,7 @@ export const peaks14: LevelDef = {
   props: [
     { model: "campfire", tx: 15, ty: 27 },
     { model: "campfire", tx: 32, ty: 41 },
-    { model: "campfire", tx: 64, ty: 15 },
+    { model: "campfire", tx: 66, ty: 17 },
     { model: "campfire", tx: 13, ty: 15, landmark: true },
     { model: "campfire", tx: 14, ty: 43, landmark: true },
     { model: "campfire", tx: 50, ty: 15, landmark: true },
@@ -94,17 +94,15 @@ export const peaks14: LevelDef = {
   zones: [
     { x: 14, y: 26, w: 3, h: 3, kind: "campfire" },
     { x: 31, y: 40, w: 3, h: 3, kind: "campfire" },
-    { x: 63, y: 14, w: 3, h: 3, kind: "campfire" },
+    { x: 65, y: 16, w: 3, h: 3, kind: "campfire" },
     { x: 13, y: 14, w: 3, h: 3, kind: "campfire" },
     { x: 13, y: 41, w: 3, h: 3, kind: "campfire" },
     { x: 49, y: 15, w: 3, h: 3, kind: "campfire" },
     { x: 13, y: 35, w: 3, h: 3, kind: "icePatch" },
     { x: 8, y: 25, w: 4, h: 3, kind: "icePatch" },
     { x: 13, y: 29, w: 4, h: 3, kind: "icePatch" },
-    { x: 36, y: 39, w: 4, h: 3, kind: "icePatch" },
     { x: 33, y: 43, w: 4, h: 3, kind: "icePatch" },
-    { x: 58, y: 17, w: 4, h: 3, kind: "icePatch" },
-    { x: 65, y: 17, w: 4, h: 3, kind: "icePatch" },
+    { x: 23, y: 39, w: 4, h: 3, kind: "icePatch" },
   ],
   decorSeed: 3414,
 };
