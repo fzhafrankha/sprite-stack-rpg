@@ -31,6 +31,12 @@ export const ENVIRONMENT_MODELS = {
   obelisk: { key: "obelisk", frameW: 16, frameH: 16, slices: 26 },
   well: { key: "well", frameW: 16, frameH: 16, slices: 8 },
   awning: { key: "awning", frameW: 16, frameH: 16, slices: 12 },
+  deadTree: { key: "deadTree", frameW: 16, frameH: 16, slices: 28 },
+  cryptColumn: { key: "cryptColumn", frameW: 16, frameH: 16, slices: 28 },
+  tombstone: { key: "tombstone", frameW: 16, frameH: 16, slices: 10 },
+  sarcophagus: { key: "sarcophagus", frameW: 16, frameH: 16, slices: 12 },
+  angelStatue: { key: "angelStatue", frameW: 16, frameH: 16, slices: 26 },
+  lantern: { key: "lantern", frameW: 16, frameH: 16, slices: 8 },
 } as const satisfies Record<string, StackModel>;
 
 /**
@@ -62,6 +68,20 @@ export const ENVIRONMENT_IMAGES = {
   bgDesertMid: { key: "bgDesertMid", frameW: 512, frameH: 180, w: 512, h: 180 },
   bgDesertNear: { key: "bgDesertNear", frameW: 512, frameH: 120, w: 512, h: 120 },
   mapDesert: { key: "mapDesert", frameW: 480, frameH: 270, w: 480, h: 270 },
+  cryptGround: { key: "cryptGround", frameW: 16, frameH: 16, w: 128, h: 64 },
+  cryptCliff: { key: "cryptCliff", frameW: 16, frameH: 32, w: 48, h: 32 },
+  bgCryptFar: { key: "bgCryptFar", frameW: 480, frameH: 270, w: 480, h: 270 },
+  bgCryptMid: { key: "bgCryptMid", frameW: 512, frameH: 180, w: 512, h: 180 },
+  bgCryptNear: { key: "bgCryptNear", frameW: 512, frameH: 120, w: 512, h: 120 },
+  mapCrypt: { key: "mapCrypt", frameW: 480, frameH: 270, w: 480, h: 270 },
+  /** The view's edge in the dark: clear within 40 px of the centre, solid from 64 px out; scaled and placed by code. */
+  darkness: { key: "darkness", frameW: 512, frameH: 512, w: 512, h: 512 },
+  /** Grasping hands: 0 warning, 1 reaching up, 2 gripping. */
+  hands: { key: "hands", frameW: 16, frameH: 16, w: 48, h: 16 },
+  /** The corpse's poison puddle, scaled to its radius. */
+  puddle: { key: "puddle", frameW: 32, frameH: 32, w: 32, h: 32 },
+  mist: { key: "mist", frameW: 64, frameH: 32, w: 64, h: 32 },
+  wisp: { key: "wisp", frameW: 8, frameH: 8, w: 8, h: 8 },
   /** Ground marks of the hazard zones, one frame per ZoneKind in ZONE_FRAMES order. */
   zones: { key: "zones", frameW: 16, frameH: 16, w: 112, h: 16 },
   /** Weather particles: 0 snowflake, 1 spore, 2 ember, 3 gust streak, 4 sand grain, 5 storm warning chevron (points +x). */
@@ -118,6 +138,24 @@ export const BIOME_ART: Record<BiomeId, BiomeArt> = {
       { key: "bgDesertNear", factor: 0.45, y: 150 },
     ],
     /** The bottom rows of bgDesertFar. */
+    fog: 0x6b3f2a,
+    goal: "shrine",
+    caged: false,
+    aligned: false,
+    decals: [8, 9, 10, 11],
+  },
+  sunkenCrypt: {
+    ground: "cryptGround",
+    cliff: "cryptCliff",
+    trees: ["deadTree", "cryptColumn"],
+    boulder: "tombstone",
+    gate: "gate",
+    parallax: [
+      { key: "bgCryptFar", factor: 0.05, y: 0 },
+      { key: "bgCryptMid", factor: 0.2, y: 90 },
+      { key: "bgCryptNear", factor: 0.45, y: 150 },
+    ],
+    /** The bottom rows of bgCryptFar. */
     fog: 0x6b3f2a,
     goal: "shrine",
     caged: false,
@@ -198,6 +236,31 @@ export const MAP_PAGES: Record<BiomeId, { image: string; nodes: Vec[] }> = {
   },
   scorchedDesert: {
     image: "mapDesert",
+    nodes: [
+      { x: 46, y: 232 },
+      { x: 130, y: 240 },
+      { x: 214, y: 230 },
+      { x: 298, y: 240 },
+      { x: 382, y: 232 },
+      { x: 440, y: 208 },
+      { x: 368, y: 184 },
+      { x: 284, y: 192 },
+      { x: 200, y: 180 },
+      { x: 116, y: 190 },
+      { x: 46, y: 160 },
+      { x: 124, y: 134 },
+      { x: 208, y: 136 },
+      { x: 292, y: 130 },
+      { x: 376, y: 140 },
+      { x: 440, y: 110 },
+      { x: 366, y: 84 },
+      { x: 282, y: 90 },
+      { x: 198, y: 80 },
+      { x: 114, y: 86 },
+    ],
+  },
+  sunkenCrypt: {
+    image: "mapCrypt",
     nodes: [
       { x: 46, y: 232 },
       { x: 130, y: 240 },

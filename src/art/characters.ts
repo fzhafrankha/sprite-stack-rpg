@@ -23,6 +23,11 @@ export const CHARACTER_MODELS = {
   dustMage: { key: "dustMage", frameW: 16, frameH: 16, slices: 14, legs: { slices: 4, fromX: 0, stridePx: 2 } },
   mummy: { key: "mummy", frameW: 24, frameH: 24, slices: 20, legs: { slices: 5, fromX: 0, stridePx: 3 } },
   sandTyrant: { key: "sandTyrant", frameW: 24, frameH: 24, slices: 26, legs: { slices: 6, fromX: 6, stridePx: 3 } },
+  skeleton: { key: "skeleton", frameW: 16, frameH: 16, slices: 14, legs: { slices: 4, fromX: 0, stridePx: 2 } },
+  ghoul: { key: "ghoul", frameW: 16, frameH: 16, slices: 12, legs: { slices: 4, fromX: 0, stridePx: 2 } },
+  boneArcher: { key: "boneArcher", frameW: 16, frameH: 16, slices: 14, legs: { slices: 4, fromX: 0, stridePx: 2 } },
+  bloatedCorpse: { key: "bloatedCorpse", frameW: 24, frameH: 24, slices: 20, legs: { slices: 5, fromX: 0, stridePx: 3 } },
+  boneLich: { key: "boneLich", frameW: 24, frameH: 24, slices: 26, legs: { slices: 6, fromX: 6, stridePx: 3 } },
   beloved: { key: "beloved", frameW: 16, frameH: 16, slices: 18, legs: { slices: 5, fromX: 5, stridePx: 2 } },
   daughterElder: { key: "daughterElder", frameW: 16, frameH: 16, slices: 13, legs: { slices: 3, fromX: 5, stridePx: 1 } },
   daughterYounger: { key: "daughterYounger", frameW: 16, frameH: 16, slices: 11, legs: { slices: 2, fromX: 5, stridePx: 1 } },
@@ -40,6 +45,7 @@ export const CHARACTER_MODELS = {
   iceShard: { key: "iceShard", frameW: 8, frameH: 8, slices: 6 },
   snowball: { key: "snowball", frameW: 8, frameH: 8, slices: 4 },
   sandBolt: { key: "sandBolt", frameW: 8, frameH: 8, slices: 4 },
+  boneArrow: { key: "boneArrow", frameW: 8, frameH: 8, slices: 4 },
   gravestone: { key: "gravestone", frameW: 16, frameH: 16, slices: 18 },
 } as const satisfies Record<string, StackModel>;
 
