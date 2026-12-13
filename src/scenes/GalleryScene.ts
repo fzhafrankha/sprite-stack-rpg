@@ -51,6 +51,9 @@ export class GalleryScene extends Phaser.Scene {
       this.add.image(x, y, img.key, "__BASE").setOrigin(0, 0).setScale(scale);
       this.add.text(x, y + img.h * scale + 1, img.key, label);
     });
+    // The page is taller than the game: the arrow keys scroll it.
+    this.input.keyboard?.on("keydown-DOWN", () => (this.cameras.main.scrollY += CELL));
+    this.input.keyboard?.on("keydown-UP", () => (this.cameras.main.scrollY = Math.max(0, this.cameras.main.scrollY - CELL)));
   }
 
   override update(time: number): void {
