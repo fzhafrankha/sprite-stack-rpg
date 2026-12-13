@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { BOSSES, ENEMIES } from "../src/config/enemies";
-import { ARMOR, chestCoinsAt, HEROES, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
+import { ACCESSORIES, ARMOR, ARMORS, chestCoinsAt, HEROES, POTION, PRICES, SKILLS, SWORDS } from "../src/config/shop";
 import { biomeOf, LEVELS } from "../src/data/levels";
 import { Battle } from "../src/game/battle";
 import { parseLevel } from "../src/game/levelMap";
@@ -29,10 +29,12 @@ function firstClear(levels: number, optional: boolean): number {
   );
 }
 
-/** Everything bought once; potions are consumed, so they are not part of it. */
+/** Everything bought once; potions and items are consumed, so they are not part of it. */
 const SHOP_TOTAL =
   sum(Object.values(SWORDS).map((s) => s.price + sum(s.upgrade))) +
   sum(ARMOR.price) +
+  sum(Object.values(ARMORS).map((a) => a.price)) +
+  sum(Object.values(ACCESSORIES).map((a) => a.price)) +
   sum(Object.values(PRICES.heroes)) +
   Object.keys(SKILLS).length * sum(PRICES.skillUpgrade);
 

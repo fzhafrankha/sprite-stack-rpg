@@ -15,3 +15,14 @@ export const STATUS = {
   ice: { grip: 0.08 },
 };
 for (const [id, def] of Object.entries(STATUS)) numbers(def, def, `status.${id}`);
+
+/**
+ * Statuses on enemies, left by a sword or a skill for the time the source gives.
+ * burn / poison: tick rhythm and damage per tick. slow: share of the enemy's speed left.
+ */
+export const ENEMY_STATUS = {
+  burn: { tickMs: 500, damage: 4 },
+  poison: { tickMs: 700, damage: 3 },
+  slow: { speedMul: 0.6 },
+};
+for (const [id, def] of Object.entries(ENEMY_STATUS)) numbers(def, def, `enemyStatus.${id}`);

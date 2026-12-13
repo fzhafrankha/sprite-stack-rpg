@@ -7,7 +7,7 @@ export interface Vec {
   y: number;
 }
 
-export type HeroId = "knight" | "warden";
+export type HeroId = "knight" | "warden" | "flameDancer" | "paladin";
 export type EnemyId =
   | "grunt"
   | "slinger"
@@ -23,8 +23,20 @@ export type EnemyId =
 /** Enemies with a BOSSES entry; their behaviour is "boss" and their attacks are data. */
 export type BossId = "goblinKing" | "frostGiant" | "monsterLord";
 export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "boss";
-export type SwordId = "iron" | "thorn" | "kingsbane";
-export type SkillId = "spinSlash" | "frostNova";
+export type SwordId = "iron" | "thorn" | "kingsbane" | "ember" | "frost" | "venom";
+export type SkillId = "spinSlash" | "frostNova" | "fireRing" | "holyShield";
+/** Armors worn instead of the tiered armor, each resisting one biome's status. */
+export type ArmorId = "coldArmor" | "poisonArmor" | "fireArmor";
+/** Consumables: bought in numbers, one kind sits in the item slot and the Item action uses it. */
+export type ItemId = "antidote" | "hotDrink" | "bomb" | "tonic";
+export type AccessoryId = "swiftBoots" | "coinRing" | "iceCleats" | "warmCharm" | "lifeAmulet";
+/** The statuses gear can resist; slow is not one of them. */
+export type ResistId = Exclude<StatusId, "slow">;
+/** What a sword's hit leaves on an enemy, for `ms`. */
+export interface SwordEffect {
+  status: Exclude<StatusId, "cold">;
+  ms: number;
+}
 /** Upgrade level of a sword, armor or skill; 0 is the base. */
 export type Tier = 0 | 1 | 2 | 3;
 
@@ -77,6 +89,18 @@ export interface HeroStats extends HeroDef {
   slowMul: number;
   /** Every hit on the hero is multiplied by this (armor, assist mode). */
   damageTakenMul: number;
+  /** Put on an enemy by each sword hit; null for a plain sword. */
+  onHit: SwordEffect | null;
+  /** Skill extras, 0 when the skill has none: burn left on enemies, HP healed, time the hero blocks every hit. */
+  skillBurnMs: number;
+  skillHeal: number;
+  skillShieldMs: number;
+  /** Share of each status's effect the hero still suffers (armor, warm charm); 1 is no resistance. */
+  resist: Record<ResistId, number>;
+  /** Kill and chest coins are multiplied by this (coin ring). */
+  coinMul: number;
+  /** Multiplies ice's slide; 0 never slips (ice cleats). */
+  slideMul: number;
 }
 
 export interface Balance {
@@ -107,7 +131,17 @@ export interface SaveData {
   heroes: HeroId[];
   sword: SwordId;
   swords: Partial<Record<SwordId, Tier>>;
+  /** Tier of the tiered armor line; worn unless wornArmor names another. */
   armor: Tier;
+  armors: ArmorId[];
+  /** null wears the tiered armor. */
+  wornArmor: ArmorId | null;
+  /** How many of each consumable the hero carries. */
+  items: Partial<Record<ItemId, number>>;
+  /** The consumable in the item slot. */
+  item: ItemId | null;
+  accessories: AccessoryId[];
+  accessory: AccessoryId | null;
   skills: Record<HeroId, Tier>;
   settings: Settings;
   progress: {

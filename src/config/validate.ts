@@ -4,7 +4,7 @@ import type { StatusId } from "../types/status";
 import type { HitDef } from "./hit";
 
 // Records, not arrays: the compiler rejects a missing or extra key when a type changes.
-const HERO_IDS: Record<HeroId, true> = { knight: true, warden: true };
+const HERO_IDS: Record<HeroId, true> = { knight: true, warden: true, flameDancer: true, paladin: true };
 const ENEMY_IDS: Record<EnemyId, true> = {
   grunt: true,
   slinger: true,
@@ -27,7 +27,7 @@ const BEHAVIORS: Record<Behavior, true> = {
 };
 // A hit cannot inflict cold: that is the biome's ambient.
 const INFLICTS: Record<Exclude<StatusId, "cold">, true> = { poison: true, burn: true, slow: true };
-const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true };
+const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true, fireRing: true, holyShield: true };
 const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {
   maxHp: true,
   speed: true,
