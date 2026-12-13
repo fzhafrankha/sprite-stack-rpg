@@ -67,6 +67,17 @@ describe("character art", () => {
     });
   }
 
+  // A new creature must not ship as a byte copy of the model it was stubbed from.
+  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball]) {
+    it(`${m.key} has its own art`, async () => {
+      const own = JSON.stringify(await indexRows(`public/art/${m.key}.png`));
+      for (const other of Object.values(CHARACTER_MODELS)) {
+        if (other.key === m.key || other.frameW !== m.frameW) continue;
+        expect(JSON.stringify(await indexRows(`public/art/${other.key}.png`)), `same pixels as ${other.key}`).not.toBe(own);
+      }
+    });
+  }
+
   for (const img of Object.values(CHARACTER_IMAGES)) {
     it(`${img.key} is ${img.w}x${img.h}, cut into ${img.frameW}x${img.frameH} frames`, () => {
       expect(pngSize(`public/art/${img.key}.png`)).toEqual({ w: img.w, h: img.h });
