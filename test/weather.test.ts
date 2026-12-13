@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
 import { WEATHER } from "../src/config/feel";
 import { createWeather } from "../src/fx/weather";
+import { DEPTH } from "../src/render/depth";
 import { DEFAULT_SETTINGS } from "../src/save/settings";
 import type { Settings } from "../src/types/shared";
 import type { WeatherId } from "../src/types/status";
@@ -46,7 +47,9 @@ class Dot {
   setScrollFactor(): this {
     return this;
   }
-  setDepth(): this {
+  depth = 0;
+  setDepth(depth: number): this {
+    this.depth = depth;
     return this;
   }
   destroy(): void {
@@ -90,7 +93,7 @@ const alphas = (dots: Dot[], run: (ms: number) => void): number => {
   }
   return seen.size;
 };
-const IDS: WeatherId[] = ["spores", "snow", "embers", "sandstorm"];
+const IDS: WeatherId[] = ["spores", "snow", "embers", "sandstorm", "mist"];
 
 describe("weather", () => {
   it.each(IDS)("%s moves, stays on screen and never passes the particle cap", (id) => {
@@ -98,13 +101,15 @@ describe("weather", () => {
     const start = places(dots);
     run(30_000);
     expect(dots.length).toBeLessThanOrEqual(WEATHER.maxParticles);
-    expect(dots.every((d) => d.key === "weather" || d.key === "haze")).toBe(true);
+    expect(dots.every((d) => ["weather", "haze", "mist", "wisp"].includes(d.key))).toBe(true);
     expect(places(dots)).not.toBe(start);
+    // A mist patch is wide, so it leaves and enters further out.
+    const margin = id === "mist" ? WEATHER.mist.margin : WEATHER.margin;
     for (const d of shown(dots)) {
-      expect(d.x).toBeGreaterThanOrEqual(-WEATHER.margin);
-      expect(d.x).toBeLessThanOrEqual(480 + WEATHER.margin);
-      expect(d.y).toBeGreaterThanOrEqual(-WEATHER.margin);
-      expect(d.y).toBeLessThanOrEqual(270 + WEATHER.margin);
+      expect(d.x).toBeGreaterThanOrEqual(-margin);
+      expect(d.x).toBeLessThanOrEqual(480 + margin);
+      expect(d.y).toBeGreaterThanOrEqual(-margin);
+      expect(d.y).toBeLessThanOrEqual(270 + margin);
     }
   });
 
@@ -114,7 +119,7 @@ describe("weather", () => {
     const still = places(dots);
     run(20_000);
     // The sandstorm's still haze is not a particle.
-    expect(shown(dots).filter((d) => d.key === "weather").length).toBeLessThanOrEqual(WEATHER.reducedParticles);
+    expect(shown(dots).filter((d) => d.key !== "haze").length).toBeLessThanOrEqual(WEATHER.reducedParticles);
     expect(places(dots)).toBe(still);
     settings.reducedMotion = false;
     run(16);
@@ -140,6 +145,19 @@ describe("weather", () => {
     expect(alphas(on.dots, on.run)).toBeGreaterThan(1);
     const off = sky("embers", { flash: false });
     expect(alphas(off.dots, off.run)).toBe(1);
+  });
+
+  it("draws mist and wisps under the darkness, and flickers the wisps only with flash on", () => {
+    const on = sky("mist");
+    expect(new Set(on.dots.map((d) => d.key))).toEqual(new Set(["mist", "wisp"]));
+    expect(on.dots.every((d) => d.depth < DEPTH.DARK)).toBe(true);
+    const wisp = (dots: Dot[]): Dot[] => dots.filter((d) => d.key === "wisp");
+    expect(alphas(wisp(on.dots), on.run)).toBeGreaterThan(1);
+    const off = sky("mist", { flash: false });
+    expect(alphas(wisp(off.dots), off.run)).toBe(1);
+    // Some of both are left, still, with reducedMotion.
+    const still = shown(sky("mist", { reducedMotion: true }).dots).map((d) => d.key);
+    expect(new Set(still)).toEqual(new Set(["mist", "wisp"]));
   });
 
   it("holds still on a zero step, and leaves nothing behind", () => {

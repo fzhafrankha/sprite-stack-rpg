@@ -95,7 +95,16 @@ export type Hazard = NonNullable<BrainOut["hazard"]>[number] & {
   leftMs: number;
   /** Id of the enemy that raised it; it goes when that enemy dies. */
   owner: number;
+  /** Leaves a poison puddle this long where it lands; 0 none. */
+  puddleMs: number;
 };
+
+/** Poison left on the ground by a slam. */
+export interface Puddle extends Vec {
+  id: number;
+  radius: number;
+  leftMs: number;
+}
 
 export type BattleEvent =
   | { type: "spawn"; enemy: Enemy }
@@ -169,6 +178,7 @@ export class Battle {
   private pending: BattleEvent[] = [];
   private readonly shots: Projectile[] = [];
   private readonly warnings: Hazard[] = [];
+  private readonly pools: Puddle[] = [];
   private nextThreat = 0;
   /** The hero's own velocity of the last step, before knockback; ice eases out of it. */
   private readonly glide: Vec = { x: 0, y: 0 };
@@ -205,6 +215,10 @@ export class Battle {
 
   get hazards(): readonly Hazard[] {
     return this.warnings;
+  }
+
+  get puddles(): readonly Puddle[] {
+    return this.pools;
   }
 
   get dashing(): boolean {
@@ -349,6 +363,8 @@ export class Battle {
       this.dashAngle = hero.facing;
     }
     const { damage, speedMul, slide } = this.status.step(dtMs, hero);
+    // A dash slips the grasping hands, also ones that close on him in the middle of it.
+    if (this.dashing) this.status.release();
     if (damage > 0) this.ail(damage, events);
     const speed = stats.speed * speedMul;
     const wantX = this.dashing ? Math.cos(this.dashAngle) * stats.dashSpeed : intent.move.x * speed;
@@ -576,7 +592,7 @@ export class Battle {
       // The windup always ends in a strike; it lands only if the hero is still there and not dashing.
       if (out.strike && dist <= out.strike.reach) this.hurtHero(enemy, out.strike.damage, events, def.inflicts);
       for (const shot of out.shoot ?? []) this.fire(enemy, shot, events);
-      for (const area of out.hazard ?? []) this.warn(area, enemy.id, events);
+      for (const area of out.hazard ?? []) this.warn(area, enemy, events);
       if (out.summon) this.summon(enemy, out.summon);
       if (out.phase !== undefined) events.push({ type: "bossPhase", enemy, phase: out.phase });
     }
@@ -611,9 +627,10 @@ export class Battle {
     events.push({ type: "shoot", projectile });
   }
 
-  private warn(hazard: NonNullable<BrainOut["hazard"]>[number], owner: number, events: BattleEvent[]): void {
+  private warn(hazard: NonNullable<BrainOut["hazard"]>[number], owner: Enemy, events: BattleEvent[]): void {
     if (this.warnings.length >= COMBAT.maxHazards) return;
-    const warned: Hazard = { ...hazard, id: this.nextThreat++, leftMs: hazard.delayMs, owner };
+    const { puddleMs } = this.enemyDef(owner);
+    const warned: Hazard = { ...hazard, id: this.nextThreat++, leftMs: hazard.delayMs, owner: owner.id, puddleMs };
     this.warnings.push(warned);
     events.push({ type: "hazard", hazard: warned });
   }
@@ -644,6 +661,7 @@ export class Battle {
       events.push({ type: "impact", at: { x: shot.x, y: shot.y } });
       if (struck) this.hurtHero({ x: shot.x, y: shot.y }, shot.damage, events, shot.status);
     }
+    this.stepPuddles(dtMs);
     for (let i = warnings.length - 1; i >= 0; i--) {
       const area = warnings[i]!;
       area.leftMs -= dtMs;
@@ -652,6 +670,28 @@ export class Battle {
       // A blow does not reach through a wall; a marker with no damage only warns.
       const reaches = area.damage > 0 && inHazard(area, hero) && openBetween(this.grid, area, hero, 0);
       if (reaches) this.hurtHero(area, area.damage, events);
+      if (area.puddleMs > 0) this.spill(area);
+    }
+  }
+
+  /** The oldest puddle makes room, so a crowd of corpses stays cheap to draw. */
+  private spill({ x, y, radius, puddleMs }: Hazard): void {
+    if (this.pools.length >= COMBAT.maxPuddles) this.pools.shift();
+    this.pools.push({ id: this.nextThreat++, x, y, radius, leftMs: puddleMs });
+  }
+
+  /** Standing in a puddle keeps the poison fresh; a dash crosses it clean, and poison does not reach through a wall. */
+  private stepPuddles(dtMs: number): void {
+    const { hero, pools } = this;
+    for (let i = pools.length - 1; i >= 0; i--) {
+      const pool = pools[i]!;
+      pool.leftMs -= dtMs;
+      if (pool.leftMs <= 0) {
+        pools.splice(i, 1);
+        continue;
+      }
+      const inside = Math.hypot(hero.x - pool.x, hero.y - pool.y) <= pool.radius;
+      if (inside && !this.dashing && openBetween(this.grid, pool, hero, 0)) this.status.apply("poison");
     }
   }
 
@@ -660,7 +700,7 @@ export class Battle {
     this.endedAt = this.now;
     for (const unit of [this.hero, ...this.enemies]) unit.vx = unit.vy = 0;
     // Nothing flies or counts down once the fight is over.
-    this.shots.length = this.warnings.length = 0;
+    this.shots.length = this.warnings.length = this.pools.length = 0;
     this.status.clear();
     events.push({ type: phase });
   }

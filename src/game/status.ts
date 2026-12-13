@@ -1,6 +1,7 @@
-import { STATUS } from "../config/status";
+import { HANDS, STATUS } from "../config/status";
 import type { ResistId, Vec } from "../types/shared";
 import type { StatusId, StatusView, ZoneDef, ZoneKind } from "../types/status";
+import { graspZones, handsAt } from "./hands";
 import { TILE_SIZE } from "./levelMap";
 import { NO_GEAR } from "./loadout";
 
@@ -36,18 +37,21 @@ const NOTCHES = 20;
 
 /**
  * The hero's statuses. Pure and step-driven like Battle, so tests can run it without a scene.
- * A new dose refreshes a status and never stacks it. Cold and heat come only from the biome's ambient.
+ * A new dose refreshes a status and never stacks it. Cold, heat and dark come only from the biome's ambient.
  */
 export class HeroStatus {
   /** Time left of poison, burn and slow. */
   private readonly left = { poison: 0, burn: 0, slow: 0, root: 0 };
   /** Time gathered towards the next damage tick. */
   private readonly since = { poison: 0, burn: 0, ambient: 0, sink: 0 };
-  /** The biome's cold or heat meter, 0..1. */
+  /** The biome's cold, heat or dark meter, 0..1. */
   private meter = 0;
   /** Time left of a hot drink: the meter stays empty. */
   private warmMs = 0;
-  /** The battle clock the sandstorm runs on. */
+  /** Time left in which the grasping hands cannot catch him again. */
+  private immuneMs = 0;
+  private readonly grasps: readonly ZoneDef[];
+  /** The battle clock the sandstorm and the hands run on. */
   private clock = 0;
   private readonly out: StatusStep = { damage: 0, speedMul: 1, slide: 0, sink: 0 };
   private readonly notches: number[] = ORDER.map(() => 0);
@@ -57,7 +61,9 @@ export class HeroStatus {
   constructor(
     readonly env: StatusEnv = NO_STATUS_ENV,
     private readonly resist: Readonly<Record<ResistId, number>> = NO_GEAR.resist,
-  ) {}
+  ) {
+    this.grasps = graspZones(env.zones);
+  }
 
   get clockMs(): number {
     return this.clock;
@@ -71,6 +77,20 @@ export class HeroStatus {
   /** Whether a hero with his feet at `at` stands in quicksand. */
   onQuicksand(at: Vec): boolean {
     return this.inZone(at, "quicksand");
+  }
+
+  /** How far the crypt's dark has closed in, 0..1. */
+  get darkness(): number {
+    return this.env.ambient === "dark" ? this.meter : 0;
+  }
+
+  get rooted(): boolean {
+    return this.left.root > 0;
+  }
+
+  /** Breaks the grasping hands' hold: a dash does. */
+  release(): void {
+    this.left.root = 0;
   }
 
   get warmLeftMs(): number {
@@ -104,7 +124,7 @@ export class HeroStatus {
   clear(): void {
     this.left.poison = this.left.burn = this.left.slow = this.left.root = 0;
     this.since.poison = this.since.burn = this.since.ambient = this.since.sink = 0;
-    this.meter = this.warmMs = this.out.sink = 0;
+    this.meter = this.warmMs = this.immuneMs = this.out.sink = 0;
     // Back to the calm start of the storm, so no gust is left hanging over a finished fight.
     this.clock = 0;
   }
@@ -120,14 +140,20 @@ export class HeroStatus {
     if (this.inZone(at, "brazierFire")) this.apply("burn");
     if (this.inZone(at, "icePatch")) out.slide = 1 - STATUS.ice.grip;
     this.wade(dtMs, at);
+    this.grasp(dtMs, at);
     this.burnDown("poison", dtMs);
     this.burnDown("burn", dtMs);
     if (this.left.slow > 0) {
       out.speedMul *= STATUS.slow.speedMul;
       this.left.slow -= dtMs;
     }
+    if (this.left.root > 0) {
+      out.speedMul = 0;
+      this.left.root -= dtMs;
+    }
     if (this.warmMs > 0) this.warmMs -= dtMs;
     else if (this.env.ambient === "cold" || this.env.ambient === "heat") this.expose(this.env.ambient, dtMs, at);
+    else if (this.env.ambient === "dark") this.darken(dtMs, at);
     return out;
   }
 
@@ -171,6 +197,20 @@ export class HeroStatus {
     out.damage += damage;
   }
 
+  /** The hands take whoever stands in their zone while they grip, then let him be for a while. */
+  private grasp(dtMs: number, at: Vec): void {
+    if (this.immuneMs > 0) {
+      this.immuneMs -= dtMs;
+      return;
+    }
+    for (let i = 0; i < this.grasps.length; i++) {
+      if (!within(this.grasps[i]!, at) || handsAt(this.clock, i) !== "grab") continue;
+      this.apply("root");
+      this.immuneMs = HANDS.rootMs + HANDS.immuneMs;
+      return;
+    }
+  }
+
   private burnDown(id: "poison" | "burn", dtMs: number): void {
     if (this.left[id] <= 0) return;
     const { tickMs, damage } = STATUS[id];
@@ -185,8 +225,7 @@ export class HeroStatus {
   private expose(id: "cold" | "heat", dtMs: number, at: Vec): void {
     const { buildPerSec, speedMul, tickMs, damage } = STATUS[id];
     const drain = id === "cold" ? STATUS.cold.warmPerSec : STATUS.heat.coolPerSec;
-    const rate = this.env.relief.some((kind) => this.inZone(at, kind)) ? -drain : buildPerSec * this.resist[id];
-    this.meter = Math.min(1, Math.max(0, this.meter + (rate * dtMs) / 1000));
+    this.fill(this.relieved(at) ? -drain : buildPerSec * this.resist[id], dtMs);
     if (this.meter < 1 - 1e-9) {
       this.since.ambient = 0;
       return;
@@ -198,12 +237,29 @@ export class HeroStatus {
     this.out.damage += damage;
   }
 
-  private inZone(at: Vec, kind: ZoneKind): boolean {
-    const tx = Math.floor(at.x / TILE_SIZE);
-    const ty = Math.floor(at.y / TILE_SIZE);
-    for (const z of this.env.zones) {
-      if (z.kind === kind && tx >= z.x && tx < z.x + z.w && ty >= z.y && ty < z.y + z.h) return true;
-    }
+  /** The dark only closes the view: no damage and no slow. */
+  private darken(dtMs: number, at: Vec): void {
+    this.fill(this.relieved(at) ? -STATUS.dark.liftPerSec : STATUS.dark.buildPerSec, dtMs);
+  }
+
+  private fill(perSec: number, dtMs: number): void {
+    this.meter = Math.min(1, Math.max(0, this.meter + (perSec * dtMs) / 1000));
+  }
+
+  private relieved(at: Vec): boolean {
+    for (const kind of this.env.relief) if (this.inZone(at, kind)) return true;
     return false;
   }
+
+  private inZone(at: Vec, kind: ZoneKind): boolean {
+    for (const z of this.env.zones) if (z.kind === kind && within(z, at)) return true;
+    return false;
+  }
+}
+
+/** Whether a point in pixels stands in a zone, which is in tiles. */
+function within(z: ZoneDef, at: Vec): boolean {
+  const tx = Math.floor(at.x / TILE_SIZE);
+  const ty = Math.floor(at.y / TILE_SIZE);
+  return tx >= z.x && tx < z.x + z.w && ty >= z.y && ty < z.y + z.h;
 }

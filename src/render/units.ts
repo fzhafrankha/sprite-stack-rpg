@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
-import { BOSSES } from "../config/enemies";
+import { BOSSES, COMBAT } from "../config/enemies";
 import { FEEL, type SwordLook } from "../config/feel";
 import { STATUS } from "../config/status";
 import { FxManager } from "../fx/FxManager";
@@ -51,6 +51,9 @@ export class UnitRenderer {
   private readonly enemies = new Map<number, Phaser.GameObjects.Image>();
   private readonly shots = new Map<number, { image: Phaser.GameObjects.Image; seen: number }>();
   private readonly warnings: Phaser.GameObjects.Graphics;
+  /** In the dark every warning of harm is drawn above the darkness. */
+  private readonly dark: boolean;
+  private readonly puddles: Phaser.GameObjects.Image[] = [];
   /** Warned areas on screen, to notice the moment one runs out. */
   private readonly areas = new Map<number, { area: Hazard; seen: number }>();
   private drawn = 0;
@@ -68,7 +71,8 @@ export class UnitRenderer {
     this.fx = new FxManager(scene);
     this.numbers = new DamageNumbers(scene);
     this.bars = scene.add.graphics().setDepth(OVERLAY_DEPTH);
-    this.warnings = scene.add.graphics().setDepth(DEPTH.SHADOW - 0.1);
+    this.dark = battle.status.env.ambient === "dark";
+    this.warnings = scene.add.graphics().setDepth(this.dark ? DEPTH.TELEGRAPH : DEPTH.SHADOW - 0.1);
     // The bar outlives a level, so it is cleared on the way in and on the way out.
     app.hud.boss(null);
     scene.events.once("shutdown", () => app.hud.boss(null));
@@ -282,6 +286,7 @@ export class UnitRenderer {
       this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null, ailment ? FEEL.ailmentTint[ailment] : null);
     }
     this.drawShots();
+    this.drawPuddles();
     this.drawWarnings();
     this.drawBossBar();
     let glare = 0;
@@ -299,12 +304,42 @@ export class UnitRenderer {
       entry.image
         .setPosition(shot.x, shot.y - FEEL.shotLift)
         .setFrame(angleToStep(Math.atan2(shot.vy, shot.vx)))
-        .setDepth(shot.y);
+        .setDepth(this.dark ? DEPTH.TELEGRAPH : shot.y);
     }
     for (const [id, entry] of this.shots) {
       if (entry.seen === seen) continue;
       entry.image.destroy();
       this.shots.delete(id);
+    }
+  }
+
+  /** One image per puddle on the ground; at most COMBAT.maxPuddles are ever made. */
+  private drawPuddles(): void {
+    const { puddles } = this.battle;
+    const { alpha, fadeMs } = FEEL.puddle;
+    for (let i = 0; i < COMBAT.maxPuddles; i++) {
+      const pool = puddles[i];
+      if (!pool) {
+        this.puddles[i]?.setVisible(false);
+        continue;
+      }
+      const image = (this.puddles[i] ??= this.scene.add.image(0, 0, "puddle").setDepth(this.dark ? DEPTH.TELEGRAPH - 0.5 : DEPTH.DECAL + 2));
+      image
+        .setVisible(true)
+        .setPosition(pool.x, pool.y)
+        .setDisplaySize(pool.radius * 2, pool.radius * 2)
+        .setAlpha(alpha * Math.min(1, pool.leftMs / fadeMs));
+    }
+  }
+
+  /** In the dark a winding enemy also wears a steady ring, since its tint cannot be seen. */
+  private drawWindups(g: Phaser.GameObjects.Graphics): void {
+    if (!this.dark || this.battle.phase !== "playing") return;
+    const { color, lineAlpha } = FEEL.windupRing;
+    for (const enemy of this.battle.enemies) {
+      if (enemy.brain.phase !== "windup") continue;
+      const width = BALANCE.enemies[enemy.kind].bodyPx + 6;
+      g.lineStyle(1, color, lineAlpha).strokeEllipse(enemy.x, enemy.y, width, width / 2);
     }
   }
 
@@ -314,6 +349,7 @@ export class UnitRenderer {
    */
   private drawWarnings(): void {
     const g = this.warnings.clear();
+    this.drawWindups(g);
     const { color, baseAlpha, fillAlpha, lineAlpha } = FEEL.hazard;
     const seen = ++this.drawn;
     for (const area of this.battle.hazards) {

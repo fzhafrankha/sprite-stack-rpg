@@ -13,6 +13,8 @@ import { LevelRun, type RunEvent } from "../game/run";
 import { NAMES } from "../game/shop";
 import { stormAt, type Gust } from "../game/storm";
 import { clampDelta } from "../game/time";
+import { createDarkness, type Darkness } from "../fx/darkness";
+import { createHands, type Hands } from "../fx/hands";
 import { createWeather, type Weather } from "../fx/weather";
 import { LevelCamera } from "../render/camera";
 import { buildLayers, type LevelLayers } from "../render/levelLayers";
@@ -39,6 +41,8 @@ export class LevelScene extends Phaser.Scene {
   private units!: UnitRenderer;
   private layers!: LevelLayers;
   private weather!: Weather;
+  private darkness: Darkness | null = null;
+  private hands!: Hands;
   private marker!: ObjectiveMarker;
   private camera!: LevelCamera;
   private lineKey = -1;
@@ -86,6 +90,8 @@ export class LevelScene extends Phaser.Scene {
     this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
     drawZones(this, this.map);
     this.weather = createWeather(this, biome.weather, () => save.settings);
+    this.darkness = env.ambient === "dark" ? createDarkness(this, env.zones) : null;
+    this.hands = createHands(this, env.zones);
     this.units = new UnitRenderer(this, this.app, battle, this.map);
     this.marker = new ObjectiveMarker(this, () => save.settings.reducedMotion);
     this.bodies = new LevelBodies(this, this.map, battle);
@@ -122,6 +128,8 @@ export class LevelScene extends Phaser.Scene {
     this.layers.update(battle.hero);
     // Weather freezes with the fight during hit stop.
     this.weather.update(battle.hitStopped ? 0 : dt, battle.status.clockMs);
+    this.darkness?.update(battle.hero, battle.status.darkness);
+    this.hands.update(battle.status.clockMs, battle.hero, battle.status.rooted, battle.phase === "playing");
     this.warnOfGust();
     this.marker.update(this.run.objective(), this.cameras.main, dt);
     this.showObjective();

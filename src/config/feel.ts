@@ -79,6 +79,11 @@ export const FEEL = {
   shotLift: 8,
   /** A warned area: red outline and a faint fill, with a stronger one growing as the hit gets closer. */
   hazard: { color: 0xff5a4f, baseAlpha: 0.2, fillAlpha: 0.5, lineAlpha: 0.9 },
+  /** A corpse's puddle, and the ring round a winding enemy that the crypt's darkness cannot hide. */
+  puddle: { alpha: 0.7, fadeMs: 600 },
+  windupRing: { color: 0xff5a4f, lineAlpha: 0.95 },
+  /** A lantern's light above the darkness: a faint still glow this far round the zone's centre. */
+  lanternGlow: { color: 0xffcd75, alpha: 0.12, padPx: 10 },
   /** The roar of a boss changing phase, and the fall of a boss: camera shake. */
   phaseShake: { ms: 400, intensity: 0.014 },
   bossDeathShake: { ms: 700, intensity: 0.02 },
@@ -117,10 +122,12 @@ export const WEATHER = {
     spores: { frame: 1, count: 22, vx: 5, vy: -5, sway: 7, alpha: 0.6, flicker: false },
     snow: { frame: 0, count: 36, vx: -9, vy: 28, sway: 6, alpha: 0.75, flicker: false },
     embers: { frame: 2, count: 26, vx: 4, vy: -20, sway: 5, alpha: 0.8, flicker: true },
-    // Stand-in specks until the drifting mist and the wisps are drawn.
-    mist: { frame: 1, count: 18, vx: 6, vy: -2, sway: 8, alpha: 0.45, flicker: false },
+    // Wisps: the small lights among the mist patches (WEATHER.mist).
+    mist: { frame: 0, count: 8, vx: 2, vy: -5, sway: 9, alpha: 0.8, flicker: true },
     sandstorm: { frame: 4, count: 30, vx: 40, vy: 6, sway: 3, alpha: 0.7, flicker: false },
   },
+  /** The crypt's drifting patches, drawn `scale` times their 64x32. margin: half a patch, so none pops in at an edge. */
+  mist: { count: 9, vx: 7, vy: 0, sway: 5, alpha: 0.35, scale: 2, margin: 64 },
   gust: { frame: 3, count: 4, everyMs: 7000, ms: 2000, vx: 300 },
   /**
    * The sandstorm's look (its timing is STORM in config/status): a still heat haze, and chevrons on the upwind edge

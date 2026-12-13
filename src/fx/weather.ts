@@ -18,7 +18,8 @@ const spread = (i: number, step: number): number => (i * step) % 1;
 /**
  * The biome's weather over a level, screen-fixed above the world. It reads the settings every frame, so the
  * flash and reducedMotion choices apply at once: reducedMotion leaves a few still specks (and still storm
- * warning marks), flash off stops the ember flicker. All images are made once and moved.
+ * warning marks), flash off stops the ember and wisp flicker. All images are made once and moved. The crypt's
+ * mist and wisps stay under its darkness.
  */
 export function createWeather(scene: Phaser.Scene, id: WeatherId | null, settings: () => Settings): Weather {
   if (!id) return { update: () => {}, destroy: () => {} };
@@ -27,24 +28,36 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
   const sandstorm = id === "sandstorm";
   const spanX = scene.scale.width + margin * 2;
   const spanY = scene.scale.height + margin * 2;
-  const wrap = (v: number, span: number): number => ((((v + margin) % span) + span) % span) - margin;
-  const speck = (frame: number): Phaser.GameObjects.Image =>
+  /** Keeps a coordinate on the screen; pad: how far off it a particle may go, for one wider than the margin. */
+  const wrap = (v: number, span: number, pad: number = margin): number => {
+    const full = span + 2 * (pad - margin);
+    return ((((v + pad) % full) + full) % full) - pad;
+  };
+  const misty = id === "mist";
+  const speck = (frame: number, key = "weather"): Phaser.GameObjects.Image =>
     scene.add
-      .image(0, 0, "weather", frame)
+      .image(0, 0, key, frame)
       .setScrollFactor(0)
-      .setDepth(DEPTH.OVERLAY - 1)
+      .setDepth(misty ? DEPTH.DARK - 1 : DEPTH.OVERLAY - 1)
       .setAlpha(kind.alpha)
       .setVisible(false);
 
-  const count = Math.min(kind.count, WEATHER.maxParticles);
-  const specks = Array.from({ length: count }, (_, i) => ({
-    image: speck(kind.frame),
-    x: spread(i + 1, 0.618034) * spanX - margin,
-    y: spread(i + 1, 0.754877) * spanY - margin,
-    /** Its own pace and sway, 0..1. */
-    own: spread(i + 1, 0.569840),
-  }));
-  const streaks = id === "snow" || sandstorm ? Array.from({ length: Math.min(gust.count, WEATHER.maxParticles - count) }, () => speck(gust.frame)) : [];
+  /** `count` particles that drift alike. */
+  const drift = (count: number, look: { vx: number; vy: number; sway: number; alpha: number; flicker: boolean }, pad: number, make: () => Phaser.GameObjects.Image) =>
+    Array.from({ length: count }, (_, i) => ({
+      image: make(),
+      look,
+      pad,
+      x: spread(i + 1, 0.618034) * spanX - margin,
+      y: spread(i + 1, 0.754877) * spanY - margin,
+      /** Its own pace and sway, 0..1. */
+      own: spread(i + 1, 0.569840),
+    }));
+  const { mist } = WEATHER;
+  const patches = misty ? drift(mist.count, { ...mist, flicker: false }, mist.margin, () => speck(0, "mist").setScale(mist.scale).setAlpha(mist.alpha)) : [];
+  const specks = [...patches, ...drift(Math.min(kind.count, WEATHER.maxParticles - patches.length), kind, margin, () => speck(kind.frame, misty ? "wisp" : "weather"))];
+
+  const streaks = id === "snow" || sandstorm ? Array.from({ length: Math.min(gust.count, WEATHER.maxParticles - specks.length) }, () => speck(gust.frame)) : [];
   const marks = sandstorm ? storm.markY.map(() => speck(storm.markFrame).setScale(storm.markScale).setAlpha(1)) : [];
   const haze = sandstorm
     ? scene.add
@@ -74,14 +87,16 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
 
   const draw = (): void => {
     const { reducedMotion, flash } = settings();
+    // The few left with reducedMotion are shared by patches and wisps.
+    const half = WEATHER.reducedParticles / 2;
     for (let i = 0; i < specks.length; i++) {
       const p = specks[i]!;
-      const shown = !reducedMotion || i < WEATHER.reducedParticles;
-      const sway = reducedMotion ? 0 : Math.sin((time / 1000 + p.own * 7) * 1.7) * kind.sway;
-      p.image.setVisible(shown).setPosition(wrap(p.x + sway, spanX), p.y);
+      const few = patches.length ? i < half || (i >= patches.length && i < patches.length + half) : i < WEATHER.reducedParticles;
+      const sway = reducedMotion ? 0 : Math.sin((time / 1000 + p.own * 7) * 1.7) * p.look.sway;
+      p.image.setVisible(!reducedMotion || few).setPosition(wrap(p.x + sway, spanX, p.pad), p.y);
       // A gentle flicker, under 3 Hz.
-      const flicker = kind.flicker && flash && !reducedMotion ? 0.7 + 0.3 * Math.sin((time / 1000 + p.own) * Math.PI * 4) : 1;
-      p.image.setAlpha(kind.alpha * flicker);
+      const flicker = p.look.flicker && flash && !reducedMotion ? 0.7 + 0.3 * Math.sin((time / 1000 + p.own) * Math.PI * 4) : 1;
+      p.image.setAlpha(p.look.alpha * flicker);
     }
     if (sandstorm) return drawStorm(reducedMotion);
     // A gust crosses the screen at the end of every period. Looks only: nothing is pushed by it.
@@ -103,11 +118,11 @@ export function createWeather(scene: Phaser.Scene, id: WeatherId | null, setting
       if (!still) {
         // Sand drifts the way the next gust comes from, and races while it blows.
         const gustNow = sandstorm ? stormAt(clock) : null;
-        const vx = gustNow ? gustNow.dir * (gustNow.phase === "blow" ? storm.grainVx : kind.vx) : kind.vx;
         for (const p of specks) {
+          const vx = gustNow ? gustNow.dir * (gustNow.phase === "blow" ? storm.grainVx : kind.vx) : p.look.vx;
           const pace = (0.7 + p.own * 0.6) * (dtMs / 1000);
-          p.x = wrap(p.x + vx * pace, spanX);
-          p.y = wrap(p.y + kind.vy * pace, spanY);
+          p.x = wrap(p.x + vx * pace, spanX, p.pad);
+          p.y = wrap(p.y + p.look.vy * pace, spanY, p.pad);
         }
       }
       draw();

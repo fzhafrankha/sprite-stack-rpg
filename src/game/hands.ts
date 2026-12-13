@@ -1,4 +1,5 @@
 import { HANDS } from "../config/status";
+import type { ZoneDef } from "../types/status";
 
 export type HandsPhase = "idle" | "warn" | "grab";
 
@@ -12,3 +13,6 @@ export function handsAt(ms: number, zone = 0): HandsPhase {
   if (into < 0 || into > ms) return "idle";
   return into < warnMs ? "warn" : "grab";
 }
+
+/** The zones the hands come out of, in the order that numbers them for handsAt: the grip and its picture share it. */
+export const graspZones = (zones: readonly ZoneDef[]): ZoneDef[] => zones.filter((z) => z.kind === "grasp");

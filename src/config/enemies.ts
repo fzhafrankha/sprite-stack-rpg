@@ -337,6 +337,8 @@ export const COMBAT = {
   /** Limits that keep a crowded fight cheap on a phone; threats past them are dropped. */
   maxProjectiles: 24,
   maxHazards: 8,
+  /** Poison puddles on the ground at once; the oldest goes first. */
+  maxPuddles: 6,
   /** Runner: how long the lunge lasts. The windup starts when the hero is within reach plus that distance. */
   lungeMs: 160,
   /** Slinger: longest it backs away before it fires anyway, so a wall behind it cannot lock it. */
@@ -428,7 +430,7 @@ export const BOSSES: Record<BossId, BossDef> = validateBosses({
     },
     invulnerableMs: 1500,
   },
-  // Stand-in pattern: bone volleys and a slam; later risen skeletons and bone lines, then rings and grave circles.
+  // Bone volleys and a slam; later bone lines and risen skeletons, then rings of skulls and grave circles.
   boneLich: {
     name: "Bone Lich",
     phases: [
