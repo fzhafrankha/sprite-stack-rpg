@@ -112,7 +112,8 @@ export class LevelScene extends Phaser.Scene {
     const dt = this.paused ? 0 : clampDelta(delta);
     this.camera.update(battle.hero, this.run.locked, dt);
     this.layers.update(battle.hero);
-    this.weather.update(dt);
+    // Weather freezes with the fight during hit stop.
+    this.weather.update(battle.hitStopped ? 0 : dt);
     this.marker.update(this.run.objective(), this.cameras.main, dt);
     this.showObjective();
     const { hero } = battle;
