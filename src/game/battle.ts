@@ -290,8 +290,14 @@ export class Battle {
     const speed = stats.speed * speedMul;
     const wantX = this.dashing ? Math.cos(this.dashAngle) * stats.dashSpeed : intent.move.x * speed;
     const wantY = this.dashing ? Math.sin(this.dashAngle) * stats.dashSpeed : intent.move.y * speed;
-    // The share of the way to the wanted velocity, whatever the frame length; all of it off the ice.
-    const grip = 1 - slide ** ((dtMs * 60) / 1000);
+    // What a dash leaves behind glides on at no more than a walk, so ice never carries a dodge onwards.
+    const over = Math.hypot(this.glide.x, this.glide.y) / speed;
+    if (!this.dashing && over > 1) {
+      this.glide.x /= over;
+      this.glide.y /= over;
+    }
+    // The share of the way to the wanted velocity, whatever the frame length; all of it off the ice and in a dash.
+    const grip = this.dashing ? 1 : 1 - slide ** ((dtMs * 60) / 1000);
     hero.vx = this.glide.x += (wantX - this.glide.x) * grip;
     hero.vy = this.glide.y += (wantY - this.glide.y) * grip;
 

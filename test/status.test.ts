@@ -182,6 +182,23 @@ describe("in the battle", () => {
     expect(battle.hero.vx).toBeGreaterThan(hero.speed / 2);
   });
 
+  it("dashes as far on ice as off it, then glides no faster than a walk", () => {
+    const dash = (env?: StatusEnv): { px: number; after: number } => {
+      const battle = fight(env);
+      battle.step(DT, { ...idle, dash: true });
+      let px = 0;
+      while (battle.dashing) {
+        px += (battle.hero.vx * DT) / 1000;
+        battle.step(DT, idle);
+      }
+      return { px, after: battle.hero.vx };
+    };
+    const ice = dash(under("icePatch"));
+    expect(ice.px).toBeCloseTo(dash().px);
+    expect(ice.after).toBeGreaterThan(0);
+    expect(ice.after).toBeLessThanOrEqual(hero.speed);
+  });
+
   it("is slowed by the ice shaman's shard, but not through a dash", () => {
     const shot = (dash: boolean): Battle => {
       const battle = fight();
