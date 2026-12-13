@@ -73,3 +73,20 @@ export const FEEL = {
   barH: 2,
   barLift: 21,
 } as const;
+
+/**
+ * The biome weather, in screen pixels and pixels per second. maxParticles caps the images of one level
+ * (cheap on a phone); reducedParticles stand still when reducedMotion is on. frame: of the `weather` sheet.
+ * gust: snow only, streaks crossing for `ms` at the end of every everyMs.
+ */
+export const WEATHER = {
+  maxParticles: 40,
+  reducedParticles: 8,
+  margin: 8,
+  kinds: {
+    spores: { frame: 1, count: 22, vx: 5, vy: -5, sway: 7, alpha: 0.6, flicker: false },
+    snow: { frame: 0, count: 36, vx: -9, vy: 28, sway: 6, alpha: 0.75, flicker: false },
+    embers: { frame: 2, count: 26, vx: 4, vy: -20, sway: 5, alpha: 0.8, flicker: true },
+  },
+  gust: { frame: 3, count: 4, everyMs: 7000, ms: 2000, vx: 300 },
+} as const;

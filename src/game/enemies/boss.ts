@@ -1,4 +1,4 @@
-import { BOSSES, COMBAT } from "../../config/enemies";
+import { BOSSES, COMBAT, SHOT_MODELS } from "../../config/enemies";
 import { BODY_SIZE } from "../../config/feel";
 import type { Vec } from "../../types/shared";
 import type { Enemy } from "../battle";
@@ -164,7 +164,7 @@ export const boss: Brain = (ctx, s) => {
           angle: ring ? aim + (i * Math.PI * 2) / a.count : aim + (i - (a.count - 1) / 2) * COMBAT.volleySpreadRad,
           speed: a.speed,
           damage: a.damage,
-          model: ring ? ("orb" as const) : ("rock" as const),
+          model: ring ? ("orb" as const) : (SHOT_MODELS[self.kind] ?? "rock"),
           ...(ring && { startPx: COMBAT.ringStartPx }),
         }));
         return rest({ shoot });

@@ -1,5 +1,6 @@
 import { MODELS } from "../stack/models";
 import type { Balance, Behavior, EnemyDef, EnemyId, HeroDef, HeroId, SkillId } from "../types/shared";
+import type { StatusId } from "../types/status";
 import type { HitDef } from "./hit";
 
 // Records, not arrays: the compiler rejects a missing or extra key when a type changes.
@@ -24,6 +25,8 @@ const BEHAVIORS: Record<Behavior, true> = {
   lunge: true,
   boss: true,
 };
+// A hit cannot inflict cold: that is the biome's ambient.
+const INFLICTS: Record<Exclude<StatusId, "cold">, true> = { poison: true, burn: true, slow: true };
 const SKILL_IDS: Record<SkillId, true> = { spinSlash: true, frostNova: true };
 const HERO_FIELDS: Record<Exclude<keyof HeroDef, "skill" | "model">, true> = {
   maxHp: true,
@@ -113,6 +116,7 @@ export function validateEnemies(e: unknown): Record<EnemyId, EnemyDef> {
       const enemy = object(entry, path);
       oneOf(enemy.behavior, BEHAVIORS, `${path}.behavior`);
       oneOf(enemy.model, MODELS, `${path}.model`);
+      if (enemy.inflicts !== undefined) oneOf(enemy.inflicts, INFLICTS, `${path}.inflicts`);
       if (enemy.bodyPx === 0) throw new Error(`Invalid balance: ${path}.bodyPx must be above 0`);
     },
     "enemies",

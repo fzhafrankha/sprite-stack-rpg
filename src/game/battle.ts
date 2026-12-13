@@ -11,7 +11,7 @@ import { TILE_SIZE } from "./levelMap";
 import { clearSpot, steer, type Grid } from "./path";
 import { castSkill } from "./skills";
 import { HeroStatus, NO_STATUS_ENV, type StatusEnv } from "./status";
-import type { StatusView } from "../types/status";
+import type { StatusId, StatusView } from "../types/status";
 
 export interface Intent {
   move: Vec;
@@ -68,6 +68,8 @@ export interface Projectile extends Vec {
   vy: number;
   damage: number;
   model: ModelName;
+  /** Put on the hero if it lands. */
+  status?: StatusId;
 }
 
 /** A warned area: damage lands when leftMs reaches 0, on a hero inside it. */
@@ -86,6 +88,8 @@ export type BattleEvent =
   | { type: "hit"; enemy: Enemy; amount: number }
   | { type: "kill"; enemy: Enemy; coins: number }
   | { type: "hurt"; amount: number }
+  /** Health lost to a status: no blow, so no hit stop, knockback or shake. */
+  | { type: "tick"; amount: number }
   | { type: "shoot"; projectile: Projectile }
   | { type: "impact"; at: Vec }
   | { type: "hazard"; hazard: Hazard }
@@ -135,6 +139,8 @@ export class Battle {
   private readonly shots: Projectile[] = [];
   private readonly warnings: Hazard[] = [];
   private nextThreat = 0;
+  /** The hero's own velocity of the last step, before knockback; ice eases out of it. */
+  private readonly glide: Vec = { x: 0, y: 0 };
   private readonly rng: () => number;
   private readonly attackCooldown: Cooldown;
   private readonly skillCooldown: Cooldown;
@@ -247,7 +253,7 @@ export class Battle {
     const events = this.pending.splice(0);
     if (this.phase !== "playing") return events;
     for (const unit of [this.hero, ...this.enemies]) this.trackWalk(unit, before);
-    this.stepHero(intent, events);
+    this.stepHero(dtMs, intent, events);
     this.stepThreats(dtMs, events);
     this.stepEnemies(dtMs, events);
     // Last, so a hit taken this step replaces the velocity chosen above.
@@ -265,7 +271,7 @@ export class Battle {
     unit.movedAt = this.now;
   }
 
-  private stepHero(intent: Intent, events: BattleEvent[]): void {
+  private stepHero(dtMs: number, intent: Intent, events: BattleEvent[]): void {
     const { hero, stats } = this;
     const moving = intent.move.x !== 0 || intent.move.y !== 0;
     if (moving) hero.facing = Math.atan2(intent.move.y, intent.move.x);
@@ -279,8 +285,15 @@ export class Battle {
       this.dashUntil = this.now + stats.dashMs;
       this.dashAngle = hero.facing;
     }
-    hero.vx = this.dashing ? Math.cos(this.dashAngle) * stats.dashSpeed : intent.move.x * stats.speed;
-    hero.vy = this.dashing ? Math.sin(this.dashAngle) * stats.dashSpeed : intent.move.y * stats.speed;
+    const { damage, speedMul, slide } = this.status.step(dtMs, hero);
+    if (damage > 0) this.ail(damage, events);
+    const speed = stats.speed * speedMul;
+    const wantX = this.dashing ? Math.cos(this.dashAngle) * stats.dashSpeed : intent.move.x * speed;
+    const wantY = this.dashing ? Math.sin(this.dashAngle) * stats.dashSpeed : intent.move.y * speed;
+    // The share of the way to the wanted velocity, whatever the frame length; all of it off the ice.
+    const grip = 1 - slide ** ((dtMs * 60) / 1000);
+    hero.vx = this.glide.x += (wantX - this.glide.x) * grip;
+    hero.vy = this.glide.y += (wantY - this.glide.y) * grip;
 
     if (intent.skill && this.skillCooldown.tryUse(this.now)) {
       events.push({ type: "skill", skill: stats.skill, aim: this.aim(stats.skillRadius) });
@@ -296,6 +309,15 @@ export class Battle {
       if (target) this.hit(target, stats.attackDamage, events);
     }
     this.enemies = this.enemies.filter((enemy) => enemy.hp > 0);
+  }
+
+  /** Damage of a status, through armor and assist; at least 1, so no armor makes it vanish. */
+  private ail(damage: number, events: BattleEvent[]): void {
+    const { hero } = this;
+    const amount = Math.min(hero.hp, Math.max(1, Math.round(damage * this.damageTakenMul)));
+    if (amount <= 0) return;
+    hero.hp -= amount;
+    events.push({ type: "tick", amount });
   }
 
   /** Towards the nearest enemy within reach, otherwise where the hero last moved. */
@@ -388,7 +410,7 @@ export class Battle {
       enemy.vx = (out.move?.x ?? 0) * speed;
       enemy.vy = (out.move?.y ?? 0) * speed;
       // The windup always ends in a strike; it lands only if the hero is still there and not dashing.
-      if (out.strike && dist <= out.strike.reach) this.hurtHero(enemy, out.strike.damage, events);
+      if (out.strike && dist <= out.strike.reach) this.hurtHero(enemy, out.strike.damage, events, def.inflicts);
       for (const shot of out.shoot ?? []) this.fire(enemy, shot, events);
       for (const area of out.hazard ?? []) this.warn(area, enemy.id, events);
       if (out.summon) this.summon(enemy, out.summon);
@@ -397,12 +419,14 @@ export class Battle {
   }
 
   /** Hurts the hero unless dashing; `from` is where the blow comes from, for the knockback. */
-  private hurtHero(from: Vec & { facing?: number }, damage: number, events: BattleEvent[]): void {
+  private hurtHero(from: Vec & { facing?: number }, damage: number, events: BattleEvent[], status?: StatusId): void {
     const { hero } = this;
     if (this.dashing || hero.hp <= 0) return;
     const attacker = { x: from.x, y: from.y, facing: from.facing ?? 0 };
     const amount = this.damage(attacker, hero, Math.round(damage * this.damageTakenMul));
-    if (amount > 0) events.push({ type: "hurt", amount });
+    if (amount === 0) return;
+    events.push({ type: "hurt", amount });
+    if (status) this.status.apply(status);
   }
 
   private fire(from: Vec, shot: NonNullable<BrainOut["shoot"]>[number], events: BattleEvent[]): void {
@@ -417,6 +441,7 @@ export class Battle {
       vy: sin * shot.speed,
       damage: shot.damage,
       model: shot.model,
+      ...(shot.status && { status: shot.status }),
     };
     this.shots.push(projectile);
     events.push({ type: "shoot", projectile });
@@ -453,7 +478,7 @@ export class Battle {
       if (!wall && !struck) continue;
       shots.splice(i, 1);
       events.push({ type: "impact", at: { x: shot.x, y: shot.y } });
-      if (struck) this.hurtHero({ x: shot.x, y: shot.y }, shot.damage, events);
+      if (struck) this.hurtHero({ x: shot.x, y: shot.y }, shot.damage, events, shot.status);
     }
     for (let i = warnings.length - 1; i >= 0; i--) {
       const area = warnings[i]!;
@@ -472,6 +497,7 @@ export class Battle {
     for (const unit of [this.hero, ...this.enemies]) unit.vx = unit.vy = 0;
     // Nothing flies or counts down once the fight is over.
     this.shots.length = this.warnings.length = 0;
+    this.status.clear();
     events.push({ type: phase });
   }
 

@@ -1,8 +1,12 @@
 import type { AttackDef, AttackId, BossDef } from "../game/enemies/types";
+import type { ModelName } from "../stack/models";
 import type { BossId, EnemyDef, EnemyId } from "../types/shared";
 import { numbers, object, oneOf, validateEnemies } from "./validate";
 
 const BASE = { keepAwayPx: 0, projectileSpeed: 0, aoeRadius: 0, lungeSpeed: 0 };
+
+/** What each throws, where it is not a stone. */
+export const SHOT_MODELS: Partial<Record<EnemyId, ModelName>> = { iceShaman: "iceShard", frostGiant: "snowball" };
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
   grunt: {
@@ -79,7 +83,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
     bodyPx: 18,
     knockbackMul: 0,
   },
-  // Frozen Peaks. Placeholder numbers (the goblin they stand in for); stream S tunes them.
+  // Frozen Peaks.
   frostImp: {
     ...BASE,
     maxHp: 40,
@@ -105,6 +109,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = validateEnemies({
     coins: 1,
     behavior: "ranged",
     model: "iceShaman",
+    inflicts: "slow",
     bodyPx: 10,
     knockbackMul: 1,
     keepAwayPx: 70,
@@ -237,7 +242,7 @@ export const BOSSES: Record<BossId, BossDef> = validateBosses({
     },
     invulnerableMs: 1500,
   },
-  // Ice spike lines (shockLine), avalanche circles (fireField), boulder throws (volley). Placeholder numbers.
+  // Ice spike lines (shockLine), avalanche circles (fireField), snowball throws (volley).
   frostGiant: {
     name: "Frost Giant",
     phases: [

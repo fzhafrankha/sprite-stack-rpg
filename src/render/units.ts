@@ -29,6 +29,8 @@ interface Corpse {
 const DEALT_NUMBER = "#ffcd75";
 const BLOCKED_NUMBER = "#a0a0a0";
 const TAKEN_NUMBER = "#ff5a4f";
+/** Damage over time: the HUD chip names which status it is. */
+const TICK_NUMBER = "#d9a0ff";
 const FLASH_COLOR = 0xcfe8ff;
 /** The engraved cross faces the camera, which looks along -y. */
 const GRAVE_STEP = angleToStep(Math.PI / 2);
@@ -131,6 +133,9 @@ export class UnitRenderer {
         this.numbers.show(event.amount, hero.x, hero.y, TAKEN_NUMBER);
         if (save.settings.shake) this.scene.cameras.main.shake(FEEL.shakeMs, FEEL.shakeIntensity);
         sfx.play("hurt");
+        break;
+      case "tick":
+        this.numbers.show(event.amount, hero.x, hero.y, TICK_NUMBER);
         break;
       case "won":
         sfx.play("win");

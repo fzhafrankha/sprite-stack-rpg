@@ -1,5 +1,7 @@
+import { STATUS } from "../config/status";
 import type { Vec } from "../types/shared";
-import type { StatusId, StatusView, ZoneDef } from "../types/status";
+import type { StatusId, StatusView, ZoneDef, ZoneKind } from "../types/status";
+import { TILE_SIZE } from "./levelMap";
 
 /** What a level puts on the hero: its biome's ambient status and its zones. */
 export interface StatusEnv {
@@ -13,32 +15,118 @@ export const NO_STATUS_ENV: StatusEnv = { ambient: null, zones: [] };
 export interface StatusStep {
   /** Damage dealt this step, before armor. */
   damage: number;
-  /** Multiplies the hero's speed. */
+  /** Multiplies the hero's walking speed. */
   speedMul: number;
   /** 0 grips as normal; towards 1 the hero keeps sliding (ice). */
   slide: number;
 }
 
-/** Text the HUD shows for each status. */
+/** Text the HUD shows for each status, in the order it lists them. */
 export const STATUS_LABEL: Record<StatusId, string> = { poison: "Poisoned", burn: "Burning", slow: "Slowed", cold: "Freezing" };
+const ORDER = Object.keys(STATUS_LABEL) as StatusId[];
+/** A HUD bar moves in this many notches, so the list is rebuilt only when one is crossed. */
+const NOTCHES = 20;
 
 /**
  * The hero's statuses. Pure and step-driven like Battle, so tests can run it without a scene.
- * shortcut: a stub that never affects the hero; the combat stream fills it in.
+ * A new dose refreshes a status and never stacks it. Cold comes only from the biome's ambient.
  */
 export class HeroStatus {
+  /** Time left of poison, burn and slow. */
+  private readonly left = { poison: 0, burn: 0, slow: 0 };
+  /** Time gathered towards the next damage tick. */
+  private readonly since = { poison: 0, burn: 0, cold: 0 };
+  /** The cold meter, 0..1. */
+  private cold = 0;
+  private readonly out: StatusStep = { damage: 0, speedMul: 1, slide: 0 };
+  private readonly notches: number[] = ORDER.map(() => 0);
+  private list: StatusView[] = [];
+
   constructor(readonly env: StatusEnv = NO_STATUS_ENV) {}
 
   /** Adds or refreshes a status: from a hit (the ice shaman's shard slows) or a zone. */
-  apply(_id: StatusId): void {}
-
-  /** Advances by dtMs with the hero's feet at `at`, in pixels. */
-  step(_dtMs: number, _at: Vec): StatusStep {
-    return { damage: 0, speedMul: 1, slide: 0 };
+  apply(id: StatusId): void {
+    if (id === "cold") return;
+    // A fresh dose starts its own rhythm; a refreshed one keeps it.
+    if (id !== "slow" && this.left[id] <= 0) this.since[id] = 0;
+    this.left[id] = STATUS[id].durationMs;
   }
 
-  /** What the HUD lists, in a stable order. */
+  clear(): void {
+    this.left.poison = this.left.burn = this.left.slow = 0;
+    this.since.poison = this.since.burn = this.since.cold = 0;
+    this.cold = 0;
+  }
+
+  /** Advances by dtMs with the hero's feet at `at`, in pixels. The returned object is reused. */
+  step(dtMs: number, at: Vec): StatusStep {
+    const out = this.out;
+    out.damage = 0;
+    out.speedMul = 1;
+    out.slide = 0;
+    if (this.inZone(at, "cursedPool")) this.apply("poison");
+    if (this.inZone(at, "brazierFire")) this.apply("burn");
+    if (this.inZone(at, "icePatch")) out.slide = 1 - STATUS.ice.grip;
+    this.burnDown("poison", dtMs);
+    this.burnDown("burn", dtMs);
+    if (this.left.slow > 0) {
+      out.speedMul *= STATUS.slow.speedMul;
+      this.left.slow -= dtMs;
+    }
+    if (this.env.ambient === "cold") this.chill(dtMs, at);
+    return out;
+  }
+
+  /** What the HUD lists, in a stable order. The same array until a bar moves a notch. */
   views(): StatusView[] {
-    return [];
+    let changed = false;
+    for (let i = 0; i < ORDER.length; i++) {
+      const id = ORDER[i]!;
+      const level = id === "cold" ? this.cold : Math.max(0, this.left[id]) / STATUS[id].durationMs;
+      // The tolerance keeps a meter summed in small steps from showing one notch too many.
+      const notch = Math.ceil(level * NOTCHES - 1e-6);
+      if (notch !== this.notches[i]) {
+        this.notches[i] = notch;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.list = ORDER.flatMap((id, i) => (this.notches[i]! > 0 ? [{ id, label: STATUS_LABEL[id], level: this.notches[i]! / NOTCHES }] : []));
+    }
+    return this.list;
+  }
+
+  private burnDown(id: "poison" | "burn", dtMs: number): void {
+    if (this.left[id] <= 0) return;
+    const { tickMs, damage } = STATUS[id];
+    this.since[id] += Math.min(dtMs, this.left[id]);
+    this.left[id] -= dtMs;
+    if (this.since[id] < tickMs) return;
+    this.since[id] -= tickMs;
+    this.out.damage += damage;
+  }
+
+  private chill(dtMs: number, at: Vec): void {
+    const { buildPerSec, warmPerSec, speedMul, tickMs, damage } = STATUS.cold;
+    const rate = this.inZone(at, "campfire") ? -warmPerSec : buildPerSec;
+    this.cold = Math.min(1, Math.max(0, this.cold + (rate * dtMs) / 1000));
+    if (this.cold < 1 - 1e-9) {
+      this.since.cold = 0;
+      return;
+    }
+    this.out.speedMul *= speedMul;
+    this.since.cold += dtMs;
+    if (this.since.cold < tickMs) return;
+    this.since.cold -= tickMs;
+    this.out.damage += damage;
+  }
+
+  private inZone(at: Vec, kind: ZoneKind): boolean {
+    const tx = Math.floor(at.x / TILE_SIZE);
+    const ty = Math.floor(at.y / TILE_SIZE);
+    for (const z of this.env.zones) {
+      if (z.kind === kind && tx >= z.x && tx < z.x + z.w && ty >= z.y && ty < z.y + z.h) return true;
+    }
+    return false;
   }
 }

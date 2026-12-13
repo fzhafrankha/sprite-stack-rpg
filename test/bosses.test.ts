@@ -81,7 +81,7 @@ class Sim {
 
 /** A hero that outlasts any number of hits, so a long fight can be watched. */
 const TANK: HeroStats = { ...HERO, maxHp: 1_000_000 };
-type Kind = "goblinKing" | "monsterLord";
+type Kind = "goblinKing" | "frostGiant" | "monsterLord";
 
 const types = (events: BattleEvent[]): string[] => events.map((e) => e.type);
 /** Hazards raised in a log, as a compact description. */
@@ -174,7 +174,7 @@ describe("Goblin King", () => {
 });
 
 describe("every boss damage is warned", () => {
-  it.each(["goblinKing", "monsterLord"] as const)("%s: a hazard of at least 600 ms, or a shot after a windup of at least 600 ms", (kind) => {
+  it.each(["goblinKing", "frostGiant", "monsterLord"] as const)("%s: a hazard of at least 600 ms, or a shot after a windup of at least 600 ms", (kind) => {
     // Phase 3 has every attack and the shortest windups.
     const sim = boss(kind, 0.2);
     const warned: { at: number; ms: number; damage: number }[] = [];
@@ -212,6 +212,24 @@ describe("every boss damage is warned", () => {
   });
 });
 
+describe("Frost Giant", () => {
+  it("raises ice spike lines and avalanche circles, and throws snowballs", () => {
+    const sim = boss("frostGiant", 0.2);
+    let most = 0;
+    for (let i = 0; i < 90_000 / DT; i++) {
+      sim.run(DT);
+      most = Math.max(most, sim.battle.hazards.length);
+    }
+    const shapes = new Set(hazards(sim).map((h) => h.split(":").slice(0, 3).join(":")));
+    expect([...shapes].sort()).toEqual(["circle:20:0", "circle:36:0", "line:8:160"]);
+    const shots = sim.log.flatMap(({ e }) => (e.type === "shoot" ? [e.projectile.model] : []));
+    expect(shots.length).toBeGreaterThan(0);
+    expect(new Set(shots)).toEqual(new Set(["snowball"]));
+    expect(most).toBeLessThanOrEqual(BOSSES.frostGiant.attacks.fireField!.maxAlive);
+    expect(sim.battle.enemies).toHaveLength(1);
+  });
+});
+
 describe("Monster Lord", () => {
   it("announces phase 2 and 3 once each when he is far below both at once", () => {
     const sim = boss("monsterLord", 0.2);
@@ -242,7 +260,7 @@ describe("Monster Lord", () => {
   });
 });
 
-describe.each(["goblinKing", "monsterLord"] as const)("%s phases", (kind) => {
+describe.each(["goblinKing", "frostGiant", "monsterLord"] as const)("%s phases", (kind) => {
   it("cannot be taken through a phase by one burst", () => {
     const sim = new Sim(kind, 20, OPEN, { ...TANK, attackDamage: 100_000, attackCooldownMs: 100 });
     const lord = sim.enemy;

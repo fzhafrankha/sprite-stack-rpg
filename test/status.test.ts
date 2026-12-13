@@ -1,0 +1,212 @@
+import { describe, expect, it } from "vitest";
+import { BALANCE } from "../src/config/balance";
+import { STATUS } from "../src/config/status";
+import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
+import { resolveHero } from "../src/game/loadout";
+import { HeroStatus, STATUS_LABEL, type StatusEnv } from "../src/game/status";
+import { DEFAULT_SAVE } from "../src/save/save";
+import type { Vec } from "../src/types/shared";
+import type { ZoneKind } from "../src/types/status";
+import { gridOf } from "./helpers/grid";
+
+const DT = 16;
+/** Feet in tile (1,1), inside every test zone, and in tile (6,1), outside it. */
+const IN: Vec = { x: 24, y: 24 };
+const OUT: Vec = { x: 104, y: 24 };
+const zone = (kind: ZoneKind): StatusEnv => ({ ambient: null, zones: [{ kind, x: 1, y: 1, w: 2, h: 2 }] });
+const PEAKS: StatusEnv = { ambient: "cold", zones: [{ kind: "campfire", x: 1, y: 1, w: 2, h: 2 }] };
+
+/** Runs ms of play and returns the summed damage and the last step's speed and slide. */
+function run(status: HeroStatus, ms: number, at: Vec): { damage: number; speedMul: number; slide: number } {
+  let damage = 0;
+  let last = { speedMul: 1, slide: 0 };
+  for (let t = 0; t < ms; t += DT) {
+    const step = status.step(Math.min(DT, ms - t), at);
+    damage += step.damage;
+    last = { speedMul: step.speedMul, slide: step.slide };
+  }
+  return { damage, ...last };
+}
+
+const ticks = (def: { durationMs: number; tickMs: number; damage: number }): number => Math.floor(def.durationMs / def.tickMs) * def.damage;
+
+describe("damage over time", () => {
+  it.each(["poison", "burn"] as const)("%s ticks for its duration and then ends", (id) => {
+    const status = new HeroStatus();
+    status.apply(id);
+    expect(status.views()).toEqual([{ id, label: STATUS_LABEL[id], level: 1 }]);
+    expect(run(status, STATUS[id].durationMs + 2000, OUT).damage).toBe(ticks(STATUS[id]));
+    expect(status.views()).toEqual([]);
+  });
+
+  it("is refreshed by a new dose, not stacked, and keeps its rhythm", () => {
+    const status = new HeroStatus();
+    status.apply("poison");
+    let damage = 0;
+    for (let t = 0; t < 3000; t += DT) {
+      status.apply("poison");
+      damage += status.step(Math.min(DT, 3000 - t), OUT).damage;
+    }
+    expect(damage).toBe((3000 / STATUS.poison.tickMs) * STATUS.poison.damage);
+  });
+
+  it.each([
+    ["cursedPool", "poison"],
+    ["brazierFire", "burn"],
+  ] as const)("a %s zone puts %s on a hero standing in it only", (kind, id) => {
+    const status = new HeroStatus(zone(kind));
+    run(status, 100, OUT);
+    expect(status.views()).toEqual([]);
+    run(status, 100, IN);
+    expect(status.views().map((v) => v.id)).toEqual([id]);
+  });
+});
+
+describe("slow and ice", () => {
+  it("slows for its duration", () => {
+    const status = new HeroStatus();
+    status.apply("slow");
+    expect(run(status, 100, OUT).speedMul).toBe(STATUS.slow.speedMul);
+    expect(run(status, STATUS.slow.durationMs, OUT).speedMul).toBe(1);
+  });
+
+  it("makes the hero slide only while on the ice", () => {
+    const status = new HeroStatus(zone("icePatch"));
+    expect(run(status, DT, IN).slide).toBeCloseTo(1 - STATUS.ice.grip);
+    expect(run(status, DT, OUT).slide).toBe(0);
+    expect(status.views()).toEqual([]);
+  });
+});
+
+describe("cold", () => {
+  const fullMs = 1000 / STATUS.cold.buildPerSec;
+
+  it("builds up away from the fire, then slows and hurts once full", () => {
+    const status = new HeroStatus(PEAKS);
+    expect(run(status, fullMs / 2, OUT)).toMatchObject({ damage: 0, speedMul: 1 });
+    expect(status.views()).toEqual([{ id: "cold", label: "Freezing", level: 0.5 }]);
+    run(status, fullMs / 2 + DT, OUT);
+    const full = run(status, STATUS.cold.tickMs * 3, OUT);
+    expect(full.speedMul).toBe(STATUS.cold.speedMul);
+    expect(full.damage).toBe(3 * STATUS.cold.damage);
+  });
+
+  it("is warmed away inside a campfire's ring", () => {
+    const status = new HeroStatus(PEAKS);
+    run(status, fullMs + 100, OUT);
+    expect(run(status, DT, IN)).toMatchObject({ damage: 0, speedMul: 1 });
+    run(status, 1000 / STATUS.cold.warmPerSec, IN);
+    expect(status.views()).toEqual([]);
+  });
+
+  it("never touches a biome without it", () => {
+    const status = new HeroStatus(zone("campfire"));
+    run(status, fullMs * 2, OUT);
+    expect(status.views()).toEqual([]);
+  });
+});
+
+describe("views", () => {
+  it("keep one order, name each status in text, and are the same list until something changes", () => {
+    const status = new HeroStatus({ ambient: "cold", zones: [] });
+    status.apply("slow");
+    status.apply("burn");
+    status.apply("poison");
+    run(status, DT, OUT);
+    const views = status.views();
+    expect(views.map((v) => v.id)).toEqual(["poison", "burn", "slow", "cold"]);
+    expect(views.every((v) => v.label === STATUS_LABEL[v.id] && v.level > 0 && v.level <= 1)).toBe(true);
+    expect(status.views()).toBe(views);
+    run(status, 1000, OUT);
+    expect(status.views()).not.toBe(views);
+  });
+
+  it("are empty after clear", () => {
+    const status = new HeroStatus({ ambient: "cold", zones: [] });
+    status.apply("poison");
+    run(status, 1000, OUT);
+    status.clear();
+    expect(status.views()).toEqual([]);
+    expect(run(status, DT, OUT)).toEqual({ damage: 0, speedMul: 1, slide: 0 });
+  });
+});
+
+describe("in the battle", () => {
+  const OPEN = gridOf(["#".repeat(30), ...Array.from({ length: 7 }, (_, i) => (i === 3 ? "#....P.......................#" : `#${".".repeat(28)}#`)), "#".repeat(30)]);
+  const hero = resolveHero(DEFAULT_SAVE, BALANCE);
+  const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
+  const right: Intent = { ...idle, move: { x: 1, y: 0 } };
+  const under = (kind: ZoneKind): StatusEnv => ({ ambient: null, zones: [{ kind, x: 0, y: 0, w: 30, h: 9 }] });
+  const fight = (env?: StatusEnv): Battle => new Battle(OPEN, hero, BALANCE, 0, 1, env);
+  const step = (battle: Battle, ms: number, intent: Intent = idle): BattleEvent[] => {
+    const out: BattleEvent[] = [];
+    for (let t = 0; t < ms; t += DT) out.push(...battle.step(DT, intent));
+    return out;
+  };
+
+  it("takes tick damage through armor, without hit stop or knockback", () => {
+    const battle = fight(under("brazierFire"));
+    battle.damageTakenMul = 0.64;
+    const events = step(battle, STATUS.burn.tickMs + DT);
+    expect(events).toEqual([{ type: "tick", amount: Math.round(STATUS.burn.damage * 0.64) }]);
+    expect(battle.hero.hp).toBe(hero.maxHp - 2);
+    expect(battle.hitStopped).toBe(false);
+    expect(battle.hero.vx).toBe(0);
+  });
+
+  it("can die of it, and the statuses are gone with the fight", () => {
+    const battle = fight(under("cursedPool"));
+    battle.hero.hp = 1;
+    const events = step(battle, STATUS.poison.tickMs + DT);
+    expect(events.map((e) => e.type)).toContain("dead");
+    expect(battle.statusViews()).toEqual([]);
+  });
+
+  it("walks slower when slowed, and dashes as fast as ever", () => {
+    const battle = fight();
+    battle.status.apply("slow");
+    battle.step(DT, right);
+    expect(battle.hero.vx).toBeCloseTo(hero.speed * STATUS.slow.speedMul);
+    battle.step(DT, { ...right, dash: true });
+    expect(battle.hero.vx).toBe(hero.dashSpeed);
+  });
+
+  it("speeds up and stops slowly on ice", () => {
+    const battle = fight(under("icePatch"));
+    battle.step(DT, right);
+    expect(battle.hero.vx).toBeGreaterThan(0);
+    expect(battle.hero.vx).toBeLessThan(hero.speed / 2);
+    step(battle, 2000, right);
+    expect(battle.hero.vx).toBeCloseTo(hero.speed, 0);
+    battle.step(DT, idle);
+    expect(battle.hero.vx).toBeGreaterThan(hero.speed / 2);
+  });
+
+  it("is slowed by the ice shaman's shard, but not through a dash", () => {
+    const shot = (dash: boolean): Battle => {
+      const battle = fight();
+      battle.spawn("iceShaman", { x: battle.hero.x + 90, y: battle.hero.y });
+      let seen: BattleEvent | undefined;
+      for (let t = 0; t < 5000 && !seen; t += DT) seen = battle.step(DT, idle).find((e) => e.type === "shoot");
+      expect(seen?.type === "shoot" && seen.projectile.model).toBe("iceShard");
+      for (let t = 0; t < 2000 && battle.projectiles.length > 0; t += DT) {
+        const near = battle.projectiles.some((p) => Math.abs(p.x - battle.hero.x) < 14);
+        battle.step(DT, { ...idle, dash: dash && near });
+      }
+      return battle;
+    };
+    expect(shot(false).statusViews().map((v) => v.id)).toEqual(["slow"]);
+    expect(shot(true).statusViews()).toEqual([]);
+  });
+
+  it("holds every status through a hit stop", () => {
+    const battle = fight();
+    battle.status.apply("poison");
+    battle.spawn("grunt", { x: battle.hero.x + 20, y: battle.hero.y });
+    battle.step(DT, { ...idle, attack: true });
+    expect(battle.hitStopped).toBe(true);
+    const before = battle.statusViews();
+    while (battle.hitStopped) battle.step(DT, idle);
+    expect(battle.statusViews()).toBe(before);
+  });
+});

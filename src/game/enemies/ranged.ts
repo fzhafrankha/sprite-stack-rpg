@@ -1,4 +1,4 @@
-import { COMBAT } from "../../config/enemies";
+import { COMBAT, SHOT_MODELS } from "../../config/enemies";
 import { stand, toward } from "./common";
 import type { Brain } from "./types";
 
@@ -13,7 +13,8 @@ export const ranged: Brain = (ctx, s) => {
     if (timerMs > 0) return stand({ ...s, timerMs });
     if (s.phase === "recover") return stand({ ...s, phase: "chase", timerMs: 0 });
     const angle = Math.atan2(hero.y - self.y, hero.x - self.x);
-    const shoot = [{ angle, speed: def.projectileSpeed, damage: def.damage, model: "rock" as const }];
+    const model = SHOT_MODELS[self.kind] ?? "rock";
+    const shoot = [{ angle, speed: def.projectileSpeed, damage: def.damage, model, ...(def.inflicts && { status: def.inflicts }) }];
     return stand({ ...s, phase: "recover", timerMs: def.cooldownMs, n: 0 }, { shoot });
   }
   const dir = toward(ctx);
