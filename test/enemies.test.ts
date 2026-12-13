@@ -1,3 +1,4 @@
+import { NO_GEAR } from "../src/game/loadout";
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { COMBAT } from "../src/config/enemies";
@@ -26,6 +27,7 @@ const HERO: HeroStats = {
   slowMs: 0,
   slowMul: 1,
   damageTakenMul: 1,
+  ...NO_GEAR,
 };
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const act = (over: Partial<Intent>): Intent => ({ ...idle, ...over });

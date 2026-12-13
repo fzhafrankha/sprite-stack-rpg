@@ -1,7 +1,7 @@
-import { POTION } from "../config/shop";
+import { ACCESSORIES, ARMORS, HEROES, ITEMS, POTION, SWORDS } from "../config/shop";
 import { LEVELS } from "../data/levels";
 import type { LevelId } from "../types/level";
-import type { HeroId, SaveData, SwordId, Tier } from "../types/shared";
+import type { AccessoryId, ArmorId, HeroId, ItemId, SaveData, SwordId, Tier } from "../types/shared";
 import { DEFAULT_SETTINGS, readSettings } from "./settings";
 
 const SAVE_KEY = "spritestack-rpg-save";
@@ -19,7 +19,13 @@ export const DEFAULT_SAVE: SaveData = {
   sword: "iron",
   swords: { iron: 0 },
   armor: 0,
-  skills: { knight: 0, warden: 0 },
+  armors: [],
+  wornArmor: null,
+  items: {},
+  item: null,
+  accessories: [],
+  accessory: null,
+  skills: { knight: 0, warden: 0, flameDancer: 0, paladin: 0 },
   settings: DEFAULT_SETTINGS,
   progress: { unlocked: 1, cleared: [], chests: {}, finished: false },
 };
@@ -43,8 +49,12 @@ export function migrate(v1: unknown): SaveData {
   };
 }
 
-const HERO_IDS: readonly HeroId[] = ["knight", "warden"];
-const SWORD_IDS: readonly SwordId[] = ["iron", "thorn", "kingsbane"];
+// From the config records, so a new id is read back without touching this file.
+const HERO_IDS = Object.keys(HEROES) as HeroId[];
+const SWORD_IDS = Object.keys(SWORDS) as SwordId[];
+const ARMOR_IDS = Object.keys(ARMORS) as ArmorId[];
+const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
+const ACCESSORY_IDS = Object.keys(ACCESSORIES) as AccessoryId[];
 const LEVEL_IDS: readonly LevelId[] = LEVELS.map((level) => level.id);
 
 function tier(value: unknown): Tier {
@@ -64,6 +74,19 @@ function readV2(data: Record<string, unknown>): SaveData {
   save.armor = tier(data.armor);
   const skills = asRecord(data.skills);
   for (const id of HERO_IDS) save.skills[id] = tier(skills[id]);
+  // Fields added with the shop expansion: an older save has none of them and keeps the defaults.
+  const armors: unknown[] = Array.isArray(data.armors) ? data.armors : [];
+  save.armors = ARMOR_IDS.filter((id) => armors.includes(id));
+  save.wornArmor = save.armors.find((id) => id === data.wornArmor) ?? null;
+  const items = asRecord(data.items);
+  for (const id of ITEM_IDS) {
+    const n = Math.min(count(items[id], 0), ITEMS[id].maxCarry);
+    if (n > 0) save.items[id] = n;
+  }
+  save.item = ITEM_IDS.find((id) => id === data.item) ?? null;
+  const accessories: unknown[] = Array.isArray(data.accessories) ? data.accessories : [];
+  save.accessories = ACCESSORY_IDS.filter((id) => accessories.includes(id));
+  save.accessory = save.accessories.find((id) => id === data.accessory) ?? null;
 
   const progress = asRecord(data.progress);
   save.progress.unlocked = Math.min(LEVEL_COUNT, Math.max(1, count(progress.unlocked, 1)));

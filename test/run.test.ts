@@ -1,3 +1,4 @@
+import { NO_GEAR } from "../src/game/loadout";
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { HIT } from "../src/config/hit";
@@ -28,6 +29,7 @@ const HERO: HeroStats = {
   slowMs: 0,
   slowMul: 1,
   damageTakenMul: 1,
+  ...NO_GEAR,
 };
 
 // 16x12: route P -> gate -> arena -> gate -> G along row 5, a trail to a chest below the start.

@@ -12,7 +12,7 @@ const wardenAt = (tier: 0 | 1 | 2 | 3): SaveData => ({
   ...structuredClone(DEFAULT_SAVE),
   hero: "warden",
   heroes: ["knight", "warden"],
-  skills: { knight: 0, warden: tier },
+  skills: { ...DEFAULT_SAVE.skills, warden: tier },
 });
 
 describe("castSkill", () => {

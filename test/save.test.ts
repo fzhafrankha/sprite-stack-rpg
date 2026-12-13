@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { LEVELS } from "../src/data/levels";
+import { ITEMS } from "../src/config/shop";
 import { DEFAULT_SAVE, loadSave, migrate, writeSave } from "../src/save/save";
 import { DEFAULT_SETTINGS, nextSetting, readSettings } from "../src/save/settings";
 import type { SaveData } from "../src/types/shared";
@@ -69,7 +70,7 @@ describe("save", () => {
       sword: "thorn",
       swords: { iron: 3, thorn: 1, kingsbane: 0 },
       armor: 2,
-      skills: { knight: 1, warden: 3 },
+      skills: { knight: 1, warden: 3, flameDancer: 2, paladin: 0 },
       progress: { unlocked: 9, cleared: ["forest-01", "forest-02", "castle"], chests: { "forest-01": [0, 2] }, finished: true },
     };
     expect(loadSave(stored(JSON.stringify(data)))).toEqual(data);
@@ -90,7 +91,7 @@ describe("save", () => {
     const d = loadSave(stored(JSON.stringify(raw)));
     expect(d.coins).toBe(40);
     expect([d.hero, d.heroes]).toEqual(["knight", ["knight"]]);
-    expect([d.sword, d.swords, d.armor, d.skills]).toEqual(["iron", { iron: 0, thorn: 0 }, 0, { knight: 2, warden: 0 }]);
+    expect([d.sword, d.swords, d.armor, d.skills]).toEqual(["iron", { iron: 0, thorn: 0 }, 0, { knight: 2, warden: 0, flameDancer: 0, paladin: 0 }]);
     expect(d.progress).toEqual({ unlocked: LEVELS.length, cleared: ["forest-01"], chests: { "forest-01": [1] }, finished: false });
     expect(loadSave(stored('{"version":2,"progress":{"unlocked":0}}')).progress.unlocked).toBe(1);
   });
@@ -154,7 +155,41 @@ describe("saves from before the Frozen Peaks", () => {
     expect(d.progress.chests).toEqual({ "forest-15": [0, 1], ...(finished && { castle: [0] }) });
     expect(d.progress.finished).toBe(finished);
     expect([d.coins, d.potions, d.hero, d.heroes, d.sword, d.swords, d.armor, d.skills]).toEqual([
-      321, 2, "warden", ["knight", "warden"], "kingsbane", { iron: 0, thorn: 2, kingsbane: 1 }, 2, { knight: 1, warden: 2 },
+      321, 2, "warden", ["knight", "warden"], "kingsbane", { iron: 0, thorn: 2, kingsbane: 1 }, 2, { knight: 1, warden: 2, flameDancer: 0, paladin: 0 },
     ]);
+  });
+});
+
+describe("saves from before the shop expansion", () => {
+  it("load with every new field at its default and nothing owned lost", () => {
+    const old = { version: 2, coins: 50, potions: 1, hero: "warden", heroes: ["knight", "warden"], sword: "thorn", swords: { iron: 1, thorn: 2 }, armor: 2, skills: { knight: 1, warden: 2 } };
+    const d = loadSave(stored(JSON.stringify(old)));
+    expect([d.coins, d.hero, d.heroes, d.sword, d.swords, d.armor]).toEqual([50, "warden", ["knight", "warden"], "thorn", { iron: 1, thorn: 2 }, 2]);
+    expect(d.skills).toEqual({ knight: 1, warden: 2, flameDancer: 0, paladin: 0 });
+    expect([d.armors, d.wornArmor, d.items, d.item, d.accessories, d.accessory]).toEqual([[], null, {}, null, [], null]);
+  });
+
+  it("round-trips every new field", () => {
+    const data: SaveData = {
+      ...structuredClone(DEFAULT_SAVE),
+      hero: "paladin",
+      heroes: ["knight", "paladin"],
+      sword: "ember",
+      swords: { iron: 0, ember: 2 },
+      armors: ["fireArmor", "coldArmor"],
+      wornArmor: "fireArmor",
+      items: { bomb: 3, antidote: 1 },
+      item: "bomb",
+      accessories: ["coinRing"],
+      accessory: "coinRing",
+      skills: { knight: 0, warden: 0, flameDancer: 0, paladin: 3 },
+    };
+    expect(loadSave(stored(JSON.stringify(data)))).toEqual(data);
+  });
+
+  it("drops bad new fields alone", () => {
+    const raw = { version: 2, coins: 9, armors: ["coldArmor", "ghost"], wornArmor: "poisonArmor", items: { bomb: 99, tonic: -1, ghost: 2 }, item: "ghost", accessories: "x", accessory: "coinRing" };
+    const d = loadSave(stored(JSON.stringify(raw)));
+    expect([d.coins, d.armors, d.wornArmor, d.items, d.item, d.accessories, d.accessory]).toEqual([9, ["coldArmor"], null, { bomb: ITEMS.bomb.maxCarry }, null, [], null]);
   });
 });
