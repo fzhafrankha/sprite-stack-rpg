@@ -92,9 +92,9 @@ export const SWORDS: Record<SwordId, SwordDef> = {
   iron: { price: 0, damage: [20, 23, 26, 30], upgrade: [40, 80, 130], unlockLevel: 0, model: "sword", knockbackMul: 1.8 },
   thorn: { price: 150, damage: [22, 25, 28, 32], upgrade: [60, 140, 240], unlockLevel: 0, model: "swordThorn", doubleEvery: 3 },
   kingsbane: { price: 900, damage: [30, 34, 39, 44], upgrade: [250, 500, 900], unlockLevel: 8, model: "swordKings", bossMul: 1.2 },
-  venom: { price: 300, damage: [24, 28, 32, 37], upgrade: [70, 160, 260], unlockLevel: 4, model: "swordVenom", onHit: { status: "poison", ms: 3000 } },
-  ember: { price: 450, damage: [27, 31, 36, 41], upgrade: [90, 200, 320], unlockLevel: 8, model: "swordEmber", onHit: { status: "burn", ms: 2000 } },
-  frost: { price: 600, damage: [30, 35, 40, 46], upgrade: [110, 240, 380], unlockLevel: 15, model: "swordFrost", onHit: { status: "slow", ms: 1500 } },
+  venom: { price: 300, damage: [24, 28, 32, 37], upgrade: [150, 350, 600], unlockLevel: 4, model: "swordVenom", onHit: { status: "poison", ms: 3000 } },
+  ember: { price: 450, damage: [27, 31, 36, 41], upgrade: [150, 350, 600], unlockLevel: 8, model: "swordEmber", onHit: { status: "burn", ms: 2000 } },
+  frost: { price: 600, damage: [30, 35, 40, 46], upgrade: [200, 450, 800], unlockLevel: 15, model: "swordFrost", onHit: { status: "slow", ms: 1500 } },
 };
 
 /** Tier 0 is no armor; price[i] buys tier i + 1, in order. */
@@ -169,7 +169,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
 };
 
 export const PRICES: { heroes: Record<HeroId, number>; skillUpgrade: UpgradeCosts } = {
-  heroes: { knight: 0, warden: 900, flameDancer: 1000, paladin: 1200 },
+  heroes: { knight: 0, warden: 1600, flameDancer: 1800, paladin: 2200 },
   skillUpgrade: [150, 400, 900],
 };
 

@@ -15,6 +15,7 @@ const MAPS = LEVELS.map(parseLevel);
 /** 1-based numbers of the boss levels: the Goblin King, the Frost Giant and the castle. */
 const KING = LEVELS.findIndex((l) => l.id === "forest-15") + 1;
 const GIANT = LEVELS.findIndex((l) => l.id === "peaks-20") + 1;
+const TYRANT = LEVELS.findIndex((l) => l.id === "desert-20") + 1;
 const CASTLE = LEVELS.length;
 
 /** Coins of a first clear: every wave's kill coins and every chest; optional arenas only when asked. */
@@ -149,6 +150,11 @@ describe("economy", () => {
     expect(firstClear(8, false)).toBeGreaterThanOrEqual(SWORDS.thorn.price + ARMOR.price[0]);
   });
 
+  it("pays desert monsters in the same range as the other biomes'", () => {
+    for (const id of ["sandRaider", "scorpion", "dustMage", "mummy"] as const) expect(ENEMIES[id].coins, id).toBeGreaterThanOrEqual(3);
+    expect(ENEMIES.sandTyrant.coins).toBe(ENEMIES.frostGiant.coins);
+  });
+
   it("pays 55-80% of the whole shop with every level cleared once", () => {
     expect(firstClear(LEVELS.length, false)).toBeGreaterThanOrEqual(0.55 * SHOP_TOTAL);
     expect(firstClear(LEVELS.length, true)).toBeLessThanOrEqual(0.8 * SHOP_TOTAL);
@@ -167,10 +173,12 @@ describe("economy", () => {
 });
 
 describe("statuses in the survival model", () => {
-  it("is under the cold in the peaks, and nowhere else", () => {
-    const cold = (id: string): number => botDamage(LEVELS.findIndex((l) => l.id === id) + 1).status;
-    expect(cold("peaks-20")).toBeGreaterThan(0);
-    expect(cold("forest-15")).toBe(0);
+  const status = (id: string): number => botDamage(LEVELS.findIndex((l) => l.id === id) + 1).status;
+
+  it("is under the cold in the peaks and the heat in the desert, and nowhere else", () => {
+    expect(status("peaks-20")).toBeGreaterThan(0);
+    expect(status("desert-20")).toBeGreaterThan(0);
+    expect(status("forest-15")).toBe(0);
   });
 });
 
@@ -183,6 +191,12 @@ describe("boss fights", () => {
 
   it("lasts 50-100 s against the Frost Giant with the gear of the last peak", () => {
     const seconds = killSeconds(ENEMIES.frostGiant.maxHp, gear(GIANT));
+    expect(seconds).toBeGreaterThanOrEqual(50);
+    expect(seconds).toBeLessThanOrEqual(100);
+  });
+
+  it("lasts 50-100 s against the Sand Tyrant with the gear of the last desert level", () => {
+    const seconds = killSeconds(ENEMIES.sandTyrant.maxHp, gear(TYRANT));
     expect(seconds).toBeGreaterThanOrEqual(50);
     expect(seconds).toBeLessThanOrEqual(100);
   });
@@ -203,6 +217,6 @@ describe("survival", () => {
   });
 
   it("still kills a player who never dodges a boss", () => {
-    for (const level of [KING, GIANT, CASTLE]) expect(results[level - 1]!.boss, `level ${level}`).toBeGreaterThan(HEROES.knight.maxHp);
+    for (const level of [KING, GIANT, TYRANT, CASTLE]) expect(results[level - 1]!.boss, `level ${level}`).toBeGreaterThan(HEROES.knight.maxHp);
   });
 });
