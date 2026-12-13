@@ -34,7 +34,35 @@
   border-color: #a7f070;
 }
 
+/* The bar and the tabs stay put and only the goods scroll, so Back and the tabs are always on screen. */
+#screen .screen.shop {
+  padding-block: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-bottom, 0px));
+  gap: 6px;
+}
+
+#screen .shop .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(60em, 100%);
+}
+
+#screen .shop .bar h1 {
+  margin: 0;
+  font-size: 1.4em;
+}
+
+/* 48 px is enough to tap; large text must not eat the little height a phone has. */
+#screen .shop .bar button,
+#screen .shop .tab {
+  min-height: 48px;
+  padding-block: 0.2em;
+}
+
 #screen .shop .coins {
+  margin: 0;
   font-size: 1.15em;
 }
 
@@ -42,8 +70,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 6px;
 }
 
 #screen .shop .tab[aria-selected="true"] {
@@ -53,14 +80,28 @@
 
 #screen .shop .offers {
   display: grid;
+  /* Two or three columns on a wide screen, one on a narrow screen or with large text. */
+  grid-template-columns: repeat(auto-fill, minmax(min(23em, 100%), 1fr));
+  align-content: start;
   gap: 8px;
-  width: min(40em, 100%);
+  width: min(60em, 100%);
+  /* On a very short screen the whole panel scrolls instead of squeezing the goods away. */
+  flex: 1 0 9em;
+  height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The body blocks panning; this is its own scroll box. */
+  touch-action: pan-y;
+  /* Room for the focus outline, which a scroll box would clip. */
+  padding: 3px;
+  box-sizing: border-box;
 }
 
 #screen .shop .offer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75em;
+  gap: 0.6em;
   padding: 0.5em;
   border: 2px solid rgb(255 255 255 / 25%);
   border-radius: 8px;
@@ -77,10 +118,30 @@
 
 #screen .shop .text {
   display: flex;
-  flex: 1 1 8em;
+  flex: 1 1 9em;
   flex-direction: column;
   min-width: 0;
   text-align: left;
+}
+
+#screen .shop .owned {
+  color: #a7f070;
+}
+
+#screen .shop .actions {
+  display: flex;
+  /* Takes most of the spare width, so two buttons fit beside each other. */
+  flex: 3 1 10em;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* Side by side where the card is wide, stacked where it is not. */
+#screen .shop .action {
+  display: flex;
+  flex: 1 1 9em;
+  flex-direction: column;
 }
 
 /* The reason a button is refused is written out, never only a dimmed button. */
@@ -88,32 +149,14 @@
   color: #ffcd75;
 }
 
-#screen .shop .why:empty {
-  display: none;
-}
-
-#screen .shop .buy {
-  flex: 0 1 10em;
-}
-
 #screen .shop .note {
-  min-height: 1.5em;
-  margin-top: 8px;
+  min-height: 1.3em;
+  margin-block: 0;
 }
 
-/* Stuck to the bottom of the panel, so leaving never needs a scroll; the shadow hides the offers passing under it. */
-#screen .shop .back {
-  position: sticky;
-  bottom: 8px;
-  flex: none;
-  /* As wide as the offers, so nothing peeks out beside it. */
-  width: min(40em, 100%);
-  box-shadow: 0 0 0 8px #0a0a12;
-}
-
-/* Keeps a focused offer from scrolling in behind the stuck button. */
-#screen .screen.shop {
-  scroll-padding-bottom: calc(max(48px, 3em) + 24px);
+/* The goods get the room until there is something to say. */
+#screen .shop .note:empty {
+  min-height: 0;
 }
 
 /* Motion only fades in a panel; reduced motion turns every transition and animation off. */

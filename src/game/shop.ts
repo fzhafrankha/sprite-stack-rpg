@@ -1,6 +1,6 @@
-import { ACCESSORIES, ARMOR, ARMORS, HEROES, ITEMS, POTION, PRICES, SKILLS, SWORDS } from "../config/shop";
+import { ACCESSORIES, type AccessoryDef, ARMOR, ARMORS, HEROES, ITEMS, POTION, PRICES, SKILLS, SWORDS } from "../config/shop";
 import { ICON } from "../art/characters";
-import type { AccessoryId, ArmorId, HeroId, ItemId, SaveData, SkillId, SwordId, Tier } from "../types/shared";
+import type { AccessoryId, ArmorId, HeroId, ItemId, ResistId, SaveData, SkillId, SwordEffect, SwordId, Tier } from "../types/shared";
 
 export type ShopReason = "coins" | "full" | "owned" | "max" | "locked" | "order";
 export type ShopResult = { ok: true; save: SaveData } | { ok: false; reason: ShopReason };
@@ -21,9 +21,9 @@ function pay(save: SaveData, price: number, change: (copy: SaveData) => void): S
 const isOpen = (save: SaveData, unlockLevel: number): boolean => save.progress.unlocked > unlockLevel;
 const swordOpen = (save: SaveData, id: SwordId): boolean => isOpen(save, SWORDS[id].unlockLevel);
 
-export function buyPotion(save: SaveData): ShopResult {
-  if (save.potions >= POTION.maxCarry) return refuse("full");
-  return pay(save, POTION.price, (s) => void (s.potions += 1));
+export function buyPotion(save: SaveData, count = 1): ShopResult {
+  if (save.potions + count > POTION.maxCarry) return refuse("full");
+  return pay(save, POTION.price * count, (s) => void (s.potions += count));
 }
 
 export function buySword(save: SaveData, id: SwordId): ShopResult {
@@ -120,17 +120,19 @@ export function equipAccessory(save: SaveData, id: AccessoryId): ShopResult {
   return pay(save, 0, (s) => void (s.accessory = id));
 }
 
-export type ShopTab = "items" | "swords" | "armor" | "heroes";
-export const SHOP_TABS: readonly ShopTab[] = ["items", "swords", "armor", "heroes"];
+export type ShopTab = "items" | "swords" | "armor" | "accessories" | "heroes";
+export const SHOP_TABS: readonly ShopTab[] = ["items", "swords", "armor", "accessories", "heroes"];
 
 /** One button of the shop: what it is, what it costs and, when it cannot be used now, why. */
 export interface Offer {
   id: string;
+  /** Offers of one good are listed in a row and share icon, name and detail. */
+  good: string;
   /** Frame of the icons image. */
   icon: number;
   name: string;
   detail: string;
-  /** What the button does: Buy, Equip, Upgrade or Play as. */
+  /** What the button does, or the state ("Equipped") when the good is already in that use. */
   verb: string;
   /** Coins; 0 when nothing is paid. */
   price: number;
@@ -156,99 +158,178 @@ export const NAMES: {
   accessory: { swiftBoots: "Swift Boots", coinRing: "Coin Ring", iceCleats: "Ice Cleats", warmCharm: "Warm Charm", lifeAmulet: "Life Amulet" },
 };
 
-const VERBS: Record<string, string> = { equip: "Equip", upgrade: "Upgrade", skill: "Upgrade", pick: "Play as" };
+const VERBS: Record<string, string> = { buy: "Buy", equip: "Equip", upgrade: "Upgrade", skill: "Upgrade", pick: "Play as", wear: "Wear", slot: "Put in slot" };
 
-const percent = (mul: number): number => Math.round((1 - mul) * 100);
+const percent = (mul: number): number => Math.round(Math.abs(1 - mul) * 100);
+const seconds = (ms: number): string => `${ms / 1000} s`;
 
-/** Why a refused action was refused, in words; `owned` and `locked` read differently per action. */
-function words(reason: ShopReason, own: string, locked: string): string {
-  const text: Record<ShopReason, string> = {
-    coins: "Not enough coins",
-    full: "Potions are full",
-    owned: own,
-    max: "Already at the top level",
-    locked,
-    order: "Buy the earlier armor first",
-  };
-  return text[reason];
+const RESIST_NAMES: Record<ResistId, string> = { cold: "cold", poison: "poison", burn: "burn" };
+
+const HIT_EFFECTS: Record<SwordEffect["status"], string> = { burn: "Burns", poison: "Poisons", slow: "Slows" };
+
+const SKILL_USES: Record<SkillId, string> = {
+  spinSlash: "cuts every monster around you",
+  frostNova: "hits and slows monsters around you",
+  fireRing: "hits and burns monsters around you",
+  holyShield: "heals you and blocks hits",
+};
+
+const ITEM_EFFECTS: Record<ItemId, string> = {
+  antidote: "Cures poison and burn.",
+  hotDrink: `Clears the cold and keeps you warm for ${seconds(ITEMS.hotDrink.warmMs)}.`,
+  bomb: `Deals ${ITEMS.bomb.damage} damage to monsters around you.`,
+  tonic: `You deal ${percent(ITEMS.tonic.damageMul)}% more damage for ${seconds(ITEMS.tonic.durationMs)}.`,
+};
+
+/** Reads the fields an accessory has, so a new one needs no new text. */
+function accessoryDetail(def: AccessoryDef): string {
+  const parts = [
+    def.speedMul !== undefined && `You move ${percent(def.speedMul)}% faster`,
+    def.coinMul !== undefined && `Monsters and chests give ${percent(def.coinMul)}% more coins`,
+    def.slideMul !== undefined && (def.slideMul === 0 ? "You do not slide on ice" : `You slide ${percent(def.slideMul)}% less on ice`),
+    def.resist !== undefined && `${capital(RESIST_NAMES[def.resist])} is ${percent(def.resistMul ?? 1)}% weaker`,
+    def.maxHpBonus !== undefined && `+${def.maxHpBonus} maximum HP`,
+  ];
+  return `${parts.filter(Boolean).join(". ")}.`;
 }
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** What one tier of a skill does, leaving out what it does not do. */
+function skillAt(skill: SkillId, tier: Tier): string {
+  const def = SKILLS[skill];
+  const parts = [
+    def.damage[tier] > 0 && `damage ${def.damage[tier]}`,
+    def.heal[tier] > 0 && `heals ${def.heal[tier]} HP`,
+    def.slowMs[tier] > 0 && `slows ${seconds(def.slowMs[tier])}`,
+    def.burnMs[tier] > 0 && `burns ${seconds(def.burnMs[tier])}`,
+    def.shieldMs[tier] > 0 && `blocks hits ${seconds(def.shieldMs[tier])}`,
+    `ready every ${seconds(def.cooldownMs[tier])}`,
+  ];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** Why a refused action was refused, in words; `owned`, `full` and `locked` read differently per good. */
+type Words = { own?: string; locked?: string; full?: string };
+
+const needLevel = (level: number): Words => ({ locked: `Clear level ${level} to unlock` });
+
+type Good = Pick<Offer, "good" | "icon" | "name" | "detail">;
 
 /** The offers of one tab for this save. Built from the rules above, so a button and its refusal never disagree. */
 export function shopOffers(save: SaveData, tab: ShopTab): Offer[] {
-  const make = (
-    id: string,
-    icon: number,
-    name: string,
-    detail: string,
-    price: number,
-    run: (s: SaveData) => ShopResult,
-    own: string,
-    locked: string,
-  ): Offer => {
+  /** The first part of `id` picks the button's verb. */
+  const make = (good: Good, id: string, price: number, run: (s: SaveData) => ShopResult, words: Words = {}, verb = VERBS[id.split("-")[0]!] ?? "Buy"): Offer => {
+    const offer: Offer = { ...good, id, verb, price, run, blocked: null };
     const result = run(save);
-    return { id, icon, name, detail, verb: VERBS[id.split("-")[0]!] ?? "Buy", price, run, blocked: result.ok ? null : words(result.reason, own, locked) };
+    if (result.ok) return offer;
+    // Already in that state: the button says so instead of naming an action.
+    if (result.reason === "owned") return { ...offer, verb: words.own ?? "Owned", blocked: words.own ?? "Owned", price: 0 };
+    const text: Record<Exclude<ShopReason, "owned">, string> = {
+      coins: "Not enough coins",
+      full: words.full ?? "Full",
+      max: "Already at the top level",
+      locked: words.locked ?? "Locked",
+      order: "Buy the earlier armor first",
+    };
+    return { ...offer, blocked: text[result.reason] };
   };
+
   switch (tab) {
-    case "items":
-      return [
-        make("potion", ICON.potion, "Potion", `Heals ${POTION.heal} HP. You carry ${save.potions} of ${POTION.maxCarry}.`, POTION.price, buyPotion, "", ""),
-      ];
+    case "items": {
+      /** Buy one, or everything that still fits when that is more than one. */
+      const stock = (good: Good, key: string, price: number, room: number, locked: Words, buy: (s: SaveData, count: number) => ShopResult): Offer[] => {
+        const words: Words = { ...locked, full: "You carry as many as you can" };
+        const one = make(good, key === "potion" ? key : `buy-${key}`, price, (s) => buy(s, 1), words, "Buy 1");
+        const fill = room > 1 && buy({ ...save, coins: Number.MAX_SAFE_INTEGER }, room).ok;
+        return fill ? [one, make(good, `fill-${key}`, price * room, (s) => buy(s, room), words, `Buy ${room} more`)] : [one];
+      };
+      const potion: Good = {
+        good: "potion",
+        icon: ICON.potion,
+        name: "Potion",
+        detail: `Heals ${POTION.heal} HP. You carry ${save.potions} of ${POTION.maxCarry}.`,
+      };
+      const items = (Object.keys(ITEMS) as ItemId[]).flatMap((id) => {
+        const def = ITEMS[id];
+        const have = save.items[id] ?? 0;
+        const good: Good = { good: id, icon: ICON.item[id], name: NAMES.item[id], detail: `${ITEM_EFFECTS[id]} You carry ${have} of ${def.maxCarry}.` };
+        const offers = stock(good, id, def.price, def.maxCarry - have, needLevel(def.unlockLevel), (s, count) => buyItem(s, id, count));
+        return have > 0 ? [...offers, make(good, `slot-${id}`, 0, (s) => equipItem(s, id), { own: "In slot" })] : offers;
+      });
+      return [...stock(potion, "potion", POTION.price, POTION.maxCarry - save.potions, {}, buyPotion), ...items];
+    }
     case "swords":
       return (Object.keys(SWORDS) as SwordId[]).flatMap((id) => {
         const def = SWORDS[id];
         const tier = save.swords[id];
-        const name = NAMES.sword[id];
-        if (tier === undefined) {
-          const need = `Clear level ${def.unlockLevel} to unlock`;
-          return [make(`buy-${id}`, ICON.sword[id], name, `Damage ${def.damage[0]}`, def.price, (s) => buySword(s, id), "", need)];
-        }
-        const equipped = save.sword === id;
+        const hit = def.onHit ? ` ${HIT_EFFECTS[def.onHit.status]} enemies for ${seconds(def.onHit.ms)}.` : "";
+        const next = tier !== undefined && tier !== MAX_TIER ? `, next level ${def.damage[tier + 1 as Tier]}` : "";
+        const level = tier !== undefined ? ` Level ${tier} of ${MAX_TIER}.` : "";
+        const good: Good = { good: id, icon: ICON.sword[id], name: NAMES.sword[id], detail: `Damage ${def.damage[tier ?? 0]}${next}.${level}${hit}` };
+        if (tier === undefined) return [make(good, `buy-${id}`, def.price, (s) => buySword(s, id), needLevel(def.unlockLevel))];
         return [
-          make(`equip-${id}`, ICON.sword[id], name, `Damage ${def.damage[tier]} (level ${tier} of ${MAX_TIER})`, 0, (s) => equipSword(s, id), "Equipped", ""),
-          make(
-            `upgrade-${id}`,
-            ICON.sword[id],
-            `Upgrade ${name}`,
-            tier !== MAX_TIER ? `Damage ${def.damage[tier]} to ${def.damage[tier + 1 as Tier]}${equipped ? "" : " (not equipped)"}` : `Damage ${def.damage[tier]}`,
-            tier !== MAX_TIER ? def.upgrade[tier] : 0,
-            (s) => upgradeSword(s, id),
-            "",
-            "",
-          ),
+          make(good, `equip-${id}`, 0, (s) => equipSword(s, id), { own: "Equipped" }),
+          make(good, `upgrade-${id}`, tier !== MAX_TIER ? def.upgrade[tier] : 0, (s) => upgradeSword(s, id)),
         ];
       });
-    case "armor":
-      return ([1, 2, 3] as const).map((tier) =>
-        make(
-          `armor-${tier}`,
-          ICON.armorTier[tier - 1]!,
-          `Armor ${tier}`,
-          `You take ${percent(ARMOR.damageTakenMul[tier]!)}% less damage`,
-          ARMOR.price[tier - 1]!,
-          (s) => buyArmor(s, tier),
-          "Worn",
-          "",
-        ),
-      );
+    case "armor": {
+      const tiers = ([1, 2, 3] as const).map((tier) => {
+        const good: Good = {
+          good: `armor-${tier}`,
+          icon: ICON.armorTier[tier - 1]!,
+          name: `Armor ${tier}`,
+          detail: `You take ${percent(ARMOR.damageTakenMul[tier]!)}% less damage.`,
+        };
+        // Owned but taken off for a resistance armor: the button puts it back on.
+        if (tier === save.armor && save.wornArmor !== null) return make(good, "wear-tier", 0, (s) => wearArmor(s, null));
+        return make(good, `armor-${tier}`, ARMOR.price[tier - 1]!, (s) => buyArmor(s, tier), { own: tier === save.armor ? "Worn" : "Owned" });
+      });
+      const pieces = (Object.keys(ARMORS) as ArmorId[]).map((id) => {
+        const def = ARMORS[id];
+        const good: Good = {
+          good: id,
+          icon: ICON.armor[id],
+          name: NAMES.armor[id],
+          detail: `You take ${percent(def.damageTakenMul)}% less damage and ${RESIST_NAMES[def.resist]} is ${percent(def.resistMul)}% weaker. Replaces Armor 1 to 3 while worn.`,
+        };
+        return save.armors.includes(id)
+          ? make(good, `wear-${id}`, 0, (s) => wearArmor(s, id), { own: "Worn" })
+          : make(good, `buy-${id}`, def.price, (s) => buyArmorPiece(s, id), needLevel(def.unlockLevel));
+      });
+      return [...tiers, ...pieces];
+    }
+    case "accessories":
+      return (Object.keys(ACCESSORIES) as AccessoryId[]).map((id) => {
+        const def = ACCESSORIES[id];
+        const good: Good = { good: id, icon: ICON.accessory[id], name: NAMES.accessory[id], detail: accessoryDetail(def) };
+        return save.accessories.includes(id)
+          ? make(good, `equip-${id}`, 0, (s) => equipAccessory(s, id), { own: "Equipped" })
+          : make(good, `buy-${id}`, def.price, (s) => buyAccessory(s, id), needLevel(def.unlockLevel));
+      });
     case "heroes":
       return (Object.keys(HEROES) as HeroId[]).flatMap((id) => {
-        const skill = HEROES[id].skill;
-        const hero = save.heroes.includes(id)
-          ? make(`pick-${id}`, ICON.hero[id], NAMES.hero[id], `${HEROES[id].maxHp} HP, skill ${NAMES.skill[skill]}`, 0, (s) => selectHero(s, id), "Playing as this hero", "")
-          : make(`buy-${id}`, ICON.hero[id], NAMES.hero[id], `${HEROES[id].maxHp} HP, skill ${NAMES.skill[skill]}`, PRICES.heroes[id], (s) => buyHero(s, id), "", "");
-        if (!save.heroes.includes(id)) return [hero];
+        const def = HEROES[id];
+        const skill = def.skill;
+        const good: Good = {
+          good: id,
+          icon: ICON.hero[id],
+          name: NAMES.hero[id],
+          detail: `${def.maxHp} HP, speed ${def.speed}. ${NAMES.skill[skill]} ${SKILL_USES[skill]}.`,
+        };
+        if (!save.heroes.includes(id)) return [make(good, `buy-${id}`, PRICES.heroes[id], (s) => buyHero(s, id))];
         const tier = save.skills[id];
-        const upgrade = make(
-          `skill-${id}`,
-          ICON.skill[skill],
-          `${NAMES.skill[skill]} (${NAMES.hero[id]})`,
-          tier !== MAX_TIER ? `Damage ${SKILLS[skill].damage[tier]} to ${SKILLS[skill].damage[tier + 1 as Tier]}` : `Damage ${SKILLS[skill].damage[tier]}`,
-          tier !== MAX_TIER ? PRICES.skillUpgrade[tier] : 0,
-          (s) => upgradeSkill(s, id),
-          "",
-          "",
-        );
-        return [hero, upgrade];
+        const next = tier !== MAX_TIER ? ` Next: ${skillAt(skill, (tier + 1) as Tier)}.` : "";
+        const upgrade: Good = {
+          good: `skill-${id}`,
+          icon: ICON.skill[skill],
+          name: `${NAMES.skill[skill]} (${NAMES.hero[id]})`,
+          detail: `Now: ${skillAt(skill, tier)}.${next}`,
+        };
+        return [
+          make(good, `pick-${id}`, 0, (s) => selectHero(s, id), { own: "Selected" }),
+          make(upgrade, `skill-${id}`, tier !== MAX_TIER ? PRICES.skillUpgrade[tier] : 0, (s) => upgradeSkill(s, id)),
+        ];
       });
   }
 }

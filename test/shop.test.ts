@@ -20,6 +20,7 @@ import {
   upgradeSword,
 } from "../src/game/shop";
 import { DEFAULT_SAVE } from "../src/save/save";
+import { IMAGES } from "../src/stack/models";
 import type { SaveData, Tier } from "../src/types/shared";
 
 /** A save with coins, deep-frozen so any write to the input throws. */
@@ -169,7 +170,7 @@ describe("shop offers", () => {
         for (const offer of shopOffers(save, tab)) {
           expect(offer.blocked === null).toBe(offer.run(save).ok);
           expect(offer.icon).toBeGreaterThanOrEqual(0);
-          expect(offer.icon).toBeLessThan(13);
+          expect(offer.icon).toBeLessThan(IMAGES.icons.w / IMAGES.icons.frameW);
         }
       }
     }
@@ -179,7 +180,7 @@ describe("shop offers", () => {
     const save = ok(buyHero(rich(5000, late), "warden"));
     expect(shopOffers(save, "swords").map((o) => o.id)).toEqual(["equip-iron", "upgrade-iron", "buy-thorn", "buy-kingsbane", "buy-venom", "buy-ember", "buy-frost"]);
     expect(shopOffers(save, "heroes").map((o) => o.id)).toEqual(["pick-knight", "skill-knight", "pick-warden", "skill-warden", "buy-flameDancer", "buy-paladin"]);
-    expect(shopOffers(rich(0), "armor")).toHaveLength(3);
+    expect(shopOffers(rich(0), "armor")).toHaveLength(3 + Object.keys(ARMORS).length);
     expect(SKILLS.frostNova.slowMul).toBe(0.5);
   });
 });
@@ -255,5 +256,74 @@ describe("new swords and heroes", () => {
     const paladin = ok(buyHero(rich(PRICES.heroes.paladin), "paladin"));
     expect([paladin.heroes, paladin.coins]).toEqual([["knight", "paladin"], 0]);
     expect(ok(upgradeSkill(open(1000, { heroes: ["knight", "flameDancer"] }), "flameDancer")).skills.flameDancer).toBe(1);
+  });
+});
+
+describe("shop offers for items, armor, accessories and skills", () => {
+  const ids = (save: SaveData, tab: (typeof SHOP_TABS)[number]): string[] => shopOffers(save, tab).map((o) => o.id);
+  const offer = (save: SaveData, tab: (typeof SHOP_TABS)[number], id: string): ReturnType<typeof shopOffers>[number] => {
+    const found = shopOffers(save, tab).find((o) => o.id === id);
+    if (!found) throw new Error(`no offer ${id}`);
+    return found;
+  };
+
+  it("has a tab for each kind of goods", () => {
+    expect(SHOP_TABS).toEqual(["items", "swords", "armor", "accessories", "heroes"]);
+  });
+
+  it("buys one potion or item, or as many as fill the bag", () => {
+    const save = open(1000, { potions: 0 });
+    expect(ok(offer(save, "items", "fill-potion").run(save)).potions).toBe(POTION.maxCarry);
+    const fill = offer(save, "items", "fill-antidote");
+    expect([fill.verb, fill.price]).toEqual([`Buy ${ITEMS.antidote.maxCarry} more`, ITEMS.antidote.price * ITEMS.antidote.maxCarry]);
+    expect(ok(fill.run(save)).items.antidote).toBe(ITEMS.antidote.maxCarry);
+    const almost = open(1000, { items: { antidote: ITEMS.antidote.maxCarry - 1 }, item: "antidote" });
+    expect(ids(almost, "items")).not.toContain("fill-antidote");
+    expect(offer(almost, "items", "slot-antidote").blocked).toBe("In slot");
+    const full = open(1000, { items: { antidote: ITEMS.antidote.maxCarry } });
+    expect(offer(full, "items", "buy-antidote").blocked).toBe("You carry as many as you can");
+  });
+
+  it("locks an item until its level and offers no fill or slot for it", () => {
+    const save = rich(1000);
+    expect(offer(save, "items", "buy-bomb").blocked).toBe(`Clear level ${ITEMS.bomb.unlockLevel} to unlock`);
+    expect(ids(save, "items")).not.toContain("fill-bomb");
+    expect(ids(save, "items")).not.toContain("slot-bomb");
+    expect(offer(save, "items", "buy-antidote").blocked).toBeNull();
+  });
+
+  it("marks the tiered armor worn, and offers to wear it again under a resistance armor", () => {
+    const worn = open(0, { armor: 2 });
+    expect(offer(worn, "armor", "armor-1").verb).toBe("Owned");
+    expect(offer(worn, "armor", "armor-2").verb).toBe("Worn");
+    const under = open(0, { armor: 2, armors: ["fireArmor"], wornArmor: "fireArmor" });
+    expect(ids(under, "armor")).not.toContain("armor-2");
+    expect(offer(under, "armor", "wear-tier").blocked).toBeNull();
+    expect(offer(under, "armor", "wear-fireArmor").verb).toBe("Worn");
+    expect(ids(under, "armor")).toContain("buy-coldArmor");
+  });
+
+  it("buys an accessory, then equips it", () => {
+    const save = open(1000);
+    const bought = ok(offer(save, "accessories", "buy-swiftBoots").run(save));
+    const after = ok(offer(bought, "accessories", "equip-swiftBoots").run(bought));
+    expect(offer(after, "accessories", "equip-swiftBoots").verb).toBe("Equipped");
+  });
+
+  it("says what each good does, from the config numbers", () => {
+    const save = open(0, { heroes: ["knight", "paladin"] });
+    expect(offer(save, "swords", "buy-venom").detail).toBe("Damage 24. Poisons enemies for 3 s.");
+    expect(offer(save, "swords", "equip-iron").detail).toBe("Damage 20, next level 23. Level 0 of 3.");
+    expect(offer(save, "armor", "buy-fireArmor").detail).toBe("You take 18% less damage and burn is 75% weaker. Replaces Armor 1 to 3 while worn.");
+    expect(offer(save, "accessories", "buy-iceCleats").detail).toBe("You do not slide on ice.");
+    expect(offer(save, "accessories", "buy-lifeAmulet").detail).toBe("+20 maximum HP.");
+    expect(offer(save, "items", "buy-tonic").detail).toBe("You deal 50% more damage for 10 s. You carry 0 of 3.");
+    expect(offer(save, "heroes", "skill-paladin").detail).toBe("Now: heals 15 HP, blocks hits 1 s, ready every 9 s. Next: heals 20 HP, blocks hits 1.2 s, ready every 8.5 s.");
+  });
+
+  it("has a one-line description for every offer, with no missing value", () => {
+    for (const save of [rich(0), open(0, { heroes: ["knight", "warden", "flameDancer", "paladin"] })]) {
+      for (const tab of SHOP_TABS) for (const o of shopOffers(save, tab)) expect(o.detail, o.id).toMatch(/^(?!.*(undefined|NaN))[^\n]+\.$/);
+    }
   });
 });

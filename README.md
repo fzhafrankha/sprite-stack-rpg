@@ -40,9 +40,27 @@ one on one. At the end the two are together again, and they remember their daugh
 - When you step into an arena its gates close, and monsters arrive in waves. Beat every wave and
   the gates open again.
 - Reach the shrine at the end of the route (the cage in the castle) to clear the level. Kills and chests pay coins.
-- Spend coins in the shop on potions, swords, armor, skill upgrades and a second hero.
+- Spend coins in the shop (see [The shop](#the-shop)).
 - A monster turns red before it strikes, so move away or dash. Bosses show a warning before every attack.
 - Your progress, coins, purchases and settings are saved in the browser.
+
+## The shop
+
+The shop has one tab for each kind of goods. Each entry says what it does, what it costs and, when
+you cannot buy or use it yet, why. Some goods unlock after you clear a given level. Everything you
+buy is saved.
+
+| Tab         | Goods                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Items       | Potion, Antidote, Hot Drink, Bomb and Strength Tonic. Buy one, or fill up to the limit |
+| Swords      | Iron, Thorn, Kingsbane, Venom (poisons), Ember (burns) and Frost (slows). Upgradable   |
+| Armor       | Three tiers of armor, plus Herbal Mail (poison), Ashen Plate (burn) and Fur Mantle (cold) |
+| Accessories | Swift Boots, Coin Ring, Ice Cleats, Warm Charm and Life Amulet                         |
+| Heroes      | Knight, Frost Warden, Flame Dancer and Paladin, each with its own skill and upgrades   |
+
+You use one kind of item at a time: put it in the item slot in the shop, then press Item in a level.
+You wear one armor and one accessory at a time. A cold, poison or burn armor is worn in place of the
+tiered armor, and you can switch back whenever you like.
 
 ## Run
 
@@ -118,9 +136,10 @@ the size of this build.
 | ---------- | -------------------- | ---------------------- |
 | Move       | WASD or arrow keys   | Stick, bottom left     |
 | Attack     | J or Space (can hold) | Attack (can hold)      |
-| Spin Slash | K                    | Skill                  |
+| Skill      | K                    | Skill                  |
 | Dash       | L or Shift           | Dash                   |
 | Potion     | 1                    | Potion                 |
+| Item       | 2                    | Item                   |
 | Pause      | Escape               | II button, top centre  |
 
 The game is played in landscape. In portrait it asks you to rotate the device. Rotating, or
