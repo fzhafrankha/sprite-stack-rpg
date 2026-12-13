@@ -180,7 +180,7 @@ describe("shop offers", () => {
   it("offers equip and upgrade for an owned sword and the skill of an owned hero", () => {
     const save = ok(buyHero(rich(5000, late), "warden"));
     expect(shopOffers(save, "swords").map((o) => o.id)).toEqual(["equip-iron", "upgrade-iron", "buy-thorn", "buy-kingsbane", "buy-venom", "buy-ember", "buy-frost"]);
-    expect(shopOffers(save, "heroes").map((o) => o.id)).toEqual(["pick-knight", "skill-knight", "pick-warden", "skill-warden", "buy-flameDancer", "buy-paladin"]);
+    expect(shopOffers(save, "heroes").map((o) => o.id)).toEqual(["pick-knight", "skill-knight", "pick-warden", "skill-warden", "buy-flameDancer", "buy-paladin", "buy-stormCaller"]);
     expect(shopOffers(rich(0), "armor")).toHaveLength(3 + Object.keys(ARMORS).length);
     expect(SKILLS.frostNova.slowMul).toBe(0.5);
   });
@@ -328,5 +328,19 @@ describe("shop offers for items, armor, accessories and skills", () => {
     for (const save of [rich(0), open(0, { heroes: ["knight", "warden", "flameDancer", "paladin"] })]) {
       for (const tab of SHOP_TABS) for (const o of shopOffers(save, tab)) expect(o.detail, o.id).toMatch(/^(?!.*(undefined|NaN))[^\n]+\.$/);
     }
+  });
+});
+
+describe("storm caller and the frozen nova", () => {
+  const offer = (save: SaveData, id: string): string => shopOffers(save, "heroes").find((o) => o.id === id)!.detail;
+
+  it("is sold in line with the other heroes, with plain text for both skills", () => {
+    const { warden, paladin, stormCaller } = PRICES.heroes;
+    expect(stormCaller).toBeGreaterThanOrEqual(warden);
+    expect(stormCaller).toBeLessThanOrEqual(paladin);
+    const save = open(0, { heroes: ["knight", "warden", "stormCaller"] });
+    expect(offer(save, "skill-stormCaller")).toContain("jumps to 3 more, stuns 0.4 s");
+    expect(offer(save, "skill-warden")).toContain("freezes 0.8 s");
+    expect(ok(buyHero(rich(stormCaller), "stormCaller")).heroes).toContain("stormCaller");
   });
 });

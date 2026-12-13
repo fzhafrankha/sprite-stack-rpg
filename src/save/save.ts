@@ -25,7 +25,7 @@ export const DEFAULT_SAVE: SaveData = {
   item: null,
   accessories: [],
   accessory: null,
-  skills: { knight: 0, warden: 0, flameDancer: 0, paladin: 0 },
+  skills: { knight: 0, warden: 0, flameDancer: 0, paladin: 0, stormCaller: 0 },
   settings: DEFAULT_SETTINGS,
   progress: { unlocked: 1, cleared: [], chests: {}, finished: false },
 };

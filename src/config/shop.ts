@@ -70,9 +70,16 @@ export interface SkillDef {
   /** HP the hero heals on cast, and how long every hit on the hero is blocked (paladin's shield). */
   heal: PerTier;
   shieldMs: PerTier;
+  /** Freeze (nova) or stun (chain): a held enemy neither moves nor attacks. Bosses cap it (ENEMY_STATUS). */
+  holdMs: PerTier;
+  /** Chain lightning only: radius is the first strike's reach, then this many jumps of jumpRange px. */
+  jumps: number;
+  jumpRange: number;
 }
 
 const NONE: PerTier = [0, 0, 0, 0];
+/** The fields a skill without a hold or a jump leaves at nothing. */
+const NO_HOLD = { holdMs: NONE, jumps: 0, jumpRange: 0 };
 
 const HERO_BASE = {
   attackRange: 28,
@@ -87,6 +94,7 @@ export const HEROES: Record<HeroId, HeroDef> = validateHeroes({
   warden: { ...HERO_BASE, maxHp: 85, speed: 96, skill: "frostNova", model: "warden" },
   flameDancer: { ...HERO_BASE, maxHp: 80, speed: 100, skill: "fireRing", model: "flameDancer" },
   paladin: { ...HERO_BASE, maxHp: 115, speed: 84, skill: "holyShield", model: "paladin" },
+  stormCaller: { ...HERO_BASE, maxHp: 80, speed: 98, skill: "chainLightning", model: "stormCaller" },
 });
 
 export const SWORDS: Record<SwordId, SwordDef> = {
@@ -136,6 +144,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     burnMs: NONE,
     heal: NONE,
     shieldMs: NONE,
+    ...NO_HOLD,
   },
   frostNova: {
     damage: [25, 32, 40, 50],
@@ -146,6 +155,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     burnMs: NONE,
     heal: NONE,
     shieldMs: NONE,
+    ...NO_HOLD,
+    holdMs: [800, 950, 1100, 1300],
   },
   fireRing: {
     damage: [20, 26, 32, 40],
@@ -156,6 +167,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     burnMs: [2000, 2500, 3000, 3500],
     heal: NONE,
     shieldMs: NONE,
+    ...NO_HOLD,
   },
   holyShield: {
     damage: NONE,
@@ -166,11 +178,25 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     burnMs: NONE,
     heal: [15, 20, 25, 32],
     shieldMs: [1000, 1200, 1400, 1800],
+    ...NO_HOLD,
+  },
+  chainLightning: {
+    damage: [30, 38, 47, 58],
+    radius: [80, 84, 90, 96],
+    cooldownMs: [5500, 5100, 4700, 4100],
+    slowMul: 1,
+    slowMs: NONE,
+    burnMs: NONE,
+    heal: NONE,
+    shieldMs: NONE,
+    holdMs: [400, 500, 600, 700],
+    jumps: 3,
+    jumpRange: 56,
   },
 };
 
 export const PRICES: { heroes: Record<HeroId, number>; skillUpgrade: UpgradeCosts } = {
-  heroes: { knight: 0, warden: 1600, flameDancer: 1800, paladin: 2200 },
+  heroes: { knight: 0, warden: 1600, flameDancer: 1800, paladin: 2200, stormCaller: 2000 },
   skillUpgrade: [150, 400, 900],
 };
 
@@ -226,9 +252,9 @@ for (const [id, acc] of Object.entries(ACCESSORIES)) {
 list(ARMOR.damageTakenMul, 4, "armor.damageTakenMul");
 list(ARMOR.price, 3, "armor.price");
 for (const [id, skill] of Object.entries(SKILLS)) {
-  numbers(skill, { slowMul: true }, `skills.${id}`);
+  numbers(skill, { slowMul: true, jumps: true, jumpRange: true }, `skills.${id}`);
   share(skill.slowMul, `skills.${id}.slowMul`);
-  for (const key of ["damage", "radius", "cooldownMs", "slowMs", "burnMs", "heal", "shieldMs"] as const) list(skill[key], 4, `skills.${id}.${key}`);
+  for (const key of ["damage", "radius", "cooldownMs", "slowMs", "burnMs", "heal", "shieldMs", "holdMs"] as const) list(skill[key], 4, `skills.${id}.${key}`);
 }
 numbers(PRICES.heroes, PRICES.heroes, "prices.heroes");
 list(PRICES.skillUpgrade, 3, "prices.skillUpgrade");

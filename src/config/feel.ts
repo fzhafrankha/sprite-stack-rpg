@@ -93,6 +93,21 @@ export const FEEL = {
   ailmentTint: { burn: 0xff9a5a, poison: 0x9be870, slow: 0x8ad8ff },
   /** The fire ring is this many flames on the skill's radius. */
   fireRingFlames: 6,
+  /** Chain lightning: shown for ms, a new jag every flickerMs, corners segmentPx apart and up to jagPx aside; lift: above the feet. */
+  chain: { ms: 260, flickerMs: 60, segmentPx: 10, jagPx: 6, lift: 8, glow: 0x6a5cff, core: 0xfff6a8 },
+  /** Ice spikes: a ring at the Frost Nova's edge, and a few at the feet of a frozen enemy (dx, dy, height share). */
+  spikes: {
+    novaMs: 450,
+    novaCount: 14,
+    novaHeight: 13,
+    heldHeight: 9,
+    halfWidth: 2.5,
+    color: 0xa8e4ff,
+    edge: 0xffffff,
+    heldOffsets: [[-7, 1, 0.8], [6, 2, 1], [1, 4, 0.6]] as const,
+  },
+  /** How a held enemy is tinted. */
+  holdTint: { frozen: 0x6fc4ff, stunned: 0xfff08a },
   /** Rings round the hero: one round the body while the shield blocks, one at the feet while the tonic lasts. */
   shieldRing: { radius: 12, lift: 8, color: 0xffcd75 },
   tonicRing: { w: 18, h: 9, color: 0xef7d57 },

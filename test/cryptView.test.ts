@@ -19,6 +19,12 @@ vi.mock("../src/fx/FxManager", () => ({
     update(): void {}
   },
 }));
+vi.mock("../src/fx/skillFx", () => ({
+  SkillFx: class {
+    update(): void {}
+    draw(): void {}
+  },
+}));
 vi.mock("../src/fx/hitFeedback", () => ({
   DamageNumbers: class {
     show(): void {}

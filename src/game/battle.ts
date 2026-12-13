@@ -34,6 +34,8 @@ export interface ItemSlot {
 
 export type Phase = "playing" | "won" | "dead";
 
+export type Hold = "frozen" | "stunned";
+
 /** Positions are written by whoever moves the bodies; velocities are read back from here. */
 export interface Unit extends Vec {
   hp: number;
@@ -70,6 +72,9 @@ export interface Enemy extends Unit {
   /** Until this battle time the enemy moves at slowMul of its speed. */
   slowUntil: number;
   slowMul: number;
+  /** Until this battle time the enemy is frozen or stunned: it neither moves, attacks nor counts down. */
+  heldUntil: number;
+  heldAs: Hold;
   /** Burn and poison left on it by the hero. */
   ailments: Ailments;
   /** A boss between phases: hits do no damage. Set from the brain each step. */
@@ -109,7 +114,8 @@ export interface Puddle extends Vec {
 export type BattleEvent =
   | { type: "spawn"; enemy: Enemy }
   | { type: "swing"; aim: number }
-  | { type: "skill"; skill: SkillId; aim: number }
+  /** chain: where the lightning struck, in jump order, as they stood at the cast. */
+  | { type: "skill"; skill: SkillId; aim: number; chain?: Vec[] }
   /** amount is the health actually lost; sword marks a blow of the blade, "double" its second strike. */
   | { type: "hit"; enemy: Enemy; amount: number; sword?: "hit" | "double" }
   /** Health an enemy lost to burn or poison: no blow, so no hit stop or knockback. */
@@ -240,6 +246,11 @@ export class Battle {
     return this.now < enemy.slowUntil ? "slow" : null;
   }
 
+  /** Whether an enemy is frozen or stunned right now. */
+  holdOf(enemy: Enemy): Hold | null {
+    return this.now < enemy.heldUntil ? enemy.heldAs : null;
+  }
+
   /** The hero's statuses as the HUD lists them. */
   statusViews(): StatusView[] {
     return this.status.views();
@@ -290,6 +301,8 @@ export class Battle {
       brain: { phase: "chase", timerMs: 0, step: 0, n: 0 },
       slowUntil: -Infinity,
       slowMul: 1,
+      heldUntil: -Infinity,
+      heldAs: "stunned",
       ailments: noAilments(),
       vx: 0,
       vy: 0,
@@ -389,14 +402,17 @@ export class Battle {
 
     const power = this.tonicLeftMs > 0 ? ITEMS.tonic.damageMul : 1;
     if (intent.skill && this.skillCooldown.tryUse(this.now)) {
-      events.push({ type: "skill", skill: stats.skill, aim: this.aim(stats.skillRadius) });
+      const hits = castSkill(stats.skill, stats, hero, this.enemies, (a, b) => openBetween(this.grid, a, b, 0));
+      const chain = stats.skill === "chainLightning" ? hits.map(({ enemy: { x, y } }) => ({ x, y })) : undefined;
+      events.push({ type: "skill", skill: stats.skill, aim: this.aim(stats.skillRadius), ...(chain && { chain }) });
       hero.hp = Math.min(stats.maxHp, hero.hp + stats.skillHeal);
       if (stats.skillShieldMs > 0) this.shieldUntil = this.now + stats.skillShieldMs;
-      for (const { enemy, damage, slowMs, slowMul, burnMs } of castSkill(stats.skill, stats, hero, this.enemies)) {
+      for (const { enemy, damage, slowMs, slowMul, burnMs, holdMs } of hits) {
         this.hit(enemy, Math.round(damage * power), events);
         // A boss between phases shrugs off the cold as well.
         if (slowMs > 0 && !enemy.invulnerable) Object.assign(enemy, { slowUntil: this.now + slowMs, slowMul });
         if (burnMs > 0) this.afflict(enemy, { status: "burn", ms: burnMs });
+        if (holdMs > 0) this.hold(enemy, stats.skill === "frostNova" ? "frozen" : "stunned", holdMs);
       }
     }
     if (intent.attack && this.attackCooldown.tryUse(this.now)) {
@@ -428,6 +444,13 @@ export class Battle {
     if (this.now < enemy.slowUntil && enemy.slowMul < mul) return;
     enemy.slowMul = mul;
     enemy.slowUntil = this.now + Math.min(ms, capMs);
+  }
+
+  /** Freezes or stuns a living enemy that can be hurt; a boss only for a moment. */
+  private hold(enemy: Enemy, as: Hold, ms: number): void {
+    if (enemy.hp <= 0 || enemy.invulnerable) return;
+    enemy.heldAs = as;
+    enemy.heldUntil = this.now + (enemy.kind in BOSSES ? Math.min(ms, ENEMY_STATUS.boss.holdMaxMs) : ms);
   }
 
   private useItem(events: BattleEvent[]): void {
@@ -566,6 +589,11 @@ export class Battle {
     const count = this.enemies.length;
     for (let i = 0; i < count; i++) {
       const enemy = this.enemies[i]!;
+      // The brain is not asked at all, so a windup stands still with everything else.
+      if (this.holdOf(enemy)) {
+        enemy.vx = enemy.vy = 0;
+        continue;
+      }
       const def = this.enemyDef(enemy);
       const dist = Math.hypot(hero.x - enemy.x, hero.y - enemy.y);
       const { state, out } = BRAINS[def.behavior](
@@ -664,6 +692,8 @@ export class Battle {
     this.stepPuddles(dtMs);
     for (let i = warnings.length - 1; i >= 0; i--) {
       const area = warnings[i]!;
+      // A held enemy's warning waits with it.
+      if (this.enemies.some((enemy) => enemy.id === area.owner && this.holdOf(enemy))) continue;
       area.leftMs -= dtMs;
       if (area.leftMs > 0) continue;
       warnings.splice(i, 1);

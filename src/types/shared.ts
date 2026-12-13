@@ -7,7 +7,7 @@ export interface Vec {
   y: number;
 }
 
-export type HeroId = "knight" | "warden" | "flameDancer" | "paladin";
+export type HeroId = "knight" | "warden" | "flameDancer" | "paladin" | "stormCaller";
 export type EnemyId =
   | "grunt"
   | "slinger"
@@ -34,7 +34,7 @@ export type EnemyId =
 export type BossId = "goblinKing" | "frostGiant" | "sandTyrant" | "boneLich" | "monsterLord";
 export type Behavior = "melee" | "ranged" | "slam" | "lunge" | "boss";
 export type SwordId = "iron" | "thorn" | "kingsbane" | "ember" | "frost" | "venom";
-export type SkillId = "spinSlash" | "frostNova" | "fireRing" | "holyShield";
+export type SkillId = "spinSlash" | "frostNova" | "fireRing" | "holyShield" | "chainLightning";
 /** Armors worn instead of the tiered armor, each resisting one biome's status. */
 export type ArmorId = "coldArmor" | "poisonArmor" | "fireArmor";
 /** Consumables: bought in numbers, one kind sits in the item slot and the Item action uses it. */
@@ -95,6 +95,11 @@ export interface HeroStats extends HeroDef {
   swordModel: ModelName;
   skillDamage: number;
   skillRadius: number;
+  /** How long the skill freezes or stuns what it hits; 0 holds nothing. */
+  skillHoldMs: number;
+  /** Chain lightning: how many more enemies it jumps to, and how far each jump reaches. */
+  skillJumps: number;
+  skillJumpRange: number;
   skillCooldownMs: number;
   /** Slow put on enemies by the skill; slowMs 0 means none. */
   slowMs: number;

@@ -50,6 +50,7 @@ export const ENEMY_STATUS = {
   burn: { tickMs: 500, damage: 4 },
   poison: { tickMs: 700, damage: 3 },
   slow: { speedMul: 0.6 },
-  boss: { slowSpeedMul: 0.85, ailmentMaxMs: 2000 },
+  /** holdMaxMs: a freeze or stun on a boss, far under any skill cooldown, so it cannot be locked. */
+  boss: { slowSpeedMul: 0.85, ailmentMaxMs: 2000, holdMaxMs: 400 },
 };
 for (const [id, def] of Object.entries(ENEMY_STATUS)) numbers(def, def, `enemyStatus.${id}`);

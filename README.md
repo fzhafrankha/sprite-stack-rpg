@@ -71,7 +71,7 @@ buy is saved.
 | Swords      | Iron, Thorn, Kingsbane, Venom, Ember and Frost, each with its own effect. Upgradable    |
 | Armor       | Three tiers of armor, plus Herbal Mail (poison), Ashen Plate (burn and heat) and Fur Mantle (cold) |
 | Accessories | Swift Boots, Coin Ring, Ice Cleats, Warm Charm and Life Amulet                         |
-| Heroes      | Knight, Frost Warden, Flame Dancer and Paladin, each with its own skill and upgrades   |
+| Heroes      | Knight, Frost Warden, Flame Dancer, Paladin and Storm Caller, each with its own skill and upgrades |
 
 Iron pushes monsters farther, Thorn strikes twice on every third hit, Kingsbane deals more damage
 to bosses, Venom poisons, Ember burns and Frost slows.

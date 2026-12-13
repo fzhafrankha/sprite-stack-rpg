@@ -37,7 +37,7 @@ describe("resolveHero", () => {
   });
 
   it("gives the warden the nova, with its slow, at the skill tier of that hero", () => {
-    const warden = save({ hero: "warden", heroes: ["knight", "warden"], skills: { knight: 3, warden: 1, flameDancer: 0, paladin: 0 } });
+    const warden = save({ hero: "warden", heroes: ["knight", "warden"], skills: { knight: 3, warden: 1, flameDancer: 0, paladin: 0, stormCaller: 0 } });
     expect(resolveHero(warden, BALANCE)).toMatchObject({
       id: "warden",
       maxHp: 85,

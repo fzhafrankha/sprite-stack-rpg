@@ -24,7 +24,7 @@ export function ownEverything(save: SaveData): SaveData {
     items: Object.fromEntries(items.map((id) => [id, ITEMS[id].maxCarry])),
     item: save.item ?? items[0]!,
     accessories: Object.keys(ACCESSORIES) as AccessoryId[],
-    skills: { knight: 3, warden: 3, flameDancer: 3, paladin: 3 },
+    skills: Object.fromEntries(Object.keys(HEROES).map((id) => [id, 3])) as SaveData["skills"],
     progress: { ...save.progress, unlocked: LEVELS.length },
   };
 }

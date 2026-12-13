@@ -7,6 +7,7 @@ export const CHARACTER_MODELS = {
   warden: { key: "warden", frameW: 16, frameH: 16, slices: 20, legs: { slices: 5, fromX: 5, stridePx: 2 } },
   flameDancer: { key: "flameDancer", frameW: 16, frameH: 16, slices: 20, legs: { slices: 5, fromX: 5, stridePx: 2 } },
   paladin: { key: "paladin", frameW: 16, frameH: 16, slices: 20, legs: { slices: 5, fromX: 5, stridePx: 2 } },
+  stormCaller: { key: "stormCaller", frameW: 16, frameH: 16, slices: 20, legs: { slices: 5, fromX: 5, stridePx: 2 } },
   goblin: { key: "goblin", frameW: 16, frameH: 16, slices: 14, legs: { slices: 4, fromX: 0, stridePx: 2 } },
   slinger: { key: "slinger", frameW: 16, frameH: 16, slices: 14, legs: { slices: 4, fromX: 0, stridePx: 2 } },
   brute: { key: "brute", frameW: 24, frameH: 24, slices: 20, legs: { slices: 5, fromX: 0, stridePx: 3 } },
@@ -51,7 +52,7 @@ export const CHARACTER_MODELS = {
 
 /** Icon frames: the first 13 predate the shop expansion (lock is 12); the gear and heroes added by it follow. */
 export const CHARACTER_IMAGES = {
-  icons: { key: "icons", frameW: 16, frameH: 16, w: 512, h: 16 },
+  icons: { key: "icons", frameW: 16, frameH: 16, w: 544, h: 16 },
 } as const satisfies Record<string, ImageDef>;
 
 /** Frame of the icons image for each thing the shop and HUD show. */
@@ -65,8 +66,8 @@ export const ICON = {
   armor: { coldArmor: 16, poisonArmor: 17, fireArmor: 18 },
   item: { antidote: 19, hotDrink: 20, bomb: 21, tonic: 22 },
   accessory: { swiftBoots: 23, coinRing: 24, iceCleats: 25, warmCharm: 26, lifeAmulet: 27 },
-  hero: { knight: 8, warden: 9, flameDancer: 28, paladin: 29 },
-  skill: { spinSlash: 10, frostNova: 11, fireRing: 30, holyShield: 31 },
+  hero: { knight: 8, warden: 9, flameDancer: 28, paladin: 29, stormCaller: 32 },
+  skill: { spinSlash: 10, frostNova: 11, fireRing: 30, holyShield: 31, chainLightning: 33 },
 } as const satisfies {
   coin: number;
   potion: number;

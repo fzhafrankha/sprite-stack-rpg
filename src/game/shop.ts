@@ -151,8 +151,8 @@ export const NAMES: {
   accessory: Record<AccessoryId, string>;
 } = {
   sword: { iron: "Iron Sword", thorn: "Thorn Sword", kingsbane: "Kingsbane", ember: "Ember Sword", frost: "Frost Sword", venom: "Venom Sword" },
-  hero: { knight: "Knight", warden: "Frost Warden", flameDancer: "Flame Dancer", paladin: "Paladin" },
-  skill: { spinSlash: "Spin Slash", frostNova: "Frost Nova", fireRing: "Fire Ring", holyShield: "Holy Shield" },
+  hero: { knight: "Knight", warden: "Frost Warden", flameDancer: "Flame Dancer", paladin: "Paladin", stormCaller: "Storm Caller" },
+  skill: { spinSlash: "Spin Slash", frostNova: "Frost Nova", fireRing: "Fire Ring", holyShield: "Holy Shield", chainLightning: "Chain Lightning" },
   armor: { coldArmor: "Fur Mantle", poisonArmor: "Herbal Mail", fireArmor: "Ashen Plate" },
   item: { antidote: "Antidote", hotDrink: "Hot Drink", bomb: "Bomb", tonic: "Strength Tonic" },
   accessory: { swiftBoots: "Swift Boots", coinRing: "Coin Ring", iceCleats: "Ice Cleats", warmCharm: "Warm Charm", lifeAmulet: "Life Amulet" },
@@ -170,9 +170,10 @@ const HIT_EFFECTS: Record<SwordEffect["status"], string> = { burn: "Burns", pois
 
 const SKILL_USES: Record<SkillId, string> = {
   spinSlash: "cuts every monster around you",
-  frostNova: "hits and slows monsters around you",
+  frostNova: "hits, freezes and slows monsters around you. Bosses thaw fast",
   fireRing: "hits and burns monsters around you",
   holyShield: "heals you and blocks hits",
+  chainLightning: "strikes the nearest monster, jumps to others close by and stuns them. Bosses recover fast",
 };
 
 const ITEM_EFFECTS: Record<ItemId, string> = {
@@ -201,6 +202,8 @@ function skillAt(skill: SkillId, tier: Tier): string {
   const def = SKILLS[skill];
   const parts = [
     def.damage[tier] > 0 && `damage ${def.damage[tier]}`,
+    def.jumps > 0 && `jumps to ${def.jumps} more`,
+    def.holdMs[tier] > 0 && `${skill === "frostNova" ? "freezes" : "stuns"} ${seconds(def.holdMs[tier])}`,
     def.heal[tier] > 0 && `heals ${def.heal[tier]} HP`,
     def.slowMs[tier] > 0 && `slows ${seconds(def.slowMs[tier])}`,
     def.burnMs[tier] > 0 && `burns ${seconds(def.burnMs[tier])}`,

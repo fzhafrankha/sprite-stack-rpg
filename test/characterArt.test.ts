@@ -88,8 +88,8 @@ describe("character art", () => {
     expect(new Set(shapes).size).toBe(6);
   });
 
-  // Nor may a crypt creature be an older body recoloured: the outline of every slice has to differ.
-  it.each(["skeleton", "ghoul", "boneArcher", "bloatedCorpse", "boneLich", "boneArrow"] as const)("%s has its own silhouette", async (key) => {
+  // Nor may a crypt creature, or a new hero, be an older body recoloured: the outline of every slice has to differ.
+  it.each(["skeleton", "ghoul", "boneArcher", "bloatedCorpse", "boneLich", "boneArrow", "warden", "stormCaller"] as const)("%s has its own silhouette", async (key) => {
     const mask = async (name: string): Promise<string> => (await indexRows(`public/art/${name}.png`)).map((row) => row.map((i) => (i === 0 ? "." : "#")).join("")).join("");
     const own = await mask(key);
     for (const other of Object.values(CHARACTER_MODELS)) {

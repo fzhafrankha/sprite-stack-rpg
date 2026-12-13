@@ -4,6 +4,7 @@ import { BOSSES, COMBAT } from "../config/enemies";
 import { FEEL, type SwordLook } from "../config/feel";
 import { STATUS } from "../config/status";
 import { FxManager } from "../fx/FxManager";
+import { SkillFx } from "../fx/skillFx";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH, warnLit } from "../fx/hitFeedback";
 import type { Battle, BattleEvent, Enemy, Hazard, Unit } from "../game/battle";
 import { gravePose } from "../game/death";
@@ -44,6 +45,7 @@ export class UnitRenderer {
   paused = false;
   private readonly fx: FxManager;
   private readonly numbers: DamageNumbers;
+  private readonly skillFx: SkillFx;
   private readonly bars: Phaser.GameObjects.Graphics;
   private readonly flash: Phaser.GameObjects.Rectangle;
   private readonly hero: Phaser.GameObjects.Image;
@@ -72,6 +74,7 @@ export class UnitRenderer {
   ) {
     this.fx = new FxManager(scene);
     this.numbers = new DamageNumbers(scene);
+    this.skillFx = new SkillFx(scene);
     this.bars = scene.add.graphics().setDepth(OVERLAY_DEPTH);
     this.dark = battle.status.env.ambient === "dark";
     // Fills stay under the units even in the dark, or a slam paints its boss solid red.
@@ -107,7 +110,15 @@ export class UnitRenderer {
         if (event.type === "skill" && event.skill === "frostNova") {
           // The nova is a burst of ice round the hero: the sword does not turn.
           this.fx.play("frost", hero.x, hero.y);
+          this.skillFx.frostNova(hero, this.battle.stats.skillRadius);
           sfx.play("frost");
+          break;
+        }
+        if (event.type === "skill" && event.skill === "chainLightning") {
+          // With nothing in reach the sparks still show the cast was spent.
+          this.fx.play("hit", hero.x, hero.y);
+          this.skillFx.chain([{ x: hero.x, y: hero.y }, ...(event.chain ?? [])]);
+          sfx.play("slam");
           break;
         }
         if (event.type === "skill" && event.skill === "fireRing") {
@@ -203,6 +214,7 @@ export class UnitRenderer {
     this.swingStarted = false;
     // The effects started by an impact below begin at their first frame.
     this.fx.update(dtMs);
+    this.skillFx.update(dtMs);
     let impact = false;
     this.dying = this.dying.filter((corpse) => {
       const { landed, done } = gravePose(this.battle.sinceHit(corpse.enemy));
@@ -273,6 +285,7 @@ export class UnitRenderer {
       const { w, h, color } = FEEL.tonicRing;
       this.bars.lineStyle(1, color, 0.9).strokeEllipse(x, y, w, h);
     }
+    const frozen: Vec[] = [];
     for (const enemy of battle.enemies) {
       const image = this.enemies.get(enemy.id);
       if (!image) continue;
@@ -282,15 +295,20 @@ export class UnitRenderer {
         .setDepth(enemy.y);
       const def = BALANCE.enemies[enemy.kind];
       if (enemy.hp < def.maxHp) drawBar(this.bars, enemy.x, enemy.y, enemy.hp, battle.chunk(enemy), def.maxHp);
-      const winding = battle.phase === "playing" && enemy.brain.phase === "windup";
+      const held = battle.phase === "playing" ? battle.holdOf(enemy) : null;
+      if (held === "frozen") frozen.push(enemy);
+      // A held enemy's windup waits, and so does its warning.
+      const winding = battle.phase === "playing" && !held && enemy.brain.phase === "windup";
       const warn = winding && warnLit(flash, enemy.brain.timerMs);
       image.setAlpha(enemy.invulnerable ? FEEL.invulnerableAlpha : 1);
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.
       const ailment = battle.ailmentOf(enemy);
       // A boss is too big to fill with one colour: its warning shades it, so it stays recognisable.
       const shade = warn && enemy.kind in BOSSES ? FEEL.windupTint : null;
-      this.paint(image, this.flashing(enemy), warn && !shade ? FEEL.windupTint : null, shade ?? (ailment ? FEEL.ailmentTint[ailment] : null));
+      const tint = held ? FEEL.holdTint[held] : ailment ? FEEL.ailmentTint[ailment] : null;
+      this.paint(image, this.flashing(enemy), warn && !shade ? FEEL.windupTint : null, shade ?? tint);
     }
+    this.skillFx.draw(frozen, this.app.save.settings);
     this.drawShots();
     this.drawPuddles();
     this.drawWarnings();

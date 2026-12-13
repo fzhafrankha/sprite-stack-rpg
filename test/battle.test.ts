@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BALANCE } from "../src/config/balance";
 import { FEEL } from "../src/config/feel";
 import { HIT } from "../src/config/hit";
+import { ENEMY_STATUS } from "../src/config/status";
 import { Battle, type BattleEvent, type Intent } from "../src/game/battle";
 import { resolveHero } from "../src/game/loadout";
 import { DEFAULT_SAVE } from "../src/save/save";
@@ -218,5 +219,60 @@ describe("Battle walking", () => {
       b.step(20, idle);
     }
     expect(enemy.walked).toBe(walked);
+  });
+});
+
+describe("Battle holds", () => {
+  const as = (hero: "warden" | "stormCaller"): typeof knight => resolveHero({ ...structuredClone(DEFAULT_SAVE), hero }, BALANCE);
+
+  function cast(hero: "warden" | "stormCaller", kind: "grunt" | "goblinKing" = "grunt"): { b: Battle; events: BattleEvent[] } {
+    const b = new Battle(level, as(hero), BALANCE, 0);
+    b.spawn(kind, level.spawns[0]!);
+    b.step(16, idle);
+    place(b, 20);
+    return { b, events: b.step(16, act({ skill: true })) };
+  }
+
+  it.each([["warden", "frozen"], ["stormCaller", "stunned"]] as const)("%s holds: no move, no strike, then lets go", (hero, held) => {
+    const { b } = cast(hero);
+    const [e] = b.enemies;
+    expect(b.holdOf(e!)).toBe(held);
+    run(b, HIT.knockbackMs);
+    const brain = { ...e!.brain };
+    const events = run(b, as(hero).skillHoldMs - HIT.knockbackMs - 40);
+    expect([e!.vx, e!.vy, e!.brain]).toEqual([0, 0, brain]);
+    expect(types(events)).not.toContain("hurt");
+    run(b, 200);
+    expect(b.holdOf(e!)).toBeNull();
+  });
+
+  it("holds a boss no longer than the cap", () => {
+    for (const hero of ["warden", "stormCaller"] as const) {
+      const { b } = cast(hero, "goblinKing");
+      const [boss] = b.enemies;
+      expect(b.holdOf(boss!)).not.toBeNull();
+      run(b, HIT.stopMs + ENEMY_STATUS.boss.holdMaxMs + 40);
+      expect(b.holdOf(boss!)).toBeNull();
+      expect(boss!.hp).toBeLessThan(BALANCE.enemies.goblinKing.maxHp);
+    }
+  });
+
+  it("stops the warning of a held enemy, so its slam does not land while it is frozen", () => {
+    const b = new Battle(level, as("warden"), BALANCE, 0);
+    b.god = true;
+    b.spawn("brute", level.spawns[0]!);
+    b.step(16, idle);
+    place(b, 20);
+    for (let i = 0; i < 200 && b.hazards.length === 0; i++) b.step(20, idle);
+    const left = b.hazards[0]!.leftMs;
+    b.step(20, act({ skill: true }));
+    run(b, 200);
+    expect(b.hazards[0]?.leftMs).toBe(left);
+  });
+
+  it("sends the chain's points with the cast, in jump order", () => {
+    const { b, events } = cast("stormCaller");
+    const skill = events.find((e) => e.type === "skill");
+    expect(skill).toMatchObject({ skill: "chainLightning", chain: [{ x: b.hero.x + 20, y: b.hero.y }] });
   });
 });
