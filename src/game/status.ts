@@ -24,6 +24,8 @@ export interface StatusStep {
   speedMul: number;
   /** 0 grips as normal; towards 1 the hero keeps sliding (ice). */
   slide: number;
+  /** How deep in quicksand the hero is, 0..1. */
+  sink: number;
 }
 
 /** Text the HUD shows for each status, in the order it lists them. */
@@ -40,14 +42,14 @@ export class HeroStatus {
   /** Time left of poison, burn and slow. */
   private readonly left = { poison: 0, burn: 0, slow: 0 };
   /** Time gathered towards the next damage tick. */
-  private readonly since = { poison: 0, burn: 0, ambient: 0 };
+  private readonly since = { poison: 0, burn: 0, ambient: 0, sink: 0 };
   /** The biome's cold or heat meter, 0..1. */
   private meter = 0;
   /** Time left of a hot drink: the meter stays empty. */
   private warmMs = 0;
   /** The battle clock the sandstorm runs on. */
   private clock = 0;
-  private readonly out: StatusStep = { damage: 0, speedMul: 1, slide: 0 };
+  private readonly out: StatusStep = { damage: 0, speedMul: 1, slide: 0, sink: 0 };
   private readonly notches: number[] = ORDER.map(() => 0);
   private list: StatusView[] = [];
 
@@ -59,6 +61,11 @@ export class HeroStatus {
 
   get clockMs(): number {
     return this.clock;
+  }
+
+  /** How deep the hero stands in quicksand, 0..1. */
+  get sink(): number {
+    return this.out.sink;
   }
 
   get warmLeftMs(): number {
@@ -91,8 +98,8 @@ export class HeroStatus {
 
   clear(): void {
     this.left.poison = this.left.burn = this.left.slow = 0;
-    this.since.poison = this.since.burn = this.since.ambient = 0;
-    this.meter = this.warmMs = 0;
+    this.since.poison = this.since.burn = this.since.ambient = this.since.sink = 0;
+    this.meter = this.warmMs = this.out.sink = 0;
   }
 
   /** Advances by dtMs with the hero's feet at `at`, in pixels. The returned object is reused. */
@@ -105,6 +112,7 @@ export class HeroStatus {
     if (this.inZone(at, "cursedPool")) this.apply("poison");
     if (this.inZone(at, "brazierFire")) this.apply("burn");
     if (this.inZone(at, "icePatch")) out.slide = 1 - STATUS.ice.grip;
+    this.wade(dtMs, at);
     this.burnDown("poison", dtMs);
     this.burnDown("burn", dtMs);
     if (this.left.slow > 0) {
@@ -134,6 +142,26 @@ export class HeroStatus {
       this.list = ORDER.flatMap((id, i) => (this.notches[i]! > 0 ? [{ id, label: STATUS_LABEL[id], level: this.notches[i]! / NOTCHES }] : []));
     }
     return this.list;
+  }
+
+  /** Quicksand drags the hero down while he is in it; out of it he rises again. */
+  private wade(dtMs: number, at: Vec): void {
+    const { speedMul, sunkSpeedMul, sinkMs, riseMs, tickMs, damage } = STATUS.quicksand;
+    const { out } = this;
+    if (!this.inZone(at, "quicksand")) {
+      out.sink = Math.max(0, out.sink - dtMs / riseMs);
+      this.since.sink = 0;
+      return;
+    }
+    out.sink = Math.min(1, out.sink + dtMs / sinkMs);
+    // The tolerance keeps a depth summed in small steps from stopping just short of 1.
+    if (out.sink > 1 - 1e-9) out.sink = 1;
+    out.speedMul *= speedMul + (sunkSpeedMul - speedMul) * out.sink;
+    if (out.sink < 1) return;
+    this.since.sink += dtMs;
+    if (this.since.sink < tickMs) return;
+    this.since.sink -= tickMs;
+    out.damage += damage;
   }
 
   private burnDown(id: "poison" | "burn", dtMs: number): void {

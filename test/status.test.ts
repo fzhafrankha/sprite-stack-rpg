@@ -17,13 +17,13 @@ const zone = (kind: ZoneKind): StatusEnv => ({ ambient: null, relief: [], storm:
 const PEAKS: StatusEnv = { ambient: "cold", relief: ["campfire"], storm: false, zones: [{ kind: "campfire", x: 1, y: 1, w: 2, h: 2 }] };
 
 /** Runs ms of play and returns the summed damage and the last step's speed and slide. */
-function run(status: HeroStatus, ms: number, at: Vec): { damage: number; speedMul: number; slide: number } {
+function run(status: HeroStatus, ms: number, at: Vec): { damage: number; speedMul: number; slide: number; sink: number } {
   let damage = 0;
-  let last = { speedMul: 1, slide: 0 };
+  let last = { speedMul: 1, slide: 0, sink: 0 };
   for (let t = 0; t < ms; t += DT) {
     const step = status.step(Math.min(DT, ms - t), at);
     damage += step.damage;
-    last = { speedMul: step.speedMul, slide: step.slide };
+    last = { speedMul: step.speedMul, slide: step.slide, sink: step.sink };
   }
   return { damage, ...last };
 }
@@ -138,6 +138,34 @@ describe("heat", () => {
   });
 });
 
+describe("quicksand", () => {
+  const { speedMul, sunkSpeedMul, sinkMs, riseMs, tickMs, damage } = STATUS.quicksand;
+
+  it("slows, sinks the hero deeper the longer he stays, and hurts once he is under", () => {
+    const status = new HeroStatus(zone("quicksand"));
+    expect(run(status, DT, IN).speedMul).toBeCloseTo(speedMul, 1);
+    const half = run(status, sinkMs / 2 - DT, IN);
+    expect(half.sink).toBeCloseTo(0.5);
+    expect(half.speedMul).toBeCloseTo((speedMul + sunkSpeedMul) / 2);
+    expect(half.damage).toBe(0);
+    expect(run(status, sinkMs / 2 + DT, IN)).toMatchObject({ sink: 1, speedMul: sunkSpeedMul });
+    expect(run(status, tickMs * 3, IN).damage).toBe(3 * damage);
+    expect(status.views()).toEqual([]);
+  });
+
+  it("lets him rise once out, at full speed and unhurt", () => {
+    const status = new HeroStatus(zone("quicksand"));
+    run(status, sinkMs * 2, IN);
+    expect(run(status, riseMs / 2, OUT)).toMatchObject({ damage: 0, speedMul: 1 });
+    expect(status.sink).toBeCloseTo(0.5);
+    run(status, riseMs / 2 + DT, OUT);
+    expect(status.sink).toBe(0);
+    run(status, sinkMs, IN);
+    status.clear();
+    expect(status.sink).toBe(0);
+  });
+});
+
 describe("views", () => {
   it("keep one order, name each status in text, and are the same list until something changes", () => {
     const status = new HeroStatus({ ambient: "cold", relief: ["campfire"], storm: false, zones: [] });
@@ -159,7 +187,7 @@ describe("views", () => {
     run(status, 1000, OUT);
     status.clear();
     expect(status.views()).toEqual([]);
-    expect(run(status, DT, OUT)).toEqual({ damage: 0, speedMul: 1, slide: 0 });
+    expect(run(status, DT, OUT)).toEqual({ damage: 0, speedMul: 1, slide: 0, sink: 0 });
   });
 });
 
@@ -199,6 +227,14 @@ describe("in the battle", () => {
     battle.status.apply("slow");
     battle.step(DT, right);
     expect(battle.hero.vx).toBeCloseTo(hero.speed * STATUS.slow.speedMul);
+    battle.step(DT, { ...right, dash: true });
+    expect(battle.hero.vx).toBe(hero.dashSpeed);
+  });
+
+  it("dashes out of quicksand at full speed, however deep", () => {
+    const battle = fight(under("quicksand"));
+    step(battle, STATUS.quicksand.sinkMs + DT, right);
+    expect(battle.hero.vx).toBeCloseTo(hero.speed * STATUS.quicksand.sunkSpeedMul);
     battle.step(DT, { ...right, dash: true });
     expect(battle.hero.vx).toBe(hero.dashSpeed);
   });
