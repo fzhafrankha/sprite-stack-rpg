@@ -88,6 +88,20 @@ describe("character art", () => {
     expect(new Set(shapes).size).toBe(6);
   });
 
+  // Nor may a crypt creature be an older body recoloured: the outline of every slice has to differ.
+  it.each(["skeleton", "ghoul", "boneArcher", "bloatedCorpse", "boneLich", "boneArrow"] as const)("%s has its own silhouette", async (key) => {
+    const mask = async (name: string): Promise<string> => (await indexRows(`public/art/${name}.png`)).map((row) => row.map((i) => (i === 0 ? "." : "#")).join("")).join("");
+    const own = await mask(key);
+    for (const other of Object.values(CHARACTER_MODELS)) {
+      if (other.key === key || other.frameW !== CHARACTER_MODELS[key].frameW) continue;
+      const theirs = await mask(other.key);
+      // More than a stray pixel: at least half a row of every slice has to differ.
+      let differ = 0;
+      for (let i = 0; i < Math.max(own.length, theirs.length); i++) if (own[i] !== theirs[i]) differ++;
+      expect(differ, `outline too close to ${other.key}`).toBeGreaterThanOrEqual((CHARACTER_MODELS[key].frameW * CHARACTER_MODELS[key].slices) / 2);
+    }
+  });
+
   for (const img of Object.values(CHARACTER_IMAGES)) {
     it(`${img.key} is ${img.w}x${img.h}, cut into ${img.frameW}x${img.frameH} frames`, () => {
       expect(pngSize(`public/art/${img.key}.png`)).toEqual({ w: img.w, h: img.h });
