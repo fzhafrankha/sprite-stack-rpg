@@ -4,6 +4,7 @@ import { Sfx } from "./audio/sfx";
 import { LEVELS } from "./data/levels";
 import { parseLevel } from "./game/levelMap";
 import { battleSelfTests } from "./game/selfTest";
+import { isTestMode, testStorage } from "./game/testMode";
 import { bindControls } from "./input/bindings";
 import { InputState } from "./input/InputState";
 import { createRouter } from "./flow/router";
@@ -18,6 +19,7 @@ import { MODELS } from "./stack/models";
 import type { App } from "./types/app";
 import type { Screen } from "./types/flow";
 import { Hud } from "./ui/hud";
+import { installTestPanel } from "./ui/testPanel";
 
 declare global {
   interface Window {
@@ -36,7 +38,9 @@ function element(id: string): HTMLElement {
   return found;
 }
 
-const storage = browserStorage();
+const testing = isTestMode(window.location.search);
+// Test mode has its own save, so it never touches real progress.
+const storage = testing ? testStorage(browserStorage()) : browserStorage();
 const save = loadSave(storage);
 const controls = new InputState();
 const sfx = new Sfx();
@@ -91,6 +95,11 @@ window.__omGame = {
 const router = createRouter(game, app);
 if (import.meta.env.DEV) {
   window.__omGame.dev = { go: app.go, win: () => level.devWin(), teleport: (x, y) => level.devTeleport(x, y) };
+}
+
+if (testing) {
+  // Not before the first screen is up: the panel's actions need the art loaded.
+  installTestPanel(app, level, router, () => ["level", "menu", "cutscene"].some((key) => game.scene.isActive(key)));
 }
 
 // Shown by the router once a level starts.

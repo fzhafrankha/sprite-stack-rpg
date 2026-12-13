@@ -46,6 +46,8 @@ export class LevelScene extends Phaser.Scene {
   private menuOpen = false;
   private paused = false;
   private left = false;
+  /** Test mode; kept across levels, the scene instance is reused. */
+  god = false;
 
   constructor(private readonly app: App) {
     super("level");
@@ -75,6 +77,7 @@ export class LevelScene extends Phaser.Scene {
     const env = { ambient: biome.ambient, zones: def.zones ?? [] };
     const slot = save.item && { id: save.item, count: save.items[save.item] ?? 0 };
     const battle = (this.battle = new Battle(grid, this.stats, BALANCE, save.potions, undefined, env, slot));
+    battle.god = this.god;
     const chestCoins = chestCoinsAt(this.index);
     this.run = new LevelRun(this.map, battle, save.progress.chests[def.id] ?? [], chestCoins);
     this.layers = buildLayers(this, this.map, save.progress.chests[def.id] ?? []);
@@ -138,10 +141,30 @@ export class LevelScene extends Phaser.Scene {
     return { phase: this.paused ? "paused" : battle.phase, selfId: "p1", players: { p1 } };
   }
 
-  /** Development only: win as if the shrine was reached, or move the hero to a pixel position. */
+  /** Test mode. These act on the running level and do nothing outside one. */
+  setGod(on: boolean): void {
+    this.god = on;
+    if (this.battle) this.battle.god = on;
+  }
+  testHeal(): void {
+    if (this.battle?.phase === "playing") this.battle.hero.hp = this.stats.maxHp;
+  }
+  testClearArena(): void {
+    if (this.battle) this.run.clearArena();
+  }
+  /** Takes the save's potions and items, so the next save from this level does not undo a grant. */
+  testRestock(): void {
+    const { battle } = this;
+    if (!battle) return;
+    battle.hero.potions = this.app.save.potions;
+    if (battle.item) battle.hero.items = this.app.save.items[battle.item] ?? 0;
+  }
+
+  /** Development and test mode: win as if the shrine was reached. */
   devWin(): void {
     this.battle?.finish();
   }
+  /** Development only: move the hero to a pixel position. */
   devTeleport(x: number, y: number): void {
     if (this.battle) this.bodies.teleport(x, y);
   }

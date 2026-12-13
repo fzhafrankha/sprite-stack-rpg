@@ -1,0 +1,128 @@
+/* Test mode only (?test). Above the screens, the HUD and the touch controls. */
+.test-mode {
+  position: fixed;
+  z-index: 40;
+  font: 600 calc(14px * var(--text-scale, 1)) system-ui, sans-serif;
+  color: #f4f4f4;
+}
+
+/* Just right of the pause button, clear of the stick, the pad, the health bar and the objective. */
+.test-mode .test-open {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: calc(50% + 32px);
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid #ffcd75;
+  border-radius: 8px;
+  background: rgb(26 28 44 / 80%);
+  color: inherit;
+  font: inherit;
+}
+
+/* On the menus (no HUD) their own headings and buttons hold the centre, so it moves to the corner. */
+body:has(#hud[hidden]) .test-mode .test-open {
+  left: auto;
+  right: calc(8px + env(safe-area-inset-right, 0px));
+}
+
+/* The shop's coin count reaches that corner; make room, only while test mode is on. */
+body:has(.test-mode) #screen .shop .bar {
+  box-sizing: border-box;
+  padding-right: 56px;
+}
+
+.test-mode .test-open[hidden],
+.test-mode .test-fps[hidden] {
+  display: none;
+}
+
+.test-mode .test-fps {
+  position: fixed;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 2px 6px;
+  white-space: nowrap;
+  background: rgb(26 28 44 / 80%);
+  pointer-events: none;
+}
+
+/* The panel borrows the look of #screen's panels. */
+.test-mode .test-panel {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  touch-action: pan-y;
+  padding: env(safe-area-inset-top, 0px) 8px env(safe-area-inset-bottom, 0px);
+  background: rgb(10 10 18 / 92%);
+}
+
+/* In the corner, so it is on screen without scrolling a short phone. */
+.test-mode .test-panel .test-close {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  padding: 0 12px;
+}
+
+.test-mode .test-panel > :first-child {
+  margin-top: auto;
+}
+
+/* The menu: Close, after it, is out of the flow. */
+.test-mode .test-panel > .menu {
+  margin-bottom: auto;
+}
+
+.test-mode .test-panel h1,
+.test-mode .test-panel p {
+  margin: 4px 0;
+  text-align: center;
+}
+
+.test-mode .test-panel .menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  width: min(40em, 100%);
+  padding-bottom: 8px;
+}
+
+.test-mode .test-panel button,
+.test-mode .test-panel select {
+  min-height: 48px;
+  border: 2px solid rgb(255 255 255 / 55%);
+  border-radius: 8px;
+  background: #29366f;
+  color: inherit;
+  font: inherit;
+}
+
+.test-mode .test-panel button:disabled {
+  opacity: 0.5;
+}
+
+.test-mode .test-panel button[aria-checked="true"] {
+  border-color: #a7f070;
+}
+
+.test-mode .test-panel :focus-visible {
+  outline: 3px solid #ffcd75;
+}
+
+.test-mode .test-row {
+  display: flex;
+  gap: 8px;
+}
+
+.test-mode .test-row select {
+  flex: 1;
+  min-width: 0;
+}

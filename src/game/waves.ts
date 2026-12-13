@@ -11,6 +11,11 @@ export class WaveRunner {
     return this.done;
   }
 
+  /** Drops the waves still to come. */
+  skip(): void {
+    this.index = this.waves.length;
+  }
+
   /** Returns the next wave once no enemy is alive, otherwise null. */
   next(alive: number): EnemyId[] | null {
     if (alive > 0) return null;

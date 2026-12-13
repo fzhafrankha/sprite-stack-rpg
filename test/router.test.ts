@@ -57,10 +57,12 @@ let hud: { inert: boolean; addEventListener(): void };
 let press: (key: string) => void;
 let router: Router;
 let resets: number;
+let running: string;
 
 beforeEach(() => {
   log = [];
   resets = 0;
+  running = "level";
   onStart = () => {};
   dom.screens.length = 0;
   dom.panels = 0;
@@ -78,6 +80,7 @@ beforeEach(() => {
     },
     pause: (key: string) => log.push(`pause ${key}`),
     resume: (key: string) => log.push(`resume ${key}`),
+    isActive: (key: string) => key === running,
   };
   const app = {
     controls: { reset: () => resets++ },
@@ -155,5 +158,26 @@ describe("settings over the pause menu", () => {
     expect(dom.panels).toBe(0);
     expect(hud.inert).toBe(false);
     expect(log.indexOf("resume level")).toBeLessThan(log.indexOf("stop level"));
+  });
+});
+
+describe("an overlay over any screen", () => {
+  it("freezes and then resumes the scene that is running", () => {
+    running = "cutscene";
+    let removed = 0;
+    const close = router.overlay(() => () => removed++);
+    close?.();
+    expect([removed, log]).toEqual([1, ["pause cutscene", "resume cutscene"]]);
+  });
+
+  it("draws a menu screen again, but never restarts a level", () => {
+    router.go({ kind: "map" });
+    log.length = 0;
+    router.refresh();
+    expect(log).toContain("start menu");
+    router.go({ kind: "level", level: 0 });
+    log.length = 0;
+    router.refresh();
+    expect(log).toEqual([]);
   });
 });

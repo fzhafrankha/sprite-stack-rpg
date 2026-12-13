@@ -77,6 +77,24 @@ npm run dev
 Open the address that the server prints. To play on a phone or tablet on the same network, run
 `npm run dev -- --host` and open the network address on the device.
 
+## Test mode
+
+For trying the game out on a phone or tablet, add `?test` to the address, for example
+`http://192.168.1.10:4173/?test`. It works in the built game too.
+
+A **Test** button appears at the top, beside the pause button (on a keyboard, press `` ` ``). Its
+panel pauses the game and can:
+
+- go to any level, or play any scene;
+- add 10000 coins, or unlock every level and own every good, fully upgraded;
+- switch god mode (nothing takes health) and restore health;
+- clear the current arena, or win the level;
+- show a frame counter: frames per second, frame time, and the slowest frame of the last 5 seconds;
+- reset the test save.
+
+Test mode keeps its own save, so your real progress is never read or changed. Without `?test`
+there is no button and nothing differs.
+
 ## Test and build
 
 | Command             | What it does                      |

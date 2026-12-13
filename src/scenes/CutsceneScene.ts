@@ -153,6 +153,8 @@ export class CutsceneScene extends Phaser.Scene {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => {
+    // Paused under a panel: the keys are the panel's.
+    if (!this.sys.isActive()) return;
     if (!SKIP_KEYS.has(e.code === "Space" ? "Space" : e.key)) return;
     // A held key repeats: only a fresh press skips, so it cannot run on into the next screen.
     // Nothing after this sees the key, so the controls cannot press it again after finish() reset them.

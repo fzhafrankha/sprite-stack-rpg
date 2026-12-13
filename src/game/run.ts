@@ -61,6 +61,12 @@ export class LevelRun {
     return { coins: this.coins, chests, chestsTotal: this.map.chests.length, timeMs: this.timeMs };
   }
 
+  /** Test mode: ends the locked arena's fight, its waves to come included. The gates open on the next step. */
+  clearArena(): void {
+    this.runner?.skip();
+    this.battle.killAll();
+  }
+
   step(dtMs: number, intent: Intent): RunEvent[] {
     const { battle } = this;
     // A hit stop holds the level too: nothing locks, opens or wins while the battle stands still.

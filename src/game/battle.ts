@@ -147,6 +147,8 @@ export class Battle {
   readonly status: HeroStatus;
   enemies: Enemy[] = [];
   phase: Phase = "playing";
+  /** Test mode: nothing takes the hero's health. */
+  god = false;
   /** Every hit on the hero is multiplied by this. Writable: assist mode can be switched mid-level. */
   damageTakenMul: number;
   /** Milliseconds actually played; it stands still while nobody calls step(). */
@@ -285,6 +287,16 @@ export class Battle {
   /** Ends the fight as won; the won event comes out of the next step. */
   finish(): void {
     if (this.phase === "playing") this.end("won", this.pending);
+  }
+
+  /** Test mode: every living enemy falls now; the kill events come out of the next step. */
+  killAll(): void {
+    for (const enemy of this.enemies) {
+      enemy.hp = 0;
+      enemy.hitAt = this.now;
+      this.fell(enemy, this.pending);
+    }
+    this.enemies = [];
   }
 
   step(dtMs: number, intent: Intent): BattleEvent[] {
@@ -445,6 +457,7 @@ export class Battle {
 
   /** Damage of a status, through armor and assist; at least 1, so no armor makes it vanish. */
   private ail(damage: number, events: BattleEvent[]): void {
+    if (this.god) return;
     const { hero } = this;
     const amount = Math.min(hero.hp, Math.max(1, Math.round(damage * this.damageTakenMul)));
     if (amount <= 0) return;
@@ -562,7 +575,7 @@ export class Battle {
   /** Hurts the hero unless dashing; `from` is where the blow comes from, for the knockback. */
   private hurtHero(from: Vec & { facing?: number }, damage: number, events: BattleEvent[], status?: StatusId): void {
     const { hero } = this;
-    if (this.dashing || this.shieldLeftMs > 0 || hero.hp <= 0) return;
+    if (this.god || this.dashing || this.shieldLeftMs > 0 || hero.hp <= 0) return;
     const attacker = { x: from.x, y: from.y, facing: from.facing ?? 0 };
     const amount = this.damage(attacker, hero, Math.round(damage * this.damageTakenMul));
     if (amount === 0) return;

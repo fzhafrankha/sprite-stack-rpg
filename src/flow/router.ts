@@ -14,6 +14,13 @@ export interface Router {
   go(screen: Screen): void;
   /** Opens the settings panel over the pause menu. The level stays frozen and gets no key until it closes. */
   settings(): void;
+  /**
+   * The same freeze for any panel over any screen: `open` shows it and returns what removes it.
+   * Returns what closes it, or null while another panel is open.
+   */
+  overlay(open: (close: () => void) => () => void): (() => void) | null;
+  /** Draws a menu screen again after the save changed under it; a level or a scene is left running. */
+  refresh(): void;
 }
 
 export function createRouter(game: Phaser.Game, app: App): Router {
@@ -25,18 +32,20 @@ export function createRouter(game: Phaser.Game, app: App): Router {
   let closeSettings: (() => void) | null = null;
   let queued: Screen | null = null;
   let routing = false;
+  let current: Screen | null = null;
 
-  const settings = (): void => {
-    if (closeSettings) return;
+  const overlay: Router["overlay"] = (open) => {
+    if (closeSettings) return null;
     guard.arm();
-    game.scene.pause("level");
+    const frozen = SCENES.filter((key) => game.scene.isActive(key));
+    for (const key of frozen) game.scene.pause(key);
     // Capture on the window, so no listener added after this one, the controls included, sees the key.
     const onKey = (e: KeyboardEvent): void => {
       e.stopImmediatePropagation();
       if (e.key === "Escape" && !e.repeat) closeSettings?.();
     };
     window.addEventListener("keydown", onKey, { capture: true });
-    const remove = openSettings(root, app, () => closeSettings?.());
+    const remove = open(() => closeSettings?.());
     // The pause menu under the panel takes no focus and no press.
     hud.inert = true;
     closeSettings = () => {
@@ -47,11 +56,15 @@ export function createRouter(game: Phaser.Game, app: App): Router {
       remove();
       guard.arm();
       app.controls.reset();
-      game.scene.resume("level");
+      for (const key of frozen) game.scene.resume(key);
     };
+    return closeSettings;
   };
 
+  const settings = (): void => void overlay((done) => openSettings(root, app, done));
+
   const show = (screen: Screen): void => {
+    current = screen;
     closeSettings?.();
     close();
     // Keys still held from the screen before must not press this screen's buttons.
@@ -89,5 +102,9 @@ export function createRouter(game: Phaser.Game, app: App): Router {
     }
   };
 
-  return { go, settings };
+  const refresh = (): void => {
+    if (current && current.kind !== "level" && current.kind !== "cutscene") go(current);
+  };
+
+  return { go, settings, overlay, refresh };
 }
