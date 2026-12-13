@@ -408,6 +408,9 @@ body {
   top: calc(8px + env(safe-area-inset-top, 0px));
   left: calc(8px + env(safe-area-inset-left, 0px));
   display: flex;
+  /* Two long biome names do not fit beside Shop, Settings and Back on a small screen. */
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   gap: 8px;
 }
 

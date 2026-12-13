@@ -20,6 +20,12 @@ describe("level map pages", () => {
     expect(mapPage({ kind: "map", biome: "cursedForest" }, at(LEVELS.length)).id).toBe("cursedForest");
   });
 
+  it("has a page for the desert, open to a save that stood at the old castle", () => {
+    expect(levelName(35)).toBe("Scorched Desert 1");
+    expect(mapPage({ kind: "map" }, at(36)).id).toBe("scorchedDesert");
+    expect(mapPage({ kind: "map", biome: "castle" }, at(36)).id).toBe("scorchedDesert");
+  });
+
   it("opens a page once its first level is open", () => {
     expect(pageOpen(biomeOf("cursedForest"), 1)).toBe(true);
     expect(pageOpen(biomeOf("frozenPeaks"), 15)).toBe(false);
