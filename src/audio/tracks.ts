@@ -131,8 +131,26 @@ export const TRACKS: Record<TrackId, Track> = {
     ],
   ]),
 
-  // Stand-in: one drone until the desert song is written.
-  desert: track(90, 32, [["triangle", 0.35, 0.5, seq(8, "D3", "D#3", "D3", "A2")]]),
+  // D with a flat second and a sharp third, slow and swaying: a low pulse, a hand drum, plucked strings and a reed tune.
+  desert: track(88, 32, [
+    ["triangle", 0.6, 0.02, "D2:3 A2:1  D2:3 A2:1  Eb2:3 Bb2:1  D2:3 A2:1  G2:3 D2:1  G2:3 D2:1  Eb2:3 Bb2:1  D2:4"],
+    ["triangle", 0.45, 0.001, times(8, "D3:0.25 .:0.75 D3:0.25 .:0.25 D3:0.25 .:0.25 A2:0.25 .:0.75 D3:0.25 .:0.75")],
+    [
+      "square", 0.08, 0.005,
+      [
+        times(2, times(2, seq(0.5, "D4", "F#4", "A4", "F#4"))),
+        times(2, seq(0.5, "Eb4", "G4", "Bb4", "G4")),
+        times(2, seq(0.5, "D4", "F#4", "A4", "F#4")),
+        times(2, times(2, seq(0.5, "G3", "Bb3", "D4", "Bb3"))),
+        times(2, seq(0.5, "Eb4", "G4", "Bb4", "G4")),
+        times(2, seq(0.5, "D4", "F#4", "A4", "F#4")),
+      ].join(" "),
+    ],
+    [
+      "sine", 0.5, 0.08,
+      ".:1 A4:1 Bb4:0.5 A4:0.5 G4:1  F#4:3 .:1  G4:1 Bb4:1 Eb5:1.5 D5:0.5  D5:3 .:1  .:1 D5:1 C5:0.5 Bb4:0.5 A4:1  Bb4:2 G4:2  Eb5:1 D5:1 C5:1 Bb4:1  A4:0.5 Bb4:0.5 A4:0.5 G4:0.5 F#4:0.5 Eb4:0.5 D4:1",
+    ],
+  ]),
 
   // E minor, driving: a kick on every beat, a chugging bass and shouted stabs.
   boss: track(144, 32, [
