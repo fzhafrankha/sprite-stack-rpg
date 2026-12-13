@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { BALANCE } from "../config/balance";
 import { BOSSES } from "../config/enemies";
-import { FEEL } from "../config/feel";
+import { FEEL, type SwordLook } from "../config/feel";
 import { FxManager } from "../fx/FxManager";
 import { DamageNumbers, drawBar, OVERLAY_DEPTH, warnLit } from "../fx/hitFeedback";
 import type { Battle, BattleEvent, Enemy, Hazard, Unit } from "../game/battle";
@@ -113,7 +113,7 @@ export class UnitRenderer {
         }
         this.swing = { aim: event.aim, spin: event.type === "skill", leftMs: FEEL.swingMs };
         this.swingStarted = true;
-        this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim);
+        this.fx.play(event.type === "skill" ? "spin" : "slash", hero.x, hero.y, event.aim, hero.y, this.look());
         sfx.play("swing");
         break;
       case "hit":
@@ -123,7 +123,8 @@ export class UnitRenderer {
           sfx.play("deny");
           break;
         }
-        this.fx.play("hit", event.enemy.x, event.enemy.y);
+        if (event.sword === "double") this.fx.play(this.look().double ?? this.look().hit, event.enemy.x, event.enemy.y);
+        else this.fx.play(event.sword ? this.look().hit : "hit", event.enemy.x, event.enemy.y);
         this.numbers.show(event.amount, event.enemy.x, event.enemy.y, DEALT_NUMBER);
         sfx.play("hit");
         break;
@@ -236,8 +237,9 @@ export class UnitRenderer {
       blade = this.swing.aim + (this.swing.spin ? done * Math.PI * 2 : (done - 0.5) * FEEL.swingArcRad);
     }
     const side = facing + Math.PI / 2;
-    const sx = x + Math.cos(side) * FEEL.handSide + Math.cos(blade) * FEEL.gripOffset;
-    const sy = y + Math.sin(side) * FEEL.handSide + Math.sin(blade) * FEEL.gripOffset;
+    const { grip } = this.look();
+    const sx = x + Math.cos(side) * FEEL.handSide + Math.cos(blade) * grip;
+    const sy = y + Math.sin(side) * FEEL.handSide + Math.sin(blade) * grip;
     this.sword
       .setPosition(sx, sy - FEEL.handHeight - lift)
       .setFrame(angleToStep(blade))
@@ -346,6 +348,11 @@ export class UnitRenderer {
     const boss = this.battle.enemies.find((enemy) => enemy.kind in BOSSES);
     const name = boss ? BOSSES[boss.kind as keyof typeof BOSSES].name : "";
     this.app.hud.boss(boss ? { name, hp: boss.hp, maxHp: BALANCE.enemies[boss.kind].maxHp } : null);
+  }
+
+  /** The held sword's look; validated to exist for every sword by the fx tests. */
+  private look(): SwordLook {
+    return FEEL.swordLooks[this.battle.stats.swordModel] ?? FEEL.swordLooks.sword!;
   }
 
   private fireRing(): void {

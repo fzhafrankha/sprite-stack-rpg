@@ -17,6 +17,12 @@ export interface SwordDef {
   model: ModelName;
   /** What each hit leaves on the enemy; enemy tick numbers are ENEMY_STATUS. */
   onHit?: SwordEffect;
+  /** Share of the normal knockback a sword blow gives; missing is 1. */
+  knockbackMul?: number;
+  /** Every n-th landed blow strikes twice. */
+  doubleEvery?: number;
+  /** Sword blows on a boss deal this many times the damage. */
+  bossMul?: number;
 }
 
 /** Worn instead of the tiered armor: fixed protection plus one resistance. */
@@ -81,9 +87,9 @@ export const HEROES: Record<HeroId, HeroDef> = validateHeroes({
 });
 
 export const SWORDS: Record<SwordId, SwordDef> = {
-  iron: { price: 0, damage: [20, 23, 26, 30], upgrade: [40, 80, 130], unlockLevel: 0, model: "sword" },
-  thorn: { price: 150, damage: [26, 30, 34, 39], upgrade: [60, 140, 240], unlockLevel: 0, model: "swordThorn" },
-  kingsbane: { price: 900, damage: [34, 39, 45, 52], upgrade: [250, 500, 900], unlockLevel: 8, model: "swordKings" },
+  iron: { price: 0, damage: [20, 23, 26, 30], upgrade: [40, 80, 130], unlockLevel: 0, model: "sword", knockbackMul: 1.8 },
+  thorn: { price: 150, damage: [22, 25, 28, 32], upgrade: [60, 140, 240], unlockLevel: 0, model: "swordThorn", doubleEvery: 3 },
+  kingsbane: { price: 900, damage: [30, 34, 39, 44], upgrade: [250, 500, 900], unlockLevel: 8, model: "swordKings", bossMul: 1.2 },
   venom: { price: 300, damage: [24, 28, 32, 37], upgrade: [70, 160, 260], unlockLevel: 4, model: "swordVenom", onHit: { status: "poison", ms: 3000 } },
   ember: { price: 450, damage: [27, 31, 36, 41], upgrade: [90, 200, 320], unlockLevel: 8, model: "swordEmber", onHit: { status: "burn", ms: 2000 } },
   frost: { price: 600, damage: [30, 35, 40, 46], upgrade: [110, 240, 380], unlockLevel: 15, model: "swordFrost", onHit: { status: "slow", ms: 1500 } },
@@ -178,7 +184,9 @@ const list = (value: readonly number[], length: number, path: string): void => {
   numbers({ ...value }, { ...value }, path);
 };
 for (const [id, sword] of Object.entries(SWORDS)) {
-  numbers(sword, { price: true, unlockLevel: true }, `swords.${id}`);
+  const { price, unlockLevel, knockbackMul, doubleEvery, bossMul } = sword;
+  const counts = JSON.parse(JSON.stringify({ price, unlockLevel, knockbackMul, doubleEvery, bossMul })) as object;
+  numbers(sword, counts, `swords.${id}`);
   list(sword.damage, 4, `swords.${id}.damage`);
   list(sword.upgrade, 3, `swords.${id}.upgrade`);
   oneOf(sword.model, MODELS, `swords.${id}.model`);

@@ -91,6 +91,10 @@ export interface HeroStats extends HeroDef {
   damageTakenMul: number;
   /** Put on an enemy by each sword hit; null for a plain sword. */
   onHit: SwordEffect | null;
+  /** Sword blows: knockback share (1 normal), every n-th strikes twice (0 never), damage share on a boss. */
+  knockbackMul: number;
+  doubleEvery: number;
+  bossMul: number;
   /** Skill extras, 0 when the skill has none: burn left on enemies, HP healed, time the hero blocks every hit. */
   skillBurnMs: number;
   skillHeal: number;

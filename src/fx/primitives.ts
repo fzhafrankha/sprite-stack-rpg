@@ -190,3 +190,97 @@ export const beam = effect({
     }
   },
 });
+
+/** A sword blow, at chest height over the enemy. Small frames: several can be alive in a crowd. */
+function blow(duration: number, draw: Spec["draw"]): FxModule {
+  return effect({ size: [64, 64], origin: [32, 46], duration, fps: 20, draw });
+}
+
+/** `count` pieces flung out of the blow; each is drawn by `piece` at its place, fading by u. */
+function burst(u: number, count: number, reach: number, piece: (x: number, y: number, i: number, a: number) => void): void {
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * TAU + noise(i, 12) * 0.5;
+    const r = reach * ease(u) * (0.7 + noise(i, 13) * 0.3);
+    piece(Math.cos(a) * r, -12 + Math.sin(a) * r * 0.8, i, a);
+  }
+}
+
+const STEEL = ["#566c86", "#9fb0c8", "#f4f4f4", "#ffffff"].map(hex);
+const LEAF = ["#2f6b3a", "#4c9a3f", "#a7d65a", "#e4ffb0"].map(hex);
+const DEEP_ICE = hex("#1d4f80");
+const TOXIN = ["#3a1f5c", "#4c9a3f", "#a7d65a", "#e4ffb0"].map(hex);
+
+/** Steel on flesh: a white cross-shaped spark, dark-rimmed so it reads on snow. */
+export const hitSteel = blow(0.3, (p, _t, u) => {
+  const long = 12 * (1 - u) + 2;
+  p.rect(-long - 1, -13, long * 2 + 3, 3, STEEL[0]!, 1 - u);
+  p.rect(-1, -12 - long - 1, 3, long * 2 + 3, STEEL[0]!, 1 - u);
+  p.rect(-long, -12, long * 2 + 1, 1, STEEL[3]!, 1 - u * u);
+  p.rect(0, -12 - long, 1, long * 2 + 1, STEEL[3]!, 1 - u * u);
+  burst(u, 6, 20, (x, y) => p.rect(x, y, 2, 2, STEEL[1]!, 1 - u));
+});
+
+/** Thorns thrown out: each a short needle pointing away from the blow. */
+function thorns(p: Painter, u: number, count: number, reach: number, length: number): void {
+  burst(u, count, reach, (x, y, i, a) => {
+    const at = (k: number): [number, number] => [x + Math.cos(a) * k, y + Math.sin(a) * k];
+    // The dark rim first, all along, so it never covers the needle.
+    for (let k = 0; k < length; k++) p.rect(at(k)[0] - 1, at(k)[1] - 1, 4, 4, LEAF[0]!, 1 - u * u);
+    for (let k = 0; k < length; k++) p.rect(...at(k), 2, 2, LEAF[k === length - 1 ? 3 : 1 + (i % 2)]!, 1 - u * u);
+  });
+}
+
+export const hitThorn = blow(0.3, (p, _t, u) => thorns(p, u, 7, 15, 6));
+
+/** The second strike of the third hit. */
+export const burstThorn = blow(0.45, (p, _t, u) => {
+  p.ring(0, -12, 4 + 16 * ease(u), 2, LEAF[2]!, 1 - u);
+  thorns(p, u, 12, 20, 7);
+});
+
+export const hitGold = blow(0.4, (p, _t, u) => {
+  p.glow(0, -12, 22, GOLD[1]!, 0.7 * (1 - u));
+  p.ring(0, -12, 4 + 18 * ease(u), 3, GOLD[0]!, 1 - u);
+  burst(u, 8, 22, (x, y, i) => {
+    p.rect(x - 2, y, 5, 1, GOLD[1 + (i % 3)]!, 1 - u * u);
+    p.rect(x, y - 2, 1, 5, GOLD[1 + (i % 3)]!, 1 - u * u);
+  });
+});
+
+export const hitEmber = blow(0.45, (p, t, u) => {
+  p.glow(0, -10, 18, FIRE[1]!, 0.6 * (1 - u));
+  for (let i = 0; i < 12; i++) {
+    const age = Math.max(0, t - noise(i, 14) * 0.1) / 0.35;
+    if (age > 1) continue;
+    const [x, y] = [(noise(i, 15) - 0.5) * (22 + 14 * age), -6 - age * (14 + noise(i, 16) * 20) - noise(i, 17) * 8];
+    const r = 2.5 * (1 - age) + 1;
+    p.circle(x, y, r + 1, FIRE[0]!, 1 - age * age);
+    p.circle(x, y, r, FIRE[1 + (i % 2)]!, 1 - age * age);
+  }
+});
+
+/** Ice splinters: thin diamonds with a dark-blue base, thrown out and falling. */
+export const hitFrost = blow(0.4, (p, _t, u) => {
+  burst(u, 7, 20, (x, y, i) => {
+    const h = 3 + Math.round(noise(i, 18) * 3);
+    const fall = y + 14 * u * u;
+    p.rect(x - 2, fall - h / 2 - 1, 5, h + 2, DEEP_ICE, 1 - u);
+    p.rect(x - 1, fall - h / 2, 3, h, ICE[0]!, 1 - u);
+    p.rect(x, fall - h / 2 - 1, 1, h + 2, ICE[1 + (i % 3)]!, 1 - u * u);
+  });
+});
+
+/** Poison: bubbles rising and drops running down. */
+export const hitVenom = blow(0.5, (p, t, u) => {
+  for (let i = 0; i < 7; i++) {
+    const age = Math.max(0, t - noise(i, 19) * 0.15) / 0.35;
+    if (age > 1) continue;
+    const x = (noise(i, 20) - 0.5) * 24;
+    const y = -10 - age * (8 + noise(i, 21) * 14);
+    const r = 2 + noise(i, 22) * 2.5;
+    p.circle(x, y, r + 1, TOXIN[0]!, 0.8 * (1 - age * age));
+    p.circle(x, y, r, TOXIN[1 + (i % 2)]!, 1 - age * age);
+    p.rect(x - 1, y - 1, 1, 1, TOXIN[3]!, 1 - age);
+  }
+  for (let i = 0; i < 5; i++) p.rect((noise(i, 23) - 0.5) * 20, -12 + 14 * u * (0.5 + noise(i, 24)), 2, 3, TOXIN[2]!, 1 - u);
+});

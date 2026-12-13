@@ -63,6 +63,56 @@ describe("enemy ailments", () => {
 });
 
 describe("sword effects", () => {
+  const swing = (b: Battle): BattleEvent[] => {
+    const events = b.step(16, act({ attack: true }));
+    events.push(...run(b, 2 * BALANCE.heroes.knight.attackCooldownMs));
+    return events;
+  };
+  const blows = (events: BattleEvent[]): { amount: number; sword?: "hit" | "double" }[] =>
+    events.flatMap((e) => (e.type === "hit" ? [{ amount: e.amount, sword: e.sword }] : []));
+  const beside = (b: Battle, enemy: Battle["enemies"][number]): void => void Object.assign(enemy, { x: b.hero.x + 20, y: b.hero.y, hp: 1000 });
+
+  it("iron pushes a hit enemy farther than other swords, and the skill does not", () => {
+    const shove = (patch: Partial<SaveData>, intent: Partial<Intent>): number => {
+      const b = start(patch);
+      const enemy = foe(b, "grunt");
+      enemy.hp = 1000;
+      b.step(16, act(intent));
+      run(b, HIT.stopMs);
+      b.step(16, idle);
+      return Math.hypot(enemy.vx, enemy.vy);
+    };
+    const plain = shove({ sword: "kingsbane", swords: { kingsbane: 0 } }, { attack: true });
+    expect(shove({}, { attack: true })).toBeCloseTo(plain * SWORDS.iron.knockbackMul!);
+    expect(shove({}, { skill: true })).toBeCloseTo(plain);
+  });
+
+  it("thorn strikes twice on every third hit", () => {
+    const b = start({ sword: "thorn", swords: { thorn: 0 } });
+    const enemy = foe(b);
+    const counts = [1, 2, 3, 4, 5, 6].map(() => {
+      beside(b, enemy);
+      return blows(swing(b)).map((h) => h.sword);
+    });
+    expect(counts).toEqual([["hit"], ["hit"], ["hit", "double"], ["hit"], ["hit"], ["hit", "double"]]);
+  });
+
+  it("kingsbane hurts a boss more, and only a boss", () => {
+    const dealt = (kind: "brute" | "goblinKing"): number => {
+      const b = start({ sword: "kingsbane", swords: { kingsbane: 0 } });
+      foe(b, kind);
+      return blows(b.step(16, act({ attack: true })))[0]!.amount;
+    };
+    expect(dealt("brute")).toBe(SWORDS.kingsbane.damage[0]);
+    expect(dealt("goblinKing")).toBe(Math.round(SWORDS.kingsbane.damage[0] * SWORDS.kingsbane.bossMul!));
+  });
+
+  it("marks only sword blows as the sword's", () => {
+    const b = start();
+    foe(b);
+    expect(blows(b.step(16, act({ skill: true })))[0]!.sword).toBeUndefined();
+  });
+
   it.each(["venom", "ember"] as const)("%s keeps hurting after the hit, without hit stop or knockback", (sword) => {
     const b = start({ sword, swords: { [sword]: 0 } });
     const enemy = foe(b, "grunt");

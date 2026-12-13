@@ -68,7 +68,7 @@ describe("character art", () => {
   }
 
   // A new creature must not ship as a byte copy of the model it was stubbed from.
-  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball, CHARACTER_MODELS.flameDancer, CHARACTER_MODELS.paladin, CHARACTER_MODELS.swordEmber, CHARACTER_MODELS.swordFrost, CHARACTER_MODELS.swordVenom]) {
+  for (const m of [CHARACTER_MODELS.frostImp, CHARACTER_MODELS.iceShaman, CHARACTER_MODELS.yeti, CHARACTER_MODELS.snowWolf, CHARACTER_MODELS.frostGiant, CHARACTER_MODELS.iceShard, CHARACTER_MODELS.snowball, CHARACTER_MODELS.flameDancer, CHARACTER_MODELS.paladin, CHARACTER_MODELS.sword, CHARACTER_MODELS.swordThorn, CHARACTER_MODELS.swordKings, CHARACTER_MODELS.swordEmber, CHARACTER_MODELS.swordFrost, CHARACTER_MODELS.swordVenom]) {
     it(`${m.key} has its own art`, async () => {
       const own = JSON.stringify(await indexRows(`public/art/${m.key}.png`));
       for (const other of Object.values(CHARACTER_MODELS)) {
@@ -77,6 +77,16 @@ describe("character art", () => {
       }
     });
   }
+
+  // A sword must not be another one recoloured: the outlines seen from above have to differ too.
+  it("gives every sword its own silhouette", async () => {
+    const swords = Object.values(CHARACTER_MODELS).filter((m) => m.key.startsWith("sword"));
+    const shapes = await Promise.all(
+      swords.map(async (m) => (await indexRows(`public/art/${m.key}.png`)).map((row) => row.map((i) => (i === 0 ? "." : "#")).join("")).join("\n")),
+    );
+    expect(swords).toHaveLength(6);
+    expect(new Set(shapes).size).toBe(6);
+  });
 
   for (const img of Object.values(CHARACTER_IMAGES)) {
     it(`${img.key} is ${img.w}x${img.h}, cut into ${img.frameW}x${img.frameH} frames`, () => {

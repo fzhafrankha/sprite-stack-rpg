@@ -8,7 +8,7 @@ const CELL = 36;
 const THUMB = { w: 56, h: 32 };
 const TURN_MS = 120;
 /** Heroes and swords that must stay apart at game size, shown on forest ground and on snow. */
-const ON_GROUND = [MODELS.knight, MODELS.warden, MODELS.flameDancer, MODELS.paladin, MODELS.sword, MODELS.swordEmber, MODELS.swordFrost, MODELS.swordVenom];
+const ON_GROUND = [MODELS.knight, MODELS.warden, MODELS.flameDancer, MODELS.paladin, MODELS.sword, MODELS.swordThorn, MODELS.swordKings, MODELS.swordEmber, MODELS.swordFrost, MODELS.swordVenom];
 const GROUNDS = [IMAGES.ground, IMAGES.peaksGround];
 
 /** `?gallery`: every stack model turning, then every image shrunk to a thumbnail, for art review. */

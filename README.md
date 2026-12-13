@@ -53,10 +53,13 @@ buy is saved.
 | Tab         | Goods                                                                                  |
 | ----------- | -------------------------------------------------------------------------------------- |
 | Items       | Potion, Antidote, Hot Drink, Bomb and Strength Tonic. Buy one, or fill up to the limit |
-| Swords      | Iron, Thorn, Kingsbane, Venom (poisons), Ember (burns) and Frost (slows). Upgradable   |
+| Swords      | Iron, Thorn, Kingsbane, Venom, Ember and Frost, each with its own effect. Upgradable    |
 | Armor       | Three tiers of armor, plus Herbal Mail (poison), Ashen Plate (burn) and Fur Mantle (cold) |
 | Accessories | Swift Boots, Coin Ring, Ice Cleats, Warm Charm and Life Amulet                         |
 | Heroes      | Knight, Frost Warden, Flame Dancer and Paladin, each with its own skill and upgrades   |
+
+Iron pushes monsters farther, Thorn strikes twice on every third hit, Kingsbane deals more damage
+to bosses, Venom poisons, Ember burns and Frost slows.
 
 You use one kind of item at a time: put it in the item slot in the shop, then press Item in a level.
 You wear one armor and one accessory at a time. A cold, poison or burn armor is worn in place of the

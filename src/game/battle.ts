@@ -44,6 +44,8 @@ export interface Unit extends Vec {
   hitAt: number;
   /** Unit direction of the latest knockback. */
   knock: Vec;
+  /** Share of the normal distance the latest hit knocks this far. */
+  push: number;
   /** Health at the top of the white chunk; only meaningful for chunkMs after hitAt. */
   chunkHp: number;
   /** Ground covered by the unit's own movement; drives the walk animation. */
@@ -98,8 +100,8 @@ export type BattleEvent =
   | { type: "spawn"; enemy: Enemy }
   | { type: "swing"; aim: number }
   | { type: "skill"; skill: SkillId; aim: number }
-  /** amount is the health actually lost. */
-  | { type: "hit"; enemy: Enemy; amount: number }
+  /** amount is the health actually lost; sword marks a blow of the blade, "double" its second strike. */
+  | { type: "hit"; enemy: Enemy; amount: number; sword?: "hit" | "double" }
   /** Health an enemy lost to burn or poison: no blow, so no hit stop or knockback. */
   | { type: "ailment"; enemy: Enemy; amount: number }
   | { type: "item"; item: ItemId }
@@ -116,12 +118,13 @@ export type BattleEvent =
   | { type: "won" }
   | { type: "dead" };
 
-const fresh = ({ x, y }: Vec): Pick<Unit, "hitAt" | "knock" | "chunkHp" | "walked" | "movedAt" | "from"> => ({
+const fresh = ({ x, y }: Vec): Pick<Unit, "hitAt" | "knock" | "push" | "chunkHp" | "walked" | "movedAt" | "from"> => ({
   walked: 0,
   movedAt: -Infinity,
   from: { x, y },
   hitAt: -Infinity,
   knock: { x: 0, y: 0 },
+  push: 1,
   chunkHp: 0,
 });
 
@@ -157,6 +160,8 @@ export class Battle {
   /** The slot's consumable; hero.items counts it. */
   readonly item: ItemId | null;
   private nextId = 0;
+  /** Sword blows that have landed, for every n-th striking twice. */
+  private blows = 0;
   /** Events raised between steps (spawn, finish), handed out by the next step. */
   private pending: BattleEvent[] = [];
   private readonly shots: Projectile[] = [];
@@ -359,12 +364,19 @@ export class Battle {
     if (intent.attack && this.attackCooldown.tryUse(this.now)) {
       const target = nearestTarget(hero, this.enemies, stats.attackRange);
       events.push({ type: "swing", aim: this.aim(stats.attackRange) });
-      if (target) {
-        this.hit(target, Math.round(stats.attackDamage * power), events);
-        if (stats.onHit) this.afflict(target, stats.onHit);
-      }
+      if (target) this.strike(target, power, events);
     }
     this.enemies = this.enemies.filter((enemy) => enemy.hp > 0);
+  }
+
+  /** One swing of the blade landing, with everything the sword does. */
+  private strike(target: Enemy, power: number, events: BattleEvent[]): void {
+    const { attackDamage, bossMul, knockbackMul, doubleEvery, onHit } = this.stats;
+    const damage = Math.round(attackDamage * power * (target.kind in BOSSES ? bossMul : 1));
+    if (this.hit(target, damage, events, "hit", knockbackMul) > 0 && doubleEvery > 0 && ++this.blows % doubleEvery === 0) {
+      this.hit(target, damage, events, "double", knockbackMul);
+    }
+    if (onHit) this.afflict(target, onHit);
   }
 
   /** A sword's or a skill's status on a living enemy that can be hurt; a boss takes a weaker, shorter one. */
@@ -446,14 +458,15 @@ export class Battle {
     return target ? Math.atan2(target.y - this.hero.y, target.x - this.hero.x) : this.hero.facing;
   }
 
-  private hit(enemy: Enemy, damage: number, events: BattleEvent[]): void {
+  /** Returns the health the enemy lost. */
+  private hit(enemy: Enemy, damage: number, events: BattleEvent[], sword?: "hit" | "double", push = 1): number {
     // Already gone this step (a dissolved summon).
-    if (enemy.hp <= 0) return;
+    if (enemy.hp <= 0) return 0;
     // An untouchable boss still answers with a hit of 0, so the player sees the blow was blocked.
-    const amount = enemy.invulnerable ? 0 : this.damage(this.hero, enemy, damage);
-    events.push({ type: "hit", enemy, amount });
-    if (amount === 0) return;
-    if (enemy.hp <= 0) this.fell(enemy, events);
+    const amount = enemy.invulnerable ? 0 : this.damage(this.hero, enemy, damage, push);
+    events.push({ type: "hit", enemy, amount, ...(sword && { sword }) });
+    if (amount > 0 && enemy.hp <= 0) this.fell(enemy, events);
+    return amount;
   }
 
   private fell(enemy: Enemy, events: BattleEvent[]): void {
@@ -472,13 +485,14 @@ export class Battle {
   }
 
   /** Returns the health actually lost; nothing else happens when that is zero. */
-  private damage(attacker: Vec & { facing: number }, target: Unit, damage: number): number {
+  private damage(attacker: Vec & { facing: number }, target: Unit, damage: number, push = 1): number {
     const hp = this.hpAfter(target, damage);
     const lost = target.hp - hp;
     if (lost <= 0) return 0;
     target.chunkHp = this.chunk(target);
     target.hp = hp;
     target.hitAt = this.now;
+    target.push = push;
     this.stopLeft = HIT.stopMs;
     const dx = target.x - attacker.x;
     const dy = target.y - attacker.y;
@@ -502,7 +516,7 @@ export class Battle {
     if (left <= 0 || mul === 0) return;
     // The velocity lasts one frame, so the last frame gets only the share that is left.
     const share = Math.min(1, left / dtMs);
-    const speed = (HIT.knockbackPx / HIT.knockbackMs) * 1000 * share * mul;
+    const speed = (HIT.knockbackPx / HIT.knockbackMs) * 1000 * share * mul * unit.push;
     unit.vx = unit.knock.x * speed;
     unit.vy = unit.knock.y * speed;
   }

@@ -6,7 +6,7 @@ import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
 import * as poof from "pixelfx/fx/spawn/poof";
 import { clampDelta } from "../game/time";
 import { bolt, dirt } from "./graveFx";
-import { beam, chest, flame, frost, impact, phase, slam } from "./primitives";
+import { beam, burstThorn, chest, flame, frost, hitEmber, hitFrost, hitGold, hitSteel, hitThorn, hitVenom, impact, phase, slam } from "./primitives";
 import { admit, MAX_FX } from "./pool";
 
 export type FxName =
@@ -22,7 +22,14 @@ export type FxName =
   | "chest"
   | "beam"
   | "phase"
-  | "flame";
+  | "flame"
+  | "hitSteel"
+  | "hitThorn"
+  | "burstThorn"
+  | "hitGold"
+  | "hitEmber"
+  | "hitFrost"
+  | "hitVenom";
 
 /**
  * lift: height above the feet of the point the effect turns around when it is aimed.
@@ -44,6 +51,13 @@ const EFFECTS: Record<FxName, { mod: FxModule; lift: number; behind: boolean; ke
   beam: { mod: beam, lift: 0, behind: false, keep: true },
   phase: { mod: phase, lift: 0, behind: false },
   flame: { mod: flame, lift: 0, behind: false },
+  hitSteel: { mod: hitSteel, lift: 0, behind: false },
+  hitThorn: { mod: hitThorn, lift: 0, behind: false },
+  burstThorn: { mod: burstThorn, lift: 0, behind: false },
+  hitGold: { mod: hitGold, lift: 0, behind: false },
+  hitEmber: { mod: hitEmber, lift: 0, behind: false },
+  hitFrost: { mod: hitFrost, lift: 0, behind: false },
+  hitVenom: { mod: hitVenom, lift: 0, behind: false },
 };
 
 /** Turns taken by staggered effects: a 20 fps effect lasts three updates of a 60 Hz display per frame. */
@@ -126,9 +140,10 @@ export class FxManager {
   /**
    * (x, y) is the point on the ground; angle aims the effect, 0 being to the right.
    * depth is for an effect drawn above the ground point it belongs to.
+   * options recolour a library effect (palette, sparks).
    * Returns what removes the effect early; a looping one otherwise stays until clear().
    */
-  play(name: FxName, x: number, y: number, angle = 0, depth = y): () => void {
+  play(name: FxName, x: number, y: number, angle = 0, depth = y, options: object = {}): () => void {
     const { mod, behind, keep = false, stagger = false } = EFFECTS[name];
     const place = placeFx(name, angle);
     const passes: [Layer["side"], number][] = behind
@@ -154,7 +169,7 @@ export class FxManager {
     // Turn 0 is drawn now; the others are first drawn one or two updates later.
     const turn = stagger ? this.live.filter((other) => other.stagger).length % STAGGER_TURNS : 0;
     const entry: LiveFx = {
-      fx: createFx(mod, { x: place.tx, y: place.ty, angle: place.angle, flip: place.flip }),
+      fx: createFx(mod, { ...options, x: place.tx, y: place.ty, angle: place.angle, flip: place.flip }),
       frame: createFrame(place.w, place.h, place.left, place.top),
       layers,
       keep,

@@ -160,6 +160,7 @@ export const NAMES: {
 
 const VERBS: Record<string, string> = { buy: "Buy", equip: "Equip", upgrade: "Upgrade", skill: "Upgrade", pick: "Play as", wear: "Wear", slot: "Put in slot" };
 
+const ordinal = (n: number): string => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 const percent = (mul: number): number => Math.round(Math.abs(1 - mul) * 100);
 const seconds = (ms: number): string => `${ms / 1000} s`;
 
@@ -266,7 +267,12 @@ export function shopOffers(save: SaveData, tab: ShopTab): Offer[] {
         const hit = def.onHit ? ` ${HIT_EFFECTS[def.onHit.status]} enemies for ${seconds(def.onHit.ms)}.` : "";
         const next = tier !== undefined && tier !== MAX_TIER ? `, next level ${def.damage[tier + 1 as Tier]}` : "";
         const level = tier !== undefined ? ` Level ${tier} of ${MAX_TIER}.` : "";
-        const good: Good = { good: id, icon: ICON.sword[id], name: NAMES.sword[id], detail: `Damage ${def.damage[tier ?? 0]}${next}.${level}${hit}` };
+        const trait = [
+          def.knockbackMul !== undefined && " Pushes enemies farther.",
+          def.doubleEvery !== undefined && ` Every ${ordinal(def.doubleEvery)} hit strikes twice.`,
+          def.bossMul !== undefined && ` Deals ${percent(def.bossMul)}% more damage to bosses.`,
+        ].filter(Boolean).join("");
+        const good: Good = { good: id, icon: ICON.sword[id], name: NAMES.sword[id], detail: `Damage ${def.damage[tier ?? 0]}${next}.${level}${trait}${hit}` };
         if (tier === undefined) return [make(good, `buy-${id}`, def.price, (s) => buySword(s, id), needLevel(def.unlockLevel))];
         return [
           make(good, `equip-${id}`, 0, (s) => equipSword(s, id), { own: "Equipped" }),

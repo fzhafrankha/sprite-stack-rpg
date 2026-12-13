@@ -75,7 +75,7 @@ function gearCost(level: number): number {
 
 /** Seconds to kill at half of the theoretical damage per second (sword and skill on cooldown). */
 function killSeconds(hp: number, hero: HeroStats): number {
-  const dps = (hero.attackDamage * 1000) / hero.attackCooldownMs + (hero.skillDamage * 1000) / hero.skillCooldownMs;
+  const dps = (Math.round(hero.attackDamage * hero.bossMul) * 1000) / hero.attackCooldownMs + (hero.skillDamage * 1000) / hero.skillCooldownMs;
   return hp / (dps * 0.5);
 }
 

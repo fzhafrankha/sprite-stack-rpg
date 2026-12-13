@@ -4,6 +4,9 @@ import type { Balance, HeroStats, ResistId, SaveData } from "../types/shared";
 /** The fields gear adds to a hero, as a hero without any gear has them. */
 export const NO_GEAR = {
   onHit: null,
+  knockbackMul: 1,
+  doubleEvery: 0,
+  bossMul: 1,
   skillBurnMs: 0,
   skillHeal: 0,
   skillShieldMs: 0,
@@ -34,6 +37,9 @@ export function resolveHero(save: SaveData, balance: Balance): HeroStats {
     attackDamage: sword.damage[save.swords[save.sword] ?? 0],
     swordModel: sword.model,
     onHit: sword.onHit ?? null,
+    knockbackMul: sword.knockbackMul ?? NO_GEAR.knockbackMul,
+    doubleEvery: sword.doubleEvery ?? NO_GEAR.doubleEvery,
+    bossMul: sword.bossMul ?? NO_GEAR.bossMul,
     skillDamage: skill.damage[skillTier],
     skillRadius: skill.radius[skillTier],
     skillCooldownMs: skill.cooldownMs[skillTier],

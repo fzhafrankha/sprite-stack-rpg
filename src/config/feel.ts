@@ -1,3 +1,27 @@
+import type { FxName } from "../fx/FxManager";
+import type { ModelName } from "../stack/models";
+/**
+ * How a sword looks in play, by its model. grip: from the hand to the centre of the model. hit, double: the
+ * effect where a blow lands, and where its second strike does. palette (7 steps, dark to white) and sparks (4)
+ * colour the swing's trail.
+ */
+export interface SwordLook {
+  grip: number;
+  hit: FxName;
+  double?: FxName;
+  palette: readonly string[];
+  sparks: readonly string[];
+}
+
+const SWORD_LOOKS: Partial<Record<ModelName, SwordLook>> = {
+  sword: { grip: 4.5, hit: "hitSteel", palette: ["#333c57", "#566c86", "#7d8fab", "#9fb0c8", "#c0cbdc", "#e8ecf4", "#ffffff"], sparks: ["#ffffff", "#e8ecf4", "#c0cbdc", "#8b9bb4"] },
+  swordThorn: { grip: 4.5, hit: "hitThorn", double: "burstThorn", palette: ["#143d22", "#2f6b3a", "#4c9a3f", "#73bf45", "#a7d65a", "#d8f59a", "#f4ffe0"], sparks: ["#e4ffb0", "#a7d65a", "#4c9a3f", "#2f6b3a"] },
+  swordKings: { grip: 6, hit: "hitGold", palette: ["#6b4a12", "#9c7420", "#c9a23a", "#f2c14e", "#ffe066", "#fff4c2", "#ffffff"], sparks: ["#fff4c2", "#ffe066", "#f2c14e", "#c9a23a"] },
+  swordEmber: { grip: 4.5, hit: "hitEmber", palette: ["#7a2a18", "#b1421f", "#d95d1f", "#f2801d", "#ff9f3a", "#ffcd75", "#fff4c2"], sparks: ["#fff3a6", "#ffcd75", "#ef7d57", "#b13e53"] },
+  swordFrost: { grip: 4.5, hit: "hitFrost", palette: ["#2a6fb0", "#4a9ad4", "#7ec3ea", "#a6e4ff", "#c8f0ff", "#e6f9ff", "#ffffff"], sparks: ["#ffffff", "#dcfbff", "#a6ecff", "#62c8f4"] },
+  swordVenom: { grip: 4.5, hit: "hitVenom", palette: ["#3a1f5c", "#5a2d86", "#7a3fb0", "#b57bee", "#8cc152", "#c6ec7a", "#f4ffe0"], sparks: ["#e4ffb0", "#a7d65a", "#b57bee", "#7a3fb0"] },
+};
+
 /** Side of the square physics body at a character's feet, in pixels. Changes collision and pathfinding. */
 export const BODY_SIZE = 10;
 
@@ -10,8 +34,7 @@ export const FEEL = {
   /** Hand position: sideways from the feet and above the ground. */
   handSide: 5,
   handHeight: 7,
-  /** Distance from the grip to the centre of the sword model. */
-  gripOffset: 4.5,
+  swordLooks: SWORD_LOOKS,
   /** Walking: ground covered per pose, and the rise of the passing (standing) pose. */
   walkPosePx: 6,
   bobPx: 1,

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetMaster } from "../src/audio/master";
 import { Sfx } from "../src/audio/sfx";
 import { FEEL } from "../src/config/feel";
+import { SWORDS } from "../src/config/shop";
 import { bolt, dirt } from "../src/fx/graveFx";
 import * as primitives from "../src/fx/primitives";
 import { DEATH_MS } from "../src/game/death";
@@ -29,6 +30,14 @@ describe("admit", () => {
     expect(admit(live, "b", 2, keep)).toBe("a");
     expect(live).toEqual(["bolt1", "b"]);
     expect(admit(["bolt1", "bolt2"], "bolt3", 2, keep)).toBe("bolt1");
+  });
+});
+
+describe("sword looks", () => {
+  it("gives every sword its own hit effect and swing colours", () => {
+    const looks = Object.values(SWORDS).map((sword) => FEEL.swordLooks[sword.model]!);
+    expect(new Set(looks.map((look) => look.hit)).size).toBe(looks.length);
+    expect(new Set(looks.map((look) => look.palette.join())).size).toBe(looks.length);
   });
 });
 

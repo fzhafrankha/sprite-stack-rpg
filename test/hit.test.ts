@@ -9,7 +9,8 @@ import { DEFAULT_SAVE } from "../src/save/save";
 import { gridOf, PILLARS } from "./helpers/grid";
 
 const level = gridOf(PILLARS);
-const knight = resolveHero(DEFAULT_SAVE, BALANCE);
+// The plain knockback: the iron sword's extra push is tested with the sword effects.
+const knight = { ...resolveHero(DEFAULT_SAVE, BALANCE), knockbackMul: 1 };
 const grunt = BALANCE.enemies.grunt;
 const idle: Intent = { move: { x: 0, y: 0 }, attack: false, skill: false, dash: false, potion: false };
 const act = (over: Partial<Intent>): Intent => ({ ...idle, ...over });

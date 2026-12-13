@@ -26,7 +26,7 @@ export const CHARACTER_MODELS = {
   ribbonYounger: { key: "ribbonYounger", frameW: 16, frameH: 16, slices: 2 },
   sword: { key: "sword", frameW: 16, frameH: 16, slices: 2 },
   swordThorn: { key: "swordThorn", frameW: 16, frameH: 16, slices: 2 },
-  swordKings: { key: "swordKings", frameW: 16, frameH: 16, slices: 2 },
+  swordKings: { key: "swordKings", frameW: 20, frameH: 20, slices: 2 },
   swordEmber: { key: "swordEmber", frameW: 16, frameH: 16, slices: 2 },
   swordFrost: { key: "swordFrost", frameW: 16, frameH: 16, slices: 2 },
   swordVenom: { key: "swordVenom", frameW: 16, frameH: 16, slices: 2 },

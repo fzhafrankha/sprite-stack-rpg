@@ -26,7 +26,7 @@ describe("resolveHero", () => {
 
   it("reads the sword and its tier from the save", () => {
     const thorn = save({ sword: "thorn", swords: { iron: 0, thorn: 2 } });
-    expect(resolveHero(thorn, BALANCE)).toMatchObject({ attackDamage: 34, swordModel: SWORDS.thorn.model });
+    expect(resolveHero(thorn, BALANCE)).toMatchObject({ attackDamage: SWORDS.thorn.damage[2], swordModel: SWORDS.thorn.model, doubleEvery: 3 });
   });
 
   it("applies armor, and assist mode halves what is left", () => {
@@ -59,7 +59,7 @@ describe("resolveHero", () => {
 
   it("folds the accessory into plain numbers, and resistances multiply", () => {
     const base = resolveHero(DEFAULT_SAVE, BALANCE);
-    expect(base).toMatchObject(NO_GEAR);
+    expect(base).toMatchObject({ ...NO_GEAR, knockbackMul: SWORDS.iron.knockbackMul });
     const wear = (accessory: AccessoryId, extra: Partial<SaveData> = {}): HeroStats => resolveHero(save({ accessories: [accessory], accessory, ...extra }), BALANCE);
     expect(wear("swiftBoots").speed).toBeCloseTo(base.speed * ACCESSORIES.swiftBoots.speedMul!);
     expect(wear("lifeAmulet").maxHp).toBe(base.maxHp + ACCESSORIES.lifeAmulet.maxHpBonus!);
