@@ -35,12 +35,13 @@ interface Thing {
   depth: number;
   calls: string[];
   visible: boolean;
+  tintMode: number;
 }
 
 function stage(): { things: Thing[]; scene: Phaser.Scene } {
   const things: Thing[] = [];
   const make = (made: string): Thing => {
-    const thing: Thing = { made, depth: 0, calls: [], visible: true };
+    const thing: Thing = { made, depth: 0, calls: [], visible: true, tintMode: 0 };
     const proxy: Thing = new Proxy(thing, {
       get(target, name: string) {
         if (name in target) return target[name as keyof Thing];
@@ -48,6 +49,7 @@ function stage(): { things: Thing[]; scene: Phaser.Scene } {
           target.calls.push(name);
           if (name === "setDepth") target.depth = args[0] as number;
           if (name === "setVisible") target.visible = args[0] as boolean;
+          if (name === "setTintMode") target.tintMode = args[0] as number;
           return proxy;
         };
       },
@@ -78,30 +80,37 @@ function watch(ambient: StatusEnv["ambient"]): { things: Thing[]; ringed: boolea
   const { things, scene } = stage();
   const app = { hud: { boss: (): void => {} }, sfx: { play: (): void => {} }, save: DEFAULT_SAVE } as unknown as App;
   const units = new UnitRenderer(scene, app, battle, parseLevel(LEVELS[0]!));
-  const warnings = things.filter((t) => t.made === "graphics")[1]!;
+  // In the dark the outlines and rings have their own layer, made right after the fills.
+  const [, fills, lines = fills] = things.filter((t) => t.made === "graphics") as [Thing, Thing, Thing?];
   battle.spawn("boneArcher", { x: battle.hero.x + 60, y: battle.hero.y });
   battle.spawn("bloatedCorpse", { x: battle.hero.x - 18, y: battle.hero.y });
   const shotDepths: number[] = [];
   let ringed = false;
   for (let t = 0; t < 4000; t += 16) {
     for (const e of battle.step(16, idle)) if (e.type === "spawn") units.apply(e);
-    warnings.calls.length = 0;
+    lines.calls.length = 0;
     units.draw();
-    ringed ||= warnings.calls.includes("strokeEllipse");
+    ringed ||= lines.calls.includes("strokeEllipse");
     if (battle.projectiles.length > 0) shotDepths.push(things.filter((x) => x.made === "boneArrow-stack").at(-1)!.depth);
   }
   return { things, ringed, shotDepths };
 }
 
 describe("telegraphs in the crypt's dark", () => {
-  it("draws warned areas, windup rings, shots and puddles above the darkness", () => {
+  it("draws outlines, windup rings and shots above the darkness", () => {
     const { things, ringed, shotDepths } = watch("dark");
-    expect(things.filter((t) => t.made === "graphics")[1]!.depth).toBe(DEPTH.TELEGRAPH);
+    const [, , lines] = things.filter((t) => t.made === "graphics");
+    expect(lines!.depth).toBe(DEPTH.TELEGRAPH);
     expect(ringed).toBe(true);
     expect(shotDepths.length).toBeGreaterThan(0);
     expect(shotDepths.every((d) => d === DEPTH.TELEGRAPH)).toBe(true);
-    const puddle = things.find((t) => t.made === "puddle")!;
-    expect(puddle.depth).toBeGreaterThan(DEPTH.DARK);
+  });
+
+  it("keeps the fills and puddles on the ground, so they never paint over a unit", () => {
+    const { things } = watch("dark");
+    const [, fills] = things.filter((t) => t.made === "graphics");
+    expect(fills!.depth).toBeLessThan(0);
+    expect(things.find((t) => t.made === "puddle")!.depth).toBeLessThan(0);
   });
 
   it("changes nothing where it is not dark", () => {
@@ -109,5 +118,24 @@ describe("telegraphs in the crypt's dark", () => {
     expect(things.filter((t) => t.made === "graphics")[1]!.depth).toBeLessThan(0);
     expect(ringed).toBe(false);
     expect(shotDepths.every((d) => d < DEPTH.CANOPY)).toBe(true);
+  });
+});
+
+describe("a large boss winding up", () => {
+  it.each(["boneLich", "goblinKing", "frostGiant", "sandTyrant", "monsterLord"] as const)("%s turns red without becoming a solid shape", (kind) => {
+    const battle = new Battle(gridOf(PILLARS), resolveHero(DEFAULT_SAVE, BALANCE), BALANCE, 0, 1);
+    battle.god = true;
+    const { things, scene } = stage();
+    const app = { hud: { boss: (): void => {} }, sfx: { play: (): void => {} }, save: DEFAULT_SAVE } as unknown as App;
+    const units = new UnitRenderer(scene, app, battle, parseLevel(LEVELS[0]!));
+    battle.spawn(kind, { x: battle.hero.x - 20, y: battle.hero.y });
+    const modes = new Set<number>();
+    for (let t = 0; t < 6000; t += 16) {
+      for (const e of battle.step(16, idle)) if (e.type === "spawn") units.apply(e);
+      units.draw();
+      const image = things.find((x) => x.made === `${BALANCE.enemies[kind].model}-stack`);
+      if (battle.enemies[0]?.brain.phase === "windup") modes.add(image!.tintMode);
+    }
+    expect([...modes]).toEqual([0]);
   });
 });

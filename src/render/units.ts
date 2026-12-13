@@ -51,6 +51,8 @@ export class UnitRenderer {
   private readonly enemies = new Map<number, Phaser.GameObjects.Image>();
   private readonly shots = new Map<number, { image: Phaser.GameObjects.Image; seen: number }>();
   private readonly warnings: Phaser.GameObjects.Graphics;
+  /** Outlines and rings: above the darkness in the crypt, else the same layer as the fills. */
+  private readonly edges: Phaser.GameObjects.Graphics;
   /** In the dark every warning of harm is drawn above the darkness. */
   private readonly dark: boolean;
   private readonly puddles: Phaser.GameObjects.Image[] = [];
@@ -72,7 +74,9 @@ export class UnitRenderer {
     this.numbers = new DamageNumbers(scene);
     this.bars = scene.add.graphics().setDepth(OVERLAY_DEPTH);
     this.dark = battle.status.env.ambient === "dark";
-    this.warnings = scene.add.graphics().setDepth(this.dark ? DEPTH.TELEGRAPH : DEPTH.SHADOW - 0.1);
+    // Fills stay under the units even in the dark, or a slam paints its boss solid red.
+    this.warnings = scene.add.graphics().setDepth(DEPTH.SHADOW - 0.1);
+    this.edges = this.dark ? scene.add.graphics().setDepth(DEPTH.TELEGRAPH) : this.warnings;
     // The bar outlives a level, so it is cleared on the way in and on the way out.
     app.hud.boss(null);
     scene.events.once("shutdown", () => app.hud.boss(null));
@@ -283,7 +287,9 @@ export class UnitRenderer {
       image.setAlpha(enemy.invulnerable ? FEEL.invulnerableAlpha : 1);
       // The hit flash wins over the warning: a hit enemy is usually still in its windup.
       const ailment = battle.ailmentOf(enemy);
-      this.paint(image, this.flashing(enemy), warn ? FEEL.windupTint : null, ailment ? FEEL.ailmentTint[ailment] : null);
+      // A boss is too big to fill with one colour: its warning shades it, so it stays recognisable.
+      const shade = warn && enemy.kind in BOSSES ? FEEL.windupTint : null;
+      this.paint(image, this.flashing(enemy), warn && !shade ? FEEL.windupTint : null, shade ?? (ailment ? FEEL.ailmentTint[ailment] : null));
     }
     this.drawShots();
     this.drawPuddles();
@@ -323,7 +329,8 @@ export class UnitRenderer {
         this.puddles[i]?.setVisible(false);
         continue;
       }
-      const image = (this.puddles[i] ??= this.scene.add.image(0, 0, "puddle").setDepth(this.dark ? DEPTH.TELEGRAPH - 0.5 : DEPTH.DECAL + 2));
+      // On the ground, under the units: the clear view is far wider than any puddle.
+      const image = (this.puddles[i] ??= this.scene.add.image(0, 0, "puddle").setDepth(DEPTH.DECAL + 2));
       image
         .setVisible(true)
         .setPosition(pool.x, pool.y)
@@ -349,7 +356,8 @@ export class UnitRenderer {
    */
   private drawWarnings(): void {
     const g = this.warnings.clear();
-    this.drawWindups(g);
+    const edges = this.edges.clear();
+    this.drawWindups(edges);
     const { color, baseAlpha, fillAlpha, lineAlpha } = FEEL.hazard;
     const seen = ++this.drawn;
     for (const area of this.battle.hazards) {
@@ -358,7 +366,7 @@ export class UnitRenderer {
       if (area.shape === "circle") {
         g.fillStyle(color, baseAlpha).fillCircle(area.x, area.y, area.radius);
         g.fillStyle(color, fillAlpha).fillCircle(area.x, area.y, area.radius * grown);
-        g.lineStyle(1, color, lineAlpha).strokeCircle(area.x, area.y, area.radius);
+        edges.lineStyle(1, color, lineAlpha).strokeCircle(area.x, area.y, area.radius);
         continue;
       }
       // The corners of the strip: the start edge, then the same edge moved along the line.
@@ -371,8 +379,8 @@ export class UnitRenderer {
       strip(area.length, baseAlpha);
       strip(area.length * grown, fillAlpha);
       const [dx, dy] = [cos * area.length, sin * area.length];
-      g.lineStyle(1, color, lineAlpha).lineBetween(x0, y0, x1, y1).lineBetween(x1, y1, x1 + dx, y1 + dy);
-      g.lineBetween(x1 + dx, y1 + dy, x0 + dx, y0 + dy).lineBetween(x0 + dx, y0 + dy, x0, y0);
+      edges.lineStyle(1, color, lineAlpha).lineBetween(x0, y0, x1, y1).lineBetween(x1, y1, x1 + dx, y1 + dy);
+      edges.lineBetween(x1 + dx, y1 + dy, x0 + dx, y0 + dy).lineBetween(x0 + dx, y0 + dy, x0, y0);
     }
     for (const [id, { area, seen: last }] of this.areas) {
       if (last === seen) continue;
